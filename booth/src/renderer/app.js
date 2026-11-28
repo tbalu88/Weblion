@@ -14,7 +14,11 @@
     document.querySelectorAll('.scr').forEach(x => x.classList.toggle('on', x.dataset.s === s)); S.scr = s; if (s === 'start' && S.uiNew) uiSwap();
   }
   /* online felület: ha új változat jött, a kezdőképernyőn (tétlenül) töltjük újra */
-  function uiSwap() { if (S.busy || S.scr !== 'start' || !B.reloadUi) return; S.uiNew = false; setTimeout(() => { if (!S.busy && S.scr === 'start') B.reloadUi(); else S.uiNew = true; }, 1500); }
+  /* 2026-11-28: rendezvény alatt (az utolsó fotó óta 2 órán belül) nem cseréljük a felületet – a letöltött új változat
+     a rendezvény után, tétlen kezdőképernyőn töltődik be (a panel „Felület frissítése most” parancsa felülírja) */
+  const evLive = () => { let t = 0; try { t = Number(localStorage.getItem('cb_lastshot')) || 0; } catch (e) { t = 0; } return Date.now() - t < 2 * 3600 * 1000; };
+  setInterval(() => { if (S.uiNew) uiSwap(); }, 5 * 60 * 1000);
+  function uiSwap(force) { if (S.busy || S.scr !== 'start' || !B.reloadUi) return; if (!force && evLive()) { if (!S.uiHoldLog) { S.uiHoldLog = 1; B.log('új felület letöltve – rendezvény alatt nem töltjük be'); } return; } S.uiNew = false; setTimeout(() => { if (!S.busy && S.scr === 'start') B.reloadUi(); else S.uiNew = true; }, 1500); }
   if (B.onUiReady) B.onUiReady(() => { S.uiNew = true; uiSwap(); });
   function err(m) { S.lastErr = { m: String(m), t: Date.now() }; const e = $('[data-err]'); e.classList.remove('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; }, 6000); B.log('hiba: ' + m); diagSoon('hiba: ' + m); }
   /* v0.11: semleges (nem hiba) visszajelzés ugyanott */
@@ -144,7 +148,7 @@
       return mockFrame();
     }
     await lvAltOff();
-    return call(B.capture);
+    const r = await call(B.capture); lsSet('cb_lastshot', Date.now()); return r;
   }
   /* 2026-11-28: élőkép-beállítás (tükörreflexes gép) – a visszaszámlálás alatt világosabb ISO / záridő, hogy a vendég lássa magát;
      exponálás előtt visszaáll a fotó (vakus) beállítása. Alapból ki; a ☀ Kamera panelen kapcsolható. */
@@ -457,6 +461,7 @@
     else if (act === 'testprint') { const keep = S.cfg.ui; S.cfg.ui = uiCollect(); $('[data-stmsg]').textContent = 'Próbanyomat indul…'; try { await testPrint(a.dataset.name); $('[data-stmsg]').textContent = 'Próbanyomat elküldve: ' + a.dataset.name + '.'; await prForm(); } catch (x) { $('[data-stmsg]').textContent = x.message; } finally { S.cfg.ui = keep; } }
     else if (act === 'clrreset') { Object.values(CLR).forEach(id => { $('#' + id).value = 0; }); clrLbl(); }
     else if (act === 'pfre') { preflight(); }
+    else if (act === 'diagrun') { diagRun(); }
     else if (act === 'fstoggle') { const r = await B.fullscreen(); if (r && r.ok) $('[data-stmsg]').textContent = r.v ? 'Teljes képernyő bekapcsolva.' : 'Ablakos nézet.'; fsSync(); }
     else if (act === 'standby') { standby(); }
     else if (act === 'musicclear') { await kvSet('music', null); musicInfo(); $('[data-stmsg]').textContent = 'Zene törölve.'; }
@@ -975,6 +980,7 @@
     }
     if (U().remoteAt) add('ok', 'Panel-beállítás', 'a deal adatlapjáról, ' + new Date(U().remoteAt * 1000).toLocaleString('hu-HU'));
     const d = new Date(); add(d.getFullYear() < 2026 ? 'bad' : 'ok', 'Óra', d.toLocaleString('hu-HU'));
+    if (S.pfDeep) { S.pfDeep = false; await deepChecks(add); }
     const bad = L.filter(x => x[0] === 'bad').length, mid = L.filter(x => x[0] === 'mid').length;
     diagProblems('áttekintés', L.filter(x => x[0] === 'bad' && x[1] !== 'Próbamód').map(x => x[1] + ': ' + x[2])); /* 2026-11-26: a hibák a panel naplójába is */
     /* a hibák és a figyelmeztetések (pl. kevés AI-kredit) röviden az összegzés alatt is */
@@ -984,6 +990,31 @@
     box.innerHTML = '<div class="pf-sum ' + (bad ? 'bad' : mid ? 'mid' : 'ok') + '"><p>' + (bad ? bad + ' hiba – javítsd indulás előtt' + (mid ? ', és ' + mid + ' figyelmeztetés' : '') : mid ? 'Indulhat, ' + mid + ' figyelmeztetéssel' : 'Minden rendben – indulhat a fotózás') + '</p>' +
       (probs.length ? '<ul>' + probs.map(x => '<li class="' + x[0] + '"><b>' + esc(x[1]) + ':</b> ' + esc(why(x)) + '</li>').join('') + '</ul>' : '') + '</div>' +
       L.map(x => '<div class="pf-i ' + x[0] + '"><i></i><b>' + esc(x[1]) + '</b><span>' + esc(x[2]) + '</span></div>').join('');
+  }
+
+  /* 2026-11-28: Diagnosztika – az Áttekintés ellenőrzései + élőkép-mérés, ütköző programok, kamerabeállítások;
+     a végén a teljes naplót elküldi a panelbe (Napló → Szelfigépek) */
+  async function deepChecks(add) {
+    if (!WEB() && B.liveStart && B.liveFrame) {
+      try {
+        await call(B.liveStart); await lvAltOn(); await new Promise(r => setTimeout(r, 1800));
+        const m = []; for (let k = 0; k < 3; k++) { const x = await lvLuma().catch(() => null); if (x) m.push(x.y); await new Promise(r => setTimeout(r, 350)); }
+        await lvAltOff(); await call(B.liveStop).catch(() => {});
+        const y = m.length ? Math.round(m.reduce((a, b) => a + b, 0) / m.length) : -1;
+        add(y < 0 ? 'bad' : y < 15 ? 'bad' : y < 40 ? 'mid' : 'ok', 'Élőkép', y < 0 ? 'nem jön kép a fényképezőgépről' : 'fényesség ' + y + ' / 255' + (y < 15 ? ' – a vendég nem látja magát: Kamera panel → „Élőkép külön beállítással”' : y < 40 ? ' – sötétes' : ''));
+      } catch (e) { add('bad', 'Élőkép', e.message); }
+      if (B.camProps) { try { const P = await call(B.camProps) || {}; add('ok', 'Kamerabeállítás', ['iso', 'aperture', 'shutterspeed', 'whitebalance'].map(k => k === 'iso' ? 'ISO ' + ((P.iso || {}).cur || '?') : k === 'aperture' ? 'f/' + ((P.aperture || {}).cur || '?') : ((P[k] || {}).cur || '?')).join(' · ')); } catch (e) { add('mid', 'Kamerabeállítás', e.message); } }
+    }
+    if (B.procs) {
+      try { const r = await call(B.procs); const L = (r && r.list) || []; add(L.length ? 'bad' : 'ok', 'Más kameraprogram', L.length ? 'a fényképezőgépet egyszerre csak egy program használhatja – zárd be: ' + L.join(', ') : 'nem fut'); } catch (e) { add('mid', 'Más kameraprogram', e.message); }
+    } else if (!WEB()) add('mid', 'Más kameraprogram', 'ezen a programváltozaton nem ellenőrizhető – zárd be kézzel a LumaBootht / EOS Utilityt, ha fut');
+    let ui = ''; try { const r = await B.uiInfo(); ui = r && r.ok ? r.v.v : ''; } catch (e) { /* */ }
+    add('ok', 'Verzió', 'program ' + (S.cfg.version || '?') + (ui ? ' · felület ' + ui : ''));
+  }
+  async function diagRun() {
+    const b = document.querySelector('[data-act="diagrun"]'); if (b) { b.disabled = true; b.textContent = 'Fut…'; }
+    try { for (let i = 0; i < 40 && S.pfBusy; i++) await new Promise(r => setTimeout(r, 250)); S.pfDeep = true; await preflight(false); S.pfDeep = false; D.full = true; diagNow('diagnosztika (kezelő)'); note('Diagnosztika kész – a napló elküldve a panelbe.'); }
+    finally { if (b) { b.disabled = false; b.textContent = 'Diagnosztika'; } }
   }
 
   /* szünet-képernyő: üzenet, kamera ki, folytatás kézzel vagy a megadott időpontban */
@@ -1254,7 +1285,7 @@
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation() };
-    try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+    try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r && r.uinow && S.uiNew) uiSwap(true); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   setInterval(beat, 60000); setTimeout(beat, 6000);
   /* a panelből (deal adatlap → Szelfigép → Beállítások a gépekre) mentett beállítások: csak a kezdőképernyőn, fotózás közben soha */
@@ -1650,16 +1681,38 @@
   const DSIG = {};
   function diagProblems(src, list) { const sig = (list || []).join(' · '); if (!sig) { DSIG[src] = ''; return; } if (DSIG[src] === sig) return; DSIG[src] = sig; diagSoon(src + ' – hiba: ' + sig); }
   function diagNow(why) { D.why.push(new Date().toLocaleTimeString('hu-HU') + ' ' + why); clearTimeout(D.t); D.t = 0; diagSend(); }
+  function diagMerge(main, cb) {
+    if (!cb) return main;
+    const since = (/^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s/m.exec(main) || [])[1] || '';
+    const add = [];
+    cb.split(/\r?\n/).forEach(l => {
+      const m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) (.*)$/.exec(l); if (!m) return;
+      const d = new Date(m[1] + 'T' + m[2]); if (isNaN(d)) return;
+      const iso = d.toISOString(); if (since && iso < since) return;
+      add.push(iso + ' cbcam: ' + m[3]);
+    });
+    if (!add.length) return main;
+    const rows = []; let cur = null;
+    main.split('\n').forEach(l => { const m = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s/.exec(l); if (m || !cur) { cur = [m ? m[1] : '', l]; rows.push(cur); } else cur[1] += '\n' + l; });
+    add.forEach(l => rows.push([l.slice(0, 24), l]));
+    rows.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    return rows.map(r => r[1]).join('\n');
+  }
   async function diagLog() {
     if (!B.uiInfo || !B.readImage) return '';
     try {
       const r = await B.uiInfo(); const f = r && r.ok && r.v && r.v.online ? String(r.v.file) : '';
       const m = /^(.*)[\\/]ui[\\/]current[\\/]index\.html$/.exec(f); if (!m) return '';
       const sep = f.indexOf('\\') >= 0 ? '\\' : '/';
-      const x = await B.readImage(m[1] + sep + 'booth.log'); if (!x || !x.ok) return '';
-      const b64 = String(x.v).replace(/^data:[^,]*,/, ''); const bin = atob(b64.length > 400000 ? b64.slice(-(400000 - (400000 % 4))) : b64);
-      const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-      let t = new TextDecoder('utf-8').decode(u8); t = t.slice(t.indexOf('\n') + 1);
+      const rd = async n => {
+        const x = await B.readImage(m[1] + sep + n).catch(() => null); if (!x || !x.ok) return '';
+        const b64 = String(x.v).replace(/^data:[^,]*,/, ''), cut = b64.length > 400000; const bin = atob(cut ? b64.slice(-(400000 - (400000 % 4))) : b64);
+        const u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        const t = new TextDecoder('utf-8').decode(u8); return cut ? t.slice(t.indexOf('\n') + 1) : t; /* levágott elejű sor eldobva */
+      };
+      let t = await rd('booth.log'); if (!t) return '';
+      /* 2026-11-28: a kamerakezelő (cbcam) saját naplója is – helyi időből ISO-időre alakítva, időrendben összefésülve */
+      try { t = diagMerge(t, await rd('cbcam.log')); } catch (e) { /* */ }
       return t.slice(-120000);
     } catch (e) { return 'naplóolvasási hiba: ' + e.message; }
   }
