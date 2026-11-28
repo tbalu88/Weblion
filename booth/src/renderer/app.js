@@ -162,6 +162,7 @@
   async function lvAltOff() {
     const sv = S.lvSaved || (S.lvAltOn ? lsGet('cb_lvsaved', null) : null); if (!S.lvAltOn || !sv) return;
     try { await call(B.camSet, 'shutterspeed', sv.shutterspeed); await call(B.camSet, 'iso', sv.iso); } catch (e) { B.log('élőkép-beállítás visszaállítása: ' + e.message); }
+    await new Promise(r => setTimeout(r, 600));   /* 2026-11-28: a Canon a beállítás után még dolgozik – ne rögtön exponáljunk */
     S.lvAltOn = false; S.lvSaved = null; lsSet('cb_lvsaved', null);
   }
   const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('A kép nem tölthető be')); i.src = src; });
