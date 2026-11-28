@@ -131,6 +131,16 @@ function make(o) {
         return j;
       } catch (e) { if (e.name === 'AbortError') throw new Error('A panel nem válaszol'); throw e; } finally { clearTimeout(t); }
     },
+    /* 0.20.0: képernyőkép a panelnek (a panel kérte – az állapotjelentés válaszában) */
+    async shot(dataUrl) {
+      if (!o.key()) return null;
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 30000);
+      try {
+        const r = await fetch(PANEL + '/shot', { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, hdr()), body: JSON.stringify({ img: dataUrl }), signal: ctl.signal });
+        const j = await r.json().catch(() => ({})); if (!r.ok || j.ok === false) throw new Error(j.message || ('Panel-hiba (' + r.status + ')'));
+        return true;
+      } catch (e) { if (e.name === 'AbortError') throw new Error('A panel nem válaszol'); throw e; } finally { clearTimeout(t); }
+    },
     /* v0.10: AI-kép a galérián át (a szerver hívja a modellt, menti a galériába és visszaküldi). A hibakód a szövegben: […] */
     /* 0.17.1: a rendezvény AI-kerete (felhasznált / keret) és a közös kredit (kb. hány képre elég) */
     async aiStatus(ev) {

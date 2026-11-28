@@ -100,6 +100,7 @@ function cp_bdg_ajax_list() {
 		$devs[] = array('id' => (string) $id, 'name' => (string) $d['name'], 'off' => !empty($d['off']), 'seen' => (int) ($d['seen'] ?? 0), 'beat' => $b ? (int) $b['t'] : 0, 'ver' => $b ? (string) $b['ver'] : '', 'req' => (int) ($req[$id] ?? 0), 'upd' => $up ? array('res' => (string) $up['res'], 'at' => (int) $up['res_at'], 'done' => (int) $up['done']) : null,
 			'deal' => $b ? (int) ($b['deal'] ?? 0) : 0, 'title' => $b ? (string) ($b['title'] ?? '') : '', 'gal' => $b && !empty($b['ev']) ? CP_BOOTH_GAL . $b['ev'] . '/' : '', 'probs' => $b ? (array) ($b['probs'] ?? array()) : array(),
 			'cam' => $b ? ($b['cam'] ?? null) : null, 'bnet' => $b ? !empty($b['net']) : null, 'queue' => $b ? (int) ($b['queue'] ?? 0) : 0, 'err' => $b && !empty($b['err']) && time() - (int) ($b['err_at'] ?? 0) < 1800 ? (string) $b['err'] : '',
+			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)));
 	}
 	wp_send_json_success(array('rows' => $rows, 'devs' => $devs, 'anon' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_bdg_t() . " WHERE dev = ''"), 'now' => time()));
@@ -151,3 +152,56 @@ function cp_bdg_upd_beat($dev, $ver, $res) {
 	return !$x['done'] && strpos((string) $x['res'], 'telepítés') !== 0 && strpos((string) $x['res'], 'letöltés') !== 0;
 }
 
+
+/* ------------------------------------------------------------ 2026-11-28 (0.20.0-s program): távparancsok és képernyőkép
+ * A panel parancsa a gép következő állapotjelentésének válaszában megy ki, egyszer (kiadás után törlődik):
+ *  uinow – a felület frissítése most (a rendezvény alatti tilalom felülírása), uiback – vissza az előző felületre,
+ *  shot – képernyőkép a panelnek. A „próbagép” állandó jelölés: a gép a felület próba-csatornáját követi. */
+function cp_bdg_cmd_all() { $c = get_option('cp_bdg_cmd', array()); return is_array($c) ? $c : array(); }
+function cp_bdg_canary_all() { $c = get_option('cp_bdg_canary', array()); return is_array($c) ? $c : array(); }
+/* a beat válaszához: a kiadott egyszeri parancsok (és törlésük) + a próbagép-jelölés */
+function cp_bdg_cmd_take($dev) {
+	$dev = (string) $dev; $all = cp_bdg_cmd_all(); $out = array('canary' => !empty(cp_bdg_canary_all()[$dev]) ? 1 : 0);
+	if (!empty($all[$dev]) && is_array($all[$dev])) {
+		foreach (array('uinow', 'uiback', 'shot') as $k) { if (!empty($all[$dev][$k]) && time() - (int) $all[$dev][$k] < DAY_IN_SECONDS) { $out[$k] = 1; } }
+		unset($all[$dev]); update_option('cp_bdg_cmd', $all, false);
+	}
+	return $out;
+}
+add_action('wp_ajax_nopriv_cp_bdg_cmd', 'cp_bdg_ajax_cmd'); add_action('wp_ajax_cp_bdg_cmd', 'cp_bdg_ajax_cmd');
+function cp_bdg_ajax_cmd() {
+	cp_bdg_guard();
+	$id = sanitize_text_field(wp_unslash($_POST['dev'] ?? '')); $devs = cp_booth_devs();
+	if (!isset($devs[$id]) || $id === 'panel') { cp_el_err('Nincs ilyen gép.', 404); }
+	$cmd = sanitize_key(wp_unslash($_POST['cmd'] ?? ''));
+	$L = array('uinow' => 'felület frissítése most', 'uiback' => 'vissza az előző felületre', 'shot' => 'képernyőkép kérése', 'canary_on' => 'próbagép bekapcsolva', 'canary_off' => 'próbagép kikapcsolva');
+	if (!isset($L[$cmd])) { cp_el_err('Ismeretlen parancs.'); }
+	if ($cmd === 'canary_on' || $cmd === 'canary_off') {
+		$c = cp_bdg_canary_all(); if ($cmd === 'canary_on') { $c[$id] = 1; } else { unset($c[$id]); } update_option('cp_bdg_canary', $c, false);
+	} else {
+		$a = cp_bdg_cmd_all(); $a[$id] = array_merge(is_array($a[$id] ?? null) ? $a[$id] : array(), array($cmd => time())); update_option('cp_bdg_cmd', $a, false);
+		if ($cmd === 'shot') { delete_transient('cp_bshot_' . md5($id)); delete_transient('cp_bshot_at_' . md5($id)); }
+	}
+	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_cmd', 'Szelfigép: ' . $L[$cmd] . ' – ' . $devs[$id]['name'], '', ''); }
+	wp_send_json_success(array('ok' => 1));
+}
+/* képernyőkép: a gép küldi (gépkulccsal), csak a legutolsót őrizzük 24 óráig */
+add_action('rest_api_init', function () {
+	register_rest_route('crazy/v1', '/booth/shot', array('methods' => 'POST', 'permission_callback' => function () { return (bool) cp_booth_auth(); }, 'callback' => function (WP_REST_Request $r) {
+		$d = cp_booth_auth(); $raw = (string) $r->get_body();
+		if (strlen($raw) > 2500000) { return new WP_REST_Response(array('ok' => false, 'message' => 'túl nagy'), 413); }
+		$j = json_decode($raw, true); $img = is_array($j) ? (string) ($j['img'] ?? '') : '';
+		if (!preg_match('#^data:image/jpeg;base64,[A-Za-z0-9+/=]+$#', $img)) { return new WP_REST_Response(array('ok' => false, 'message' => 'hibás kép'), 400); }
+		$bin = base64_decode(substr($img, 23), true); if ($bin === false || substr($bin, 0, 3) !== "\xFF\xD8\xFF") { return new WP_REST_Response(array('ok' => false, 'message' => 'hibás kép'), 400); }
+		set_transient('cp_bshot_' . md5((string) $d['id']), array('at' => time(), 'img' => $img), DAY_IN_SECONDS);
+		set_transient('cp_bshot_at_' . md5((string) $d['id']), time(), DAY_IN_SECONDS);
+		return array('ok' => true);
+	}));
+});
+add_action('wp_ajax_nopriv_cp_bdg_shot', 'cp_bdg_ajax_shot'); add_action('wp_ajax_cp_bdg_shot', 'cp_bdg_ajax_shot');
+function cp_bdg_ajax_shot() {
+	cp_bdg_guard();
+	$id = sanitize_text_field(wp_unslash($_POST['dev'] ?? ''));
+	$s = get_transient('cp_bshot_' . md5($id));
+	wp_send_json_success(is_array($s) ? array('at' => (int) $s['at'], 'img' => (string) $s['img']) : array('at' => 0));
+}

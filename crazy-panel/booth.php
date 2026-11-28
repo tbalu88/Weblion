@@ -521,7 +521,9 @@ add_action('rest_api_init', function () {
 		$aip = array(); foreach (cp_booth_ai_presets() as $k => $x) { $aip[] = array('k' => $k, 'label' => $x[0], 'prompt' => $x[1]); }
 		$aipv = substr(md5(wp_json_encode($aip)), 0, 12);
 		$aipOut = ((string) ($j['aipv'] ?? '')) === $aipv ? null : array('v' => $aipv, 'list' => $aip);
-		return array('aip' => $aipOut, 'ok' => true, 'cfg' => $c ? $c['cfg'] : null, 'at' => $c ? (int) $c['at'] : 0, 'diag' => isset(cp_bdg_req_all()[(string) $d['id']]) ? 1 : 0, 'upd' => function_exists('cp_bdg_upd_beat') && cp_bdg_upd_beat((string) $d['id'], $b['ver'], mb_substr(sanitize_text_field((string) ($j['upd_res'] ?? '')), 0, 160)) ? 1 : 0); /* v2.9.402 */ /* v2.9.388: a panel kérte a naplót */
+		/* 2026-11-28: távparancsok (csak a 0.20-as programnak – a régebbi nem tudná végrehajtani, ne vesszen el) */
+		$cmds = function_exists('cp_bdg_cmd_take') && version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') ? cp_bdg_cmd_take((string) $d['id']) : array();
+		return $cmds + array('aip' => $aipOut, 'ok' => true, 'cfg' => $c ? $c['cfg'] : null, 'at' => $c ? (int) $c['at'] : 0, 'diag' => isset(cp_bdg_req_all()[(string) $d['id']]) ? 1 : 0, 'upd' => function_exists('cp_bdg_upd_beat') && cp_bdg_upd_beat((string) $d['id'], $b['ver'], mb_substr(sanitize_text_field((string) ($j['upd_res'] ?? '')), 0, 160)) ? 1 : 0); /* v2.9.402 */ /* v2.9.388: a panel kérte a naplót */
 	}));
 });
 /* a deal statisztikája a galériából (5 percig tárolva) */

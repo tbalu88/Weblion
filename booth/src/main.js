@@ -7,7 +7,19 @@ const MOCK = process.argv.includes('--mock');
 const MAC = process.platform === 'darwin';
 /* 0.19.9: egyszerre csak egy példány fusson – két példány egymás kamerakezelőjét állította le (kilépéskor) és indította újra;
    a második indítás az elsőt hozza előre */
-if (!MOCK && !app.requestSingleInstanceLock()) app.exit(0);
+/* 0.20.0: ha a futó példány lefagyott (20 mp-e nem frissítette az élőjel-fájlt), a második indítás leállítja és újraindul –
+   eddig ilyenkor az ikonra kattintva „semmi nem történt” */
+const ALIVE = () => path.join(app.getPath('userData'), 'alive.json');
+if (!MOCK && !app.requestSingleInstanceLock()) {
+  let a = null; try { a = JSON.parse(fs.readFileSync(ALIVE(), 'utf8')); } catch (e) { a = null; }
+  if (a && a.pid && a.pid !== process.pid && Date.now() - Number(a.t || 0) > 20000 && process.platform === 'win32') {
+    try { fs.appendFileSync(path.join(app.getPath('userData'), 'booth.log'), new Date().toISOString() + ' lefagyott példány (pid ' + a.pid + ') leállítása, újraindítás\n'); } catch (e) { /* */ }
+    try { require('child_process').execFileSync('taskkill', ['/PID', String(a.pid), '/T', '/F'], { windowsHide: true, timeout: 8000 }); } catch (e) { /* */ }
+    try { require('child_process').execFileSync('taskkill', ['/IM', 'cbcam.exe', '/F'], { windowsHide: true, timeout: 8000 }); } catch (e) { /* */ }
+    app.relaunch();
+  }
+  app.exit(0);
+}
 const CFG_FILE = () => path.join(app.getPath('userData'), 'config.json');
 const LOG_FILE = () => path.join(app.getPath('userData'), 'booth.log');
 const DEF = {
@@ -25,6 +37,7 @@ const DEF = {
   reviewSec: 25,                      /* ennyi mp után vissza a kezdőképernyőre */
   boothKey: '',                       /* a panelben (Beállítások → Crazy Booth gépek) kapott gépkulcs */
   event: null,                        /* a kiválasztott rendezvény: { deal, title, date, ev, template } – null = kézi */
+  uiCanary: false,                    /* 0.20.0: próbagép – a felület próba-csatornáját követi (a panelből állítható) */
   ui: {}                              /* a felület saját beállításai (módok, időzítések…) – az online felület bővítheti új program nélkül */
 };
 let cfg = Object.assign({}, DEF);
@@ -211,6 +224,44 @@ ipcMain.handle('ui:info', wrap(async () => Object.assign(ui.entry(), { pending: 
 ipcMain.handle('win:isFull', wrap(async () => win.isFullScreen() || win.isKiosk()));
 ipcMain.handle('win:full', wrap(async on => { const f = on === undefined ? !(win.isFullScreen() || win.isKiosk()) : !!on; win.setKiosk(f); win.setFullScreen(f); setTimeout(() => dccTop(true), 300); return f; }));
 
+/* 0.20.0: más kameraprogram (a Canont / Nikont egyszerre csak egy program foghatja) – felismerés és bezárás (csak ezek) */
+const CONFLICT = [[/^luma ?booth/i, 'LumaBooth'], [/^dslr ?booth/i, 'dslrBooth'], [/^eos ?utility/i, 'EOS Utility'], [/^sparkbooth/i, 'Sparkbooth'], [/^(breeze|dslrremote)/i, 'Breeze'], [/^nx ?tether|^nikon ?camera ?control/i, 'Nikon-program'], [/^cameracontrol\.exe$/i, 'digiCamControl']];
+function procsFound() {
+  if (process.platform !== 'win32' || MOCK) return Promise.resolve([]);
+  return new Promise(res => require('child_process').execFile('tasklist', ['/FO', 'CSV', '/NH'], { windowsHide: true, timeout: 15000 }, (e, out) => {
+    const ims = [...new Set(String(out || '').split(/\r?\n/).map(l => (/^"([^"]+)"/.exec(l) || [])[1]).filter(Boolean))], found = [];
+    for (const im of ims) {
+      if (/^cameracontrol\.exe$/i.test(im) && !(dccRun && dccRun.mode() === 'cbcam')) continue; /* a grafikus digiCamControl most a mi kamerakezelőnk */
+      const c = CONFLICT.find(x => x[0].test(im)); if (c) found.push({ im, name: c[1] });
+    }
+    res(found);
+  }));
+}
+ipcMain.handle('sys:procs', wrap(async () => { const f = await procsFound(); return { list: [...new Set(f.map(x => x.name))] }; }));
+ipcMain.handle('sys:kill', wrap(async () => {
+  const f = await procsFound(); const cp = require('child_process');
+  for (const x of f) await new Promise(r => cp.execFile('taskkill', ['/IM', x.im, '/T', '/F'], { windowsHide: true, timeout: 15000 }, () => r()));
+  log('más kameraprogram bezárva: ' + (f.map(x => x.im).join(', ') || '–'));
+  return [...new Set(f.map(x => x.name))];
+}));
+/* 0.20.0: önjavító kamera – a kamerakezelő (cbcam) újraindítása és újracsatlakozás (ugyanaz, ami kézzel segített) */
+ipcMain.handle('cam:reset', wrap(async () => {
+  if (cfg.camera !== 'dcc') { if (!cam) makeCam(); return cam.init(); }
+  log('kamera-újracsatlakozás: a kamerakezelő újraindítása');
+  const e = await dccR().restart(); if (e) throw new Error(e);
+  makeCam(); const r = await cam.init(); log('kamera-újracsatlakozás kész: ' + (r || 'ok')); return r;
+}));
+/* 0.20.0: képernyőkép a panelnek (legfeljebb 1280 px széles JPEG) */
+ipcMain.handle('win:shot', wrap(async () => { let im = await win.webContents.capturePage(); const sz = im.getSize(); if (sz.width > 1280) im = im.resize({ width: 1280, quality: 'good' }); return 'data:image/jpeg;base64,' + im.toJPEG(70).toString('base64'); }));
+ipcMain.handle('cloud:shot', wrap(async d => cloud.shot(d)));
+/* 0.20.0: felület – rendezvény alatti tilalom (hold), próba-csatorna, visszalépés az előzőre, azonnali frissítés */
+const HOLD = () => path.join(app.getPath('userData'), 'ui-hold.json');
+const held = () => { try { return Number(JSON.parse(fs.readFileSync(HOLD(), 'utf8')).until || 0) > Date.now(); } catch (e) { return false; } };
+ipcMain.handle('ui:hold', wrap(async until => { fs.writeFileSync(HOLD(), JSON.stringify({ until: Number(until) || 0 })); return held(); }));
+ipcMain.handle('ui:canary', wrap(async on => { on = !!on; if (!!cfg.uiCanary !== on) { cfg.uiCanary = on; saveCfg(); log('felület-csatorna: ' + (on ? 'próba' : 'stabil')); } return on; }));
+ipcMain.handle('ui:check', wrap(async () => { if (await ui.check(20000)) { uiPending = true; win.webContents.send('ui:ready'); return true; } return false; }));
+ipcMain.handle('ui:rollback', wrap(async () => { const v = ui.rollback(); if (!v) throw new Error('Nincs előző felület a gépen.'); log('felület visszaállítva az előzőre: ' + v); const e = ui.entry(); await win.loadFile(e.file); return v; }));
+
 /* ---------- ablak */
 app.on('second-instance', () => { try { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch (e) { /* */ } });
 app.whenReady().then(() => {
@@ -243,14 +294,21 @@ app.whenReady().then(() => {
     return { action: 'deny' };
   });
   /* online felület: induláskor rövid (4 mp) frissítés-próba, utána a legfrissebb elérhető felület; 15 percenként újra */
-  ui = require('./ui-update').make({ dataDir: app.getPath('userData'), bundled: path.join(__dirname, 'renderer', 'index.html'), shellVersion: app.getVersion(), log });
-  const boot = async () => { if (!MOCK || process.argv.includes('--online')) { try { await ui.check(4000); } catch (e) { /* */ } } const e = (MOCK && !process.argv.includes('--online')) ? { file: path.join(__dirname, 'renderer', 'index.html'), v: 'helyi (fejlesztői)' } : ui.entry(); log('felület: ' + e.v); win.loadFile(e.file); };
+  ui = require('./ui-update').make({ dataDir: app.getPath('userData'), bundled: path.join(__dirname, 'renderer', 'index.html'), shellVersion: app.getVersion(), log, canary: () => !!cfg.uiCanary });
+  const boot = async () => { if ((!MOCK || process.argv.includes('--online')) && !held()) { try { await ui.check(4000); } catch (e) { /* */ } } else if (held()) log('felület-frissítés szünetel (rendezvény alatt)'); const e = (MOCK && !process.argv.includes('--online')) ? { file: path.join(__dirname, 'renderer', 'index.html'), v: 'helyi (fejlesztői)' } : ui.entry(); log('felület: ' + e.v); win.loadFile(e.file); };
   boot();
-  setInterval(async () => { if (MOCK && !process.argv.includes('--online')) return; if (await ui.check(15000)) { uiPending = true; win.webContents.send('ui:ready'); } }, 15 * 60 * 1000);
+  setInterval(async () => { if ((MOCK && !process.argv.includes('--online')) || held()) return; if (await ui.check(15000)) { uiPending = true; win.webContents.send('ui:ready'); } }, 15 * 60 * 1000);
   dccR().watch(() => cfg.camera === 'dcc'); dccHide();
   globalShortcut.register('CommandOrControl+Shift+Q', () => app.quit());
   /* a kijelző ne aludjon el rendezvény közben */
   require('electron').powerSaveBlocker.start('prevent-display-sleep');
+  /* 0.20.0: élőjel a lefagyás-észleléshez; a felület összeomlásakor / lefagyásakor újratöltés */
+  const alive = () => { try { fs.writeFileSync(ALIVE(), JSON.stringify({ pid: process.pid, t: Date.now() })); } catch (e) { /* */ } };
+  alive(); setInterval(alive, 5000);
+  win.webContents.on('render-process-gone', (e, d) => { log('a felület összeomlott (' + (d && d.reason) + ') – újratöltés'); setTimeout(() => { try { win.loadFile(ui.entry().file); } catch (x) { /* */ } }, 1500); });
+  let unr = null;
+  win.on('unresponsive', () => { log('a felület nem válaszol'); clearTimeout(unr); unr = setTimeout(() => { log('a felület 30 mp-e nem válaszol – újratöltés'); try { win.webContents.forcefullyCrashRenderer(); } catch (x) { /* */ } }, 30000); });
+  win.on('responsive', () => { if (unr) { clearTimeout(unr); unr = null; log('a felület újra válaszol'); } });
 });
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => { if (dccRun) dccRun.stop(); });

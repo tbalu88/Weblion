@@ -149,7 +149,21 @@
       return mockFrame();
     }
     await lvAltOff();
-    const r = await call(B.capture); lsSet('cb_lastshot', Date.now()); S.camBadAt = 0; return r;
+    let r;
+    try { r = await call(B.capture); }
+    catch (e) {
+      if (!B.camReset) throw e;
+      /* 0.20.0: önjavítás – egyszer újracsatlakoztatjuk a kamerát és újra exponálunk */
+      B.log('exponálási hiba – kamera újracsatlakoztatása: ' + e.message); pose('Egy pillanat, a kamera újracsatlakozik…');
+      try { await call(B.camReset); await call(B.liveStart).catch(() => {}); await wait(1500); r = await call(B.capture); B.log('újracsatlakozás után az exponálás sikerült'); }
+      catch (e2) {
+        S.camBadAt = Date.now();
+        const pr = B.procs ? await call(B.procs).catch(() => null) : null;
+        if (pr && pr.list && pr.list.length) throw new Error('A fényképezőgépet más program fogja (' + pr.list.join(', ') + ') – zárd be: Kezelő → Áttekintés → Diagnosztika.');
+        throw e2;
+      } finally { pose(''); }
+    }
+    lsSet('cb_lastshot', Date.now()); S.camBadAt = 0; if (B.uiHold) B.uiHold(Date.now() + 2 * 3600 * 1000).catch(() => {}); return r;
   }
   /* 2026-11-28: élőkép-beállítás (tükörreflexes gép) – a visszaszámlálás alatt világosabb ISO / záridő, hogy a vendég lássa magát;
      exponálás előtt visszaáll a fotó (vakus) beállítása. Alapból ki; a ☀ Kamera panelen kapcsolható. */
@@ -463,6 +477,10 @@
     else if (act === 'clrreset') { Object.values(CLR).forEach(id => { $('#' + id).value = 0; }); clrLbl(); }
     else if (act === 'pfre') { preflight(); }
     else if (act === 'diagrun') { diagRun(); }
+    else if (act === 'uiback') {
+      if (!B.uiRollback) { err('Ehhez a 0.20-as vagy újabb program kell (Program frissítése).'); }
+      else if (await ask('Előző felület', 'Visszaállítsam a felület előző változatát? A gép ezt használja, amíg nem jön újabb.', [['ok', 'Visszaállítom', 'pri'], [null, 'Mégse', 'ghost']]) === 'ok') { try { if (B.uiHold) await call(B.uiHold, Date.now() + 2 * 3600 * 1000).catch(() => {}); await call(B.uiRollback); } catch (e) { err(e.message); } }
+    }
     else if (act === 'fstoggle') { const r = await B.fullscreen(); if (r && r.ok) $('[data-stmsg]').textContent = r.v ? 'Teljes képernyő bekapcsolva.' : 'Ablakos nézet.'; fsSync(); }
     else if (act === 'standby') { standby(); }
     else if (act === 'musicclear') { await kvSet('music', null); musicInfo(); $('[data-stmsg]').textContent = 'Zene törölve.'; }
@@ -1277,6 +1295,15 @@
   $('[data-gform]').addEventListener('input', () => { if (GF) GF.bump(); });
   $('[data-gform]').addEventListener('submit', e => { e.preventDefault(); gfSend(); });
   /* ---------- 7. fázis: állapotjelentés a panelnek (percenként) + a panelből kapott beállítások (a deal adatlapján) */
+  /* 0.20.0: a panel parancsai az állapotjelentés válaszában – próbagép, azonnali felületfrissítés, visszalépés, képernyőkép */
+  async function panelCmds(r) {
+    try {
+      if (r.canary !== undefined && B.uiCanary && !!r.canary !== !!S.cfg.uiCanary) { await call(B.uiCanary, !!r.canary); S.cfg.uiCanary = !!r.canary; }
+      if (r.uinow && !S.uiNowAt) { S.uiNowAt = 1; B.log('a panel kérte: felület frissítése most'); if (B.uiHold) await call(B.uiHold, 0).catch(() => {}); try { localStorage.removeItem('cb_lastshot'); } catch (e) { /* */ } if (B.uiCheck) { const u = await call(B.uiCheck).catch(() => false); if (!u && S.uiNew) uiSwap(true); } else if (S.uiNew) uiSwap(true); setTimeout(() => { S.uiNowAt = 0; }, 120000); }
+      if (r.uiback && B.uiRollback && !S.uiBackAt) { S.uiBackAt = 1; B.log('a panel kérte: vissza az előző felületre'); if (B.uiHold) await call(B.uiHold, Date.now() + 2 * 3600 * 1000).catch(() => {}); await call(B.uiRollback); }
+      if (r.shot && B.winShot && B.sendShot && !S.shotBusy) { S.shotBusy = true; try { const d = await call(B.winShot); await call(B.sendShot, d); B.log('képernyőkép elküldve a panelnek'); } catch (e) { B.log('képernyőkép: ' + e.message); } finally { S.shotBusy = false; } }
+    } catch (e) { B.log('panelparancs: ' + e.message); }
+  }
   async function beat() {
     if (!B.beat || !S.cfg || !S.cfg.boothKey) return;
     const ev = S.cfg.event || {}, pc = counts()[ev.ev || '-'];
@@ -1286,7 +1313,7 @@
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation() };
-    try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r && r.uinow && S.uiNew) uiSwap(true); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+    try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   setInterval(beat, 60000); setTimeout(beat, 6000);
   /* a panelből (deal adatlap → Szelfigép → Beállítások a gépekre) mentett beállítások: csak a kezdőképernyőn, fotózás közben soha */
@@ -1520,8 +1547,24 @@
     err(why + ' Itt az eredeti fotód.');
   }
   $('[data-aistyles]').addEventListener('click', e => { const b = e.target.closest('[data-ais]'); if (b) aiDone(Number(b.dataset.ais)); });
+  /* 0.20.0: más kameraprogram (LumaBooth, EOS Utility…) – a kamerát egyszerre csak egy program foghatja; legfeljebb 2 percenként kérdez */
+  async function conflictCheck() {
+    if (WEB() || !B.procs || (S.ccAt && Date.now() - S.ccAt < 120000)) return; S.ccAt = Date.now();
+    let L = []; try { const r = await call(B.procs); L = (r && r.list) || []; } catch (e) { return; }
+    if (!L.length) return;
+    B.log('más kameraprogram fut: ' + L.join(', '));
+    const v = await ask('Más kameraprogram fut', L.join(', ') + ' fut a gépen. A fényképezőgépet egyszerre csak egy program használhatja, ezért a Crazy Booth így nem éri el. Bezárjam?', [['kill', 'Bezárom', 'pri'], [null, 'Nem', 'ghost']]);
+    if (v !== 'kill') return;
+    try { const k = await call(B.procKill); note('Bezárva: ' + ((k && k.length ? k : L).join(', ')) + ' – a kamera újracsatlakozik.'); if (B.camReset) await call(B.camReset).catch(() => {}); }
+    catch (e) { err('Nem sikerült bezárni: ' + e.message); }
+  }
   async function initCam() {
-    try { await call(B.camInit); } catch (e) { err(e.message); return; }
+    await conflictCheck();
+    try { await call(B.camInit); } catch (e) {
+      if (WEB() || !B.camReset) { err(e.message); return; }
+      B.log('kamera indítási hiba – újracsatlakozás: ' + e.message);
+      try { await call(B.camReset); } catch (e2) { err(e2.message); return; }
+    }
     /* v0.9: a mentett DSLR-beállítások visszaállítása (ISO, rekesz, záridő…) */
     if (!WEB() && B.camSet && U().camProps) { const r = await camApply(U().camProps); if (r.errs.length) B.log('kamerabeállítás: ' + r.errs.join(' · ')); }
   }

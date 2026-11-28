@@ -164,6 +164,15 @@ function make(o) {
   }
   /* kilépéskor csak azt zárjuk be, amit mi indítottunk */
   function stop() { hide(false); if (started) { try { if (mode === 'cbcam') started.kill(); else execFile('taskkill', ['/IM', 'CameraControl.exe', '/F'], { windowsHide: true }); } catch (e) { /* */ } started = null; } }
-  return { ensure, watch, stop, exe, hide, mode: () => mode };
+  /* 0.20.0: önjavítás – a kamerakezelő leállítása és újraindítása (a grafikus digiCamControlnál a programé) */
+  async function restart() {
+    if (!WIN || !local()) return '';
+    while (busy) { try { await busy; } catch (e) { /* */ } }
+    const im = cbExe() ? 'cbcam.exe' : 'CameraControl.exe';
+    if (started) { try { started.kill(); } catch (e) { /* */ } started = null; }
+    await kill(im); await new Promise(r => setTimeout(r, 1500));
+    lastTry = 0; return ensure();
+  }
+  return { ensure, watch, stop, exe, hide, restart, mode: () => mode };
 }
 module.exports = { make };

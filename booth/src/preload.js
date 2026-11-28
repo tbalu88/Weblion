@@ -42,5 +42,15 @@ contextBridge.exposeInMainWorld('booth', {
   updCheck: () => ipcRenderer.invoke('upd:check'),
   updDownload: () => ipcRenderer.invoke('upd:download'),
   updInstall: () => ipcRenderer.invoke('upd:install'),
-  onUpdProgress: cb => ipcRenderer.on('upd:progress', (e, p) => cb(p))
+  onUpdProgress: cb => ipcRenderer.on('upd:progress', (e, p) => cb(p)),
+  /* 0.20.0 */
+  procs: () => ipcRenderer.invoke('sys:procs'),
+  procKill: () => ipcRenderer.invoke('sys:kill'),
+  camReset: () => ipcRenderer.invoke('cam:reset'),
+  winShot: () => ipcRenderer.invoke('win:shot'),
+  sendShot: d => ipcRenderer.invoke('cloud:shot', d),
+  uiHold: until => ipcRenderer.invoke('ui:hold', until),
+  uiCanary: on => ipcRenderer.invoke('ui:canary', on),
+  uiCheck: () => ipcRenderer.invoke('ui:check'),
+  uiRollback: () => ipcRenderer.invoke('ui:rollback')
 });
