@@ -17,19 +17,19 @@
 
 ## Feladatok
 ### A) Online felület (azonnal)
-- [ ] A1 cbcam.log a naplóban (diagLog összefésül) – elfogadás: a panel naplójában „cbcam:” sorok, helyes időrendben
-- [ ] A2 Diagnosztika gomb (Kezelő menü): net, panel, kamera, élőkép-fényesség, nyomtató, ütköző programok (ha a program tudja) → lista + napló küldése
-- [ ] A3 Frissítési tilalom a felületben: rendezvény alatt nincs ui:reload
+- [x] A1 cbcam.log a naplóban (diagLog összefésül) – elfogadás: a panel naplójában „cbcam:” sorok, helyes időrendben
+- [x] A2 Diagnosztika gomb (Kezelő menü): net, panel, kamera, élőkép-fényesség, nyomtató, ütköző programok (ha a program tudja) → lista + napló küldése
+- [x] A3 Frissítési tilalom a felületben: rendezvény alatt nincs ui:reload
 ### B) Program 0.20.0
-- [ ] B1 sys:procs / sys:kill (fehérlista: LumaBooth, dslrBooth, EOS Utility, CameraControl) + figyelmeztető ablak induláskor és kamerahibánál
-- [ ] B2 Lefagyott példány: élő-fájl (alive.json); ha a második indítás 20 mp-nél régebbi élőjelet lát, leállítja a régit és újraindul
-- [ ] B3 Önjavító kamera: cbcam ?CMD=Reset (kapcsolat újranyitása); cam:reset IPC (ha a cbcam nem válaszol: újraindítás); a felület kamerahibánál egyszer magától újracsatlakozik
-- [ ] B4 ui-update: hold, előző felület megtartása + rollback, próba-manifeszt
-- [ ] B5 win:shot (capturePage → JPEG)
+- [x] B1 sys:procs / sys:kill (fehérlista: LumaBooth, dslrBooth, EOS Utility, CameraControl) + figyelmeztető ablak induláskor és kamerahibánál
+- [x] B2 Lefagyott példány: élő-fájl (alive.json); ha a második indítás 20 mp-nél régebbi élőjelet lát, leállítja a régit és újraindul
+- [x] B3 Önjavító kamera: cbcam ?CMD=Reset (kapcsolat újranyitása); cam:reset IPC (ha a cbcam nem válaszol: újraindítás); a felület kamerahibánál egyszer magától újracsatlakozik
+- [x] B4 ui-update: hold, előző felület megtartása + rollback, próba-manifeszt
+- [x] B5 win:shot (capturePage → JPEG)
 ### C) Panel
-- [ ] C1 Riasztás: rendezvény alatt 3 perce nem jelentkező gép, kamera nélküli gép; helyreállás jelzése
-- [ ] C2 Szelfigépek csempe: Próbagép kapcsoló, „Előző felületre vissza”, „Képernyőkép” gomb + kép
-- [ ] C3 /booth/shot végpont (gépkulccsal), tárolás 24 óra
+- [x] C1 Riasztás: rendezvény alatt 3 perce nem jelentkező gép, kamera nélküli gép; helyreállás jelzése
+- [x] C2 Szelfigépek csempe: Próbagép kapcsoló, „Előző felületre vissza”, „Képernyőkép” gomb + kép
+- [x] C3 /booth/shot végpont (gépkulccsal), tárolás 24 óra
 
 ## Ellenőrzőpontok
 - A után: felület kint, a panel naplójában cbcam-sorok; Diagnosztika gomb próbamódban fut
