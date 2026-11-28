@@ -87,6 +87,7 @@ function cp_blog_tick() {
 	$open = cp_blog_open(); $ch = false;
 	foreach (array_keys($open) as $dev) { if (time() - (int) $open[$dev]['l'] > CP_BLOG_GAP) { cp_blog_close($open, $dev); $ch = true; } }
 	if ($ch) { update_option('cp_blog_open', $open, false); }
+	cp_blog_live_alerts();
 	if (!get_transient('cp_bl_alert_chk')) { set_transient('cp_bl_alert_chk', 1, 5 * MINUTE_IN_SECONDS - 20); cp_blog_alerts(); }
 	if (!get_transient('cp_bl_gc') && cp_blog_db_ok()) {
 		set_transient('cp_bl_gc', 1, DAY_IN_SECONDS);
@@ -142,6 +143,40 @@ function cp_blog_alerts() {
 		foreach (cp_blog_alert_to() as $uid) { cp_notify($uid, 'booth_miss', $txt, 'deals:' . $e['deal'], 'Crazy Booth'); }
 	}
 	if ($ch) { update_option('cp_bl_alerted', $sent, false); }
+}
+
+/* 2026-11-28: rendezvény közben kiesett gép – 3 perce nem jelentkezik, vagy 2 perce nincs fényképezőgépe (és a helyreállás).
+   Csak rendezvényhez rendelt gépre (deal), és csak ha az utolsó 3 órában fotózott vele (az állapotjelentésben 'scr' volt). */
+function cp_blog_live_alerts() {
+	if (!function_exists('cp_booth_devs') || !function_exists('cp_booth_beat_get') || !function_exists('cp_notify')) { return; }
+	$raw = get_option('cp_bl_down', null); $seed = $raw === null; /* első futás: a már most csendes gépekről nem szólunk */
+	$st = is_array($raw) ? $raw : array(); $ch = $seed; $now = time();
+	foreach (cp_booth_devs() as $id => $d) {
+		if ($id === 'panel' || !empty($d['off'])) { continue; }
+		$b = cp_booth_beat_get($id); $k = (string) $id; $cur = $st[$k] ?? array();
+		if (!$b || empty($b['deal']) || ($b['scr'] ?? '') === 'bye' || $now - (int) $b['t'] > 3 * HOUR_IN_SECONDS) { if ($cur) { unset($st[$k]); $ch = true; } continue; }
+		$name = (string) $d['name']; $what = mb_substr((string) ($b['title'] ?? ''), 0, 80); $hash = 'deals:' . (int) $b['deal'];
+		$age = $now - (int) $b['t'];
+		/* csend */
+		if ($age > 180 && empty($cur['silent'])) { $cur['silent'] = $now - $age; $ch = true; if (!$seed) cp_blog_live_say('⚠ ' . $name . ' ' . floor($age / 60) . ' perce nem jelentkezik' . ($what !== '' ? ' – ' . $what : '') . '. Lefagyott, kikapcsolták vagy nincs netje.', $hash); }
+		elseif ($age <= 90 && !empty($cur['silent'])) { $min = max(1, round(($now - (int) $cur['silent']) / 60)); unset($cur['silent']); $ch = true; cp_blog_live_say('✓ ' . $name . ' újra jelentkezik (kb. ' . $min . ' perc kiesés)' . ($what !== '' ? ' – ' . $what : '') . '.', $hash); }
+		/* kamera */
+		if ($age <= 90) {
+			if (($b['cam'] ?? null) === false) {
+				if (empty($cur['nocam_since'])) { $cur['nocam_since'] = $now; $ch = true; }
+				elseif ($now - (int) $cur['nocam_since'] >= 120 && empty($cur['nocam'])) { $cur['nocam'] = 1; $ch = true; cp_blog_live_say('⚠ ' . $name . ': 2 perce nincs fényképezőgép' . ($what !== '' ? ' – ' . $what : '') . '. Kábel, kikapcsolt gép vagy más program (pl. LumaBooth) foghatja.', $hash); }
+			} elseif (!empty($cur['nocam_since'])) {
+				if (!empty($cur['nocam'])) { cp_blog_live_say('✓ ' . $name . ': a fényképezőgép újra csatlakozik.', $hash); }
+				unset($cur['nocam_since'], $cur['nocam']); $ch = true;
+			}
+		}
+		if ($cur) { $st[$k] = $cur; } elseif (isset($st[$k])) { unset($st[$k]); $ch = true; }
+	}
+	if ($ch) { update_option('cp_bl_down', $st, false); }
+}
+function cp_blog_live_say($txt, $hash) {
+	foreach (cp_blog_alert_to() as $uid) { cp_notify($uid, 'booth_down', $txt, $hash, 'Crazy Booth'); }
+	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_down', 'Szelfigép-riasztás', '', mb_substr($txt, 0, 250)); }
 }
 
 /* a deal naplója (idővonalhoz, munkaidőhöz) */

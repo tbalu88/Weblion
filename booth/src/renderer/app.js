@@ -20,7 +20,7 @@
   setInterval(() => { if (S.uiNew) uiSwap(); }, 5 * 60 * 1000);
   function uiSwap(force) { if (S.busy || S.scr !== 'start' || !B.reloadUi) return; if (!force && evLive()) { if (!S.uiHoldLog) { S.uiHoldLog = 1; B.log('új felület letöltve – rendezvény alatt nem töltjük be'); } return; } S.uiNew = false; setTimeout(() => { if (!S.busy && S.scr === 'start') B.reloadUi(); else S.uiNew = true; }, 1500); }
   if (B.onUiReady) B.onUiReady(() => { S.uiNew = true; uiSwap(); });
-  function err(m) { S.lastErr = { m: String(m), t: Date.now() }; const e = $('[data-err]'); e.classList.remove('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; }, 6000); B.log('hiba: ' + m); diagSoon('hiba: ' + m); }
+  function err(m) { S.lastErr = { m: String(m), t: Date.now() }; if (/kamera|fényképez|digiCamControl|kamerakezel/i.test(String(m))) S.camBadAt = Date.now(); const e = $('[data-err]'); e.classList.remove('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; }, 6000); B.log('hiba: ' + m); diagSoon('hiba: ' + m); }
   /* v0.11: semleges (nem hiba) visszajelzés ugyanott */
   function note(m) { const e = $('[data-err]'); e.classList.add('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; e.classList.remove('ok'); }, 7000); B.log(m); }
   /* v0.11: megerősítő ablak nagy gombokkal; btns: [[érték, felirat, osztály]] → a választott érték, vagy null (Mégse, Esc, háttér) */
@@ -83,6 +83,7 @@
     const g = c.getContext('2d'); g.drawImage(img, 0, 0, 80, 54); const d = g.getImageData(0, 0, 80, 54).data;
     let sum = 0, dark = 0, hot = 0; const n = d.length / 4;
     for (let i = 0; i < d.length; i += 4) { const y = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; sum += y; if (y < 25) dark++; if (y > 245) hot++; }
+    S.camBadAt = 0;
     return { y: Math.round(sum / n), dark: Math.round(dark * 100 / n), hot: Math.round(hot * 100 / n), w: img.naturalWidth, h: img.naturalHeight };
   }
   async function lvDiag() {
@@ -148,7 +149,7 @@
       return mockFrame();
     }
     await lvAltOff();
-    const r = await call(B.capture); lsSet('cb_lastshot', Date.now()); return r;
+    const r = await call(B.capture); lsSet('cb_lastshot', Date.now()); S.camBadAt = 0; return r;
   }
   /* 2026-11-28: élőkép-beállítás (tükörreflexes gép) – a visszaszámlálás alatt világosabb ISO / záridő, hogy a vendég lássa magát;
      exponálás előtt visszaáll a fotó (vakus) beállítása. Alapból ki; a ☀ Kamera panelen kapcsolható. */
@@ -468,7 +469,7 @@
     else if (act === 'defaults') { if (!window.confirm('Visszaállítod a fotózási, nyomtatási és mód-beállításokat az alapértékekre? (A gépkulcs, a PIN, a rendezvény és a kamera marad.)')) return; try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { countdown: 3, shots: 1, copies: 1, autoPrint: false, reviewSec: 25, mirror: true, ui: {} })); await fillForm(); $('[data-stmsg]').textContent = 'Alapértékek visszaállítva.'; } catch (x) { $('[data-stmsg]').textContent = x.message; } }
     else if (act === 'done') { clearTimeout(S.idleT); show('start'); }
     else if (act === 'close') { show('start'); if (!S.stream) initCam(); }
-    else if (act === 'quit') { B.quit(); }
+    else if (act === 'quit') { S.bye = 1; Promise.race([beat().catch(() => {}), new Promise(r => setTimeout(r, 2500))]).finally(() => B.quit()); } /* a panel tudja: szándékos kilépés, nem kiesés */
     else if (act === 'cancel') { cancelRun(); }
     else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
     else if (act === 'bgclear') { const sc = (await kvGet('screen')) || {}; delete sc.bg; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Háttér törölve.'; }
@@ -936,7 +937,7 @@
     if (S.cfg.mock) add('mid', 'Próbamód', 'a program próbamódban fut – éles rendezvény előtt indítsd normálisan');
     try {
       if (WEB()) { const st = await webStream(); const s0 = st.getVideoTracks()[0]; const t = s0.getSettings(); add('ok', 'Kamera', (s0.label || 'webkamera') + ' · ' + (t.width || '?') + '×' + (t.height || '?')); }
-      else { const r = await call(B.camInit); S.camName = typeof r === 'string' && r ? r : ''; add('ok', 'Kamera', S.camName ? S.camName + ' csatlakozva' : 'tükörreflexes gép (digiCamControl) csatlakozik'); }
+      else { const r = await call(B.camInit); S.camBadAt = 0; S.camName = typeof r === 'string' && r ? r : ''; add('ok', 'Kamera', S.camName ? S.camName + ' csatlakozva' : 'tükörreflexes gép (digiCamControl) csatlakozik'); }
     } catch (e) { add(S.cfg.mock ? 'mid' : 'bad', 'Kamera', e.message); }
     const ms = modeList(), clips = ms.filter(k => MODES[k].clip);
     if (clips.length) add(window.MediaRecorder ? 'ok' : 'bad', 'Videó', window.MediaRecorder ? (window.BoothClips.pickMime().indexOf('mp4') >= 0 ? 'MP4' : 'WebM') + ' formátumban' : 'ezen a gépen nem készíthető videó');
@@ -1280,9 +1281,9 @@
     if (!B.beat || !S.cfg || !S.cfg.boothKey) return;
     const ev = S.cfg.event || {}, pc = counts()[ev.ev || '-'];
     let st = {}; try { const r = await B.cloudStatus(); if (r && r.ok) st = r.v || {}; } catch (e) { st = {}; }
-    const cam = isStation() ? null : WEB() ? (S.stream ? S.stream.getVideoTracks().some(t => t.readyState === 'live') : null) : true;
+    const cam = isStation() ? null : WEB() ? (S.stream ? S.stream.getVideoTracks().some(t => t.readyState === 'live') : null) : !(S.camBadAt && Date.now() - S.camBadAt < 10 * 60000);
     const pp = {}; if (!remote() || isStation()) printList().forEach(n => { pp[n || 'alapértelmezett'] = paperLeft(n); });
-    const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0,
+    const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation() };
     try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r && r.uinow && S.uiNew) uiSwap(true); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
