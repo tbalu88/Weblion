@@ -456,4 +456,7 @@ body.win .corner{display:none}
 .evp-r{grid-template-columns:1fr 46px 10ch 46px;gap:6px}.evp-r b{font-size:18px;overflow:hidden;text-overflow:ellipsis}
 .evp-r select{min-width:0;width:100%;box-sizing:border-box}.evp-r>span{min-width:0}
 /* 2026-11-30: kimerevített utolsó élőkép-képkocka exponálás előtt */
-.lv canvas.lv-frz{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.lv.mir canvas.lv-frz{transform:scaleX(-1)}
+/* 2026-11-30: élőkép csak akkor látszik, ha már világos; exponálás előtt fehér „Mosolyt!” képernyő */
+.lv img{transition:opacity .25s ease-out}.lv img.lv-wait{opacity:0;transition:none}
+.lv-hold{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#fff;color:#141C33;font-size:clamp(48px,12vh,140px);font-weight:800;letter-spacing:-.02em;animation:lvhold .15s ease-out;z-index:2}
+@keyframes lvhold{from{opacity:0}to{opacity:1}}
