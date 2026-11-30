@@ -95,7 +95,7 @@
         const m = []; for (let k = 0; k < 3; k++) { const x = await lvLuma().catch(() => null); if (x) m.push(x); await new Promise(r => setTimeout(r, 400)); }
         const a = m.length ? m[m.length - 1] : null, ys = m.map(x => x.y).join('/');
         B.log('élőkép-mérés: ' + (a ? 'fényesség ' + ys + ' (0–255) · sötét ' + a.dark + '% · beégett ' + a.hot + '% · ' + a.w + '×' + a.h : 'nincs képkocka')
-          + ' · folyam=' + (S.lvMj ? 'MJPEG' : 'képkockánként') + ' · élőkép-beáll=' + (S.lvAltOn ? String(U().lvAlt) : 'ki') + ' · képernyő-világosítás=' + (Number(U().lvBoost) || 0));
+          + ' · folyam=' + (S.lvMj ? 'MJPEG' : 'képkockánként') + ' · élőkép-beáll=' + (S.lvAltOn ? JSON.stringify(lvCfg()) : 'ki') + ' · képernyő-világosítás=' + (Number(U().lvBoost) || 0));
       } catch (e) { B.log('élőkép-mérés hiba: ' + e.message); }
       /* a kamera beállításait csak a visszaszámlálás UTÁN olvassuk (ne lassítsa az exponálást), legfeljebb 5 percenként */
       if (!B.camProps || (S.lvDgP && Date.now() - S.lvDgP < 300000) || S.lvDgW) return;
@@ -179,37 +179,34 @@
   }
   /* 2026-11-28: élőkép-beállítás (tükörreflexes gép) – a visszaszámlálás alatt világosabb ISO / záridő, hogy a vendég lássa magát;
      exponálás előtt visszaáll a fotó (vakus) beállítása. Alapból ki; a ☀ Kamera panelen kapcsolható. */
-  /* lvAlt: 'ISO|záridő', 'open' (legnyitottabb rekesz) vagy 'open|ISO|záridő' (2026-11-30) */
+  /* 2026-11-30: élőkép-beállítás – U().lvCam = { aperture: 'open'|érték, shutterspeed, iso, whitebalance: 'auto'|érték } (üres = mint a fotón).
+     A régi U().lvAlt szöveget ('open|1600|1/30|awb') is érti. A visszaszámlálás alatt / a Kamera panel Élőkép fülén él, exponálás előtt visszaáll a fotóé. */
   const fnum = s => { const m = /(\d+(?:[.,]\d+)?)/.exec(String(s || '')); return m ? Number(m[1].replace(',', '.')) : NaN; };
+  const lvCfg = () => {
+    const c = U().lvCam; if (c && typeof c === 'object') return c;
+    const a = String(U().lvAlt || ''); if (!a) return {};
+    const pa = a.split('|'), o = {}, r = pa.filter(x => x !== 'open' && x !== 'awb');
+    if (pa.includes('open')) o.aperture = 'open'; if (pa.includes('awb')) o.whitebalance = 'auto'; if (r[0] && r[1]) { o.iso = r[0]; o.shutterspeed = r[1]; }
+    return o;
+  };
+  const LV_KEYS = ['aperture', 'whitebalance', 'iso', 'shutterspeed'];
+  const lvResolve = (k, want, L) => k === 'aperture' && want === 'open' ? (L.filter(o => !isNaN(fnum(o))).sort((a, b) => fnum(a) - fnum(b))[0] || '') : k === 'whitebalance' && want === 'auto' ? (L.find(o => /^auto|^awb|automatic/i.test(String(o))) || '') : want;
   async function lvAltOn() {
-    const a = String(U().lvAlt || ''); if (WEB() || !a || S.lvAltOn || !B.camProps || !B.camSet) return;
-    const pa = a.split('|'), open = pa.includes('open'), awb = pa.includes('awb'), [iso, sh] = pa.filter(x => x !== 'open' && x !== 'awb');
+    const c = lvCfg(); if (WEB() || S.lvAltOn || !B.camProps || !B.camSet || !LV_KEYS.some(k => c[k])) return;
+    await lvAltOff();   /* ha egy korábbi (pl. frissítés miatt félbemaradt) élőkép-beállítás maradt a gépen, előbb az álljon vissza */
     try {
-      const P = await call(B.camProps) || {}, ci = P.iso && P.iso.cur, cs = P.shutterspeed && P.shutterspeed.cur, ca = P.aperture && P.aperture.cur, cw = P.whitebalance && P.whitebalance.cur;
-      const sv = {};
-      const aw = awb && cw ? (P.whitebalance.list || []).find(x => /^auto|^awb|automatic/i.test(String(x))) : '';
-      if (aw && aw !== cw) sv.whitebalance = cw;
-      if (iso && sh) { if (!ci || !cs) return; sv.iso = ci; sv.shutterspeed = cs; }
-      let wide = '';
-      if (open && ca) { const L = (P.aperture.list || []).filter(x => !isNaN(fnum(x))).sort((x, y) => fnum(x) - fnum(y)); wide = L[0] || ''; if (wide && wide !== ca) sv.aperture = ca; else wide = ''; }
-      if (!Object.keys(sv).length) return;
-      S.lvSaved = sv; lsSet('cb_lvsaved', S.lvSaved); S.lvAltOn = true;
-      if (wide) await call(B.camSet, 'aperture', wide);
-      if (sv.whitebalance) await call(B.camSet, 'whitebalance', aw);
-      if (sv.iso && (P.iso.list || []).includes(iso)) await call(B.camSet, 'iso', iso);
-      if (sv.shutterspeed && (P.shutterspeed.list || []).includes(sh)) await call(B.camSet, 'shutterspeed', sh);
+      const P = await call(B.camProps) || {}, sv = {}, todo = [];
+      for (const k of LV_KEYS) { const x = P[k] || {}, L = x.list || []; if (!c[k] || !x.cur) continue; const v = lvResolve(k, c[k], L); if (!v || !L.includes(v) || v === x.cur) continue; sv[k] = x.cur; todo.push([k, v]); }
+      if (!todo.length) return;
+      S.lvSaved = sv; lsSet('cb_lvsaved', sv); S.lvAltOn = true;
+      for (const [k, v] of todo) await call(B.camSet, k, v);
     } catch (e) { B.log('élőkép-beállítás: ' + e.message); }
   }
   async function lvAltOff() {
-    const sv = S.lvSaved || (S.lvAltOn ? lsGet('cb_lvsaved', null) : null); if (!S.lvAltOn || !sv) return;
-    try {
-      if (sv.shutterspeed) await call(B.camSet, 'shutterspeed', sv.shutterspeed);
-      if (sv.iso) await call(B.camSet, 'iso', sv.iso);
-      if (sv.aperture) await call(B.camSet, 'aperture', sv.aperture);
-      if (sv.whitebalance) await call(B.camSet, 'whitebalance', sv.whitebalance);
-    } catch (e) { B.log('élőkép-beállítás visszaállítása: ' + e.message); }
+    const sv = S.lvSaved || lsGet('cb_lvsaved', null); S.lvAltOn = false; if (!sv || !Object.keys(sv).length) return;
+    try { for (const k of LV_KEYS.slice().reverse()) if (sv[k]) await call(B.camSet, k, sv[k]); } catch (e) { B.log('élőkép-beállítás visszaállítása: ' + e.message); }
+    S.lvSaved = null; lsSet('cb_lvsaved', null);
     await new Promise(r => setTimeout(r, 600));   /* 2026-11-28: a Canon a beállítás után még dolgozik – ne rögtön exponáljunk */
-    S.lvAltOn = false; S.lvSaved = null; lsSet('cb_lvsaved', null);
   }
   const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('A kép nem tölthető be')); i.src = src; });
 
@@ -542,6 +539,7 @@
     else if (act === 'reprint') { reprint(); }
     else if (act === 'evload') { evLoad(); }
     else if (act === 'ev') { e.stopPropagation(); evOpen(); }
+    else if (act === 'evtab') { e.stopPropagation(); evTab(a.dataset.t); }
     else if (act === 'cpdn' || act === 'cpup') { e.stopPropagation(); camStep(a.dataset.k, act === 'cpup' ? 1 : -1); }
     else if (act === 'evclose') { e.stopPropagation(); evClose(); }
     else if (act === 'fsgo') { e.stopPropagation(); await B.fullscreen(true); fsSync(); }
@@ -1619,7 +1617,9 @@
   /* S.cp: { key: { label, values: [..], idx, kind: 'step' | 'select', off } } */
   function camRows() {
     const box = $('[data-evrows]'); if (!S.cp) { box.innerHTML = ''; return; }
-    box.innerHTML = Object.entries(S.cp).map(([k, r]) => {
+    const tabs = S.cpLive && S.cpPhoto ? '<div class="evp-tabs" role="tablist"><button type="button" role="tab" data-act="evtab" data-t="live" aria-selected="' + (S.evTab === 'live') + '">Élőkép</button><button type="button" role="tab" data-act="evtab" data-t="photo" aria-selected="' + (S.evTab === 'photo') + '">Fotó</button></div>' +
+      '<p class="evp-hint">' + (S.evTab === 'live' ? 'Amit a vendég lát a visszaszámlálás alatt. Exponáláskor magától a Fotó fül beállításai állnak vissza.' : 'A kész (vakus) kép beállításai – a Próbakép ezekkel exponál.') + '</p>' : '';
+    box.innerHTML = tabs + Object.entries(S.cp).map(([k, r]) => {
       const v = r.values[r.idx] != null ? r.values[r.idx] : '–';
       if (r.kind === 'select') return '<div class="evp-r' + (r.off ? ' off' : '') + '"><span>' + esc(r.label) + '</span><select data-cpsel="' + k + '">' + r.values.map((o, i) => '<option value="' + i + '"' + (i === r.idx ? ' selected' : '') + '>' + esc(r.show ? r.show(o) : o) + '</option>').join('') + '</select></div>';
       return '<div class="evp-r' + (r.off ? ' off' : '') + '"><span>' + esc(r.label) + '</span><button type="button" data-act="cpdn" data-k="' + k + '"' + (r.idx <= 0 ? ' disabled' : '') + ' aria-label="' + esc(r.label) + ' le">‹</button><b>' + esc(r.show ? r.show(v) : v) + '</b><button type="button" data-act="cpup" data-k="' + k + '"' + (r.idx >= r.values.length - 1 ? ' disabled' : '') + ' aria-label="' + esc(r.label) + ' fel">›</button>' +
@@ -1630,7 +1630,7 @@
   $('[data-evrows]').addEventListener('change', e => { const sel = e.target.closest('[data-cpsel]'); if (sel) camSet(sel.dataset.cpsel, Number(sel.value)); const rg = e.target.closest('[data-cprange]'); if (rg) camSet(rg.dataset.cprange, Number(rg.value)); });
   $('[data-evrows]').addEventListener('input', e => { const rg = e.target.closest('[data-cprange]'); if (!rg) return; const r = S.cp && S.cp[rg.dataset.cprange]; if (!r) return; const v = r.values[Number(rg.value)]; const b = rg.parentNode.querySelector('b'); if (b) b.textContent = r.show ? r.show(v) : v; });
   async function evOpen() {
-    const p = $('[data-evp]'), v = $('[data-evv]'), im = $('[data-evimg]'); p.hidden = false; $('[data-evmsg]').textContent = ''; S.evOpen = true; S.cp = null; camRows();
+    const p = $('[data-evp]'), v = $('[data-evv]'), im = $('[data-evimg]'); p.hidden = false; $('[data-evmsg]').textContent = ''; S.evOpen = true; S.cp = null; S.cpLive = null; S.cpPhoto = null; S.evTab = 'photo'; camRows();
     if (WEB()) {
       im.hidden = true; v.hidden = false;
       try { const st = await webStream(); if (v.srcObject !== st) v.srcObject = st; await v.play().catch(() => {}); } catch (x) { $('[data-evmsg]').textContent = x.message; return; }
@@ -1638,6 +1638,7 @@
     }
     v.hidden = true; im.hidden = false;
     try {
+      await lvAltOff();   /* a fotó beállításait olvassuk be (ha élőkép-beállítás maradt a gépen, az előbb visszaáll) */
       const P = await call(B.camProps) || {}; S.cp = {};
       for (const [k, label] of CAM_ROWS) {
         const x = P[k] || {}; let vals = (x.list || []).slice();
@@ -1645,30 +1646,44 @@
         if (k === 'aperture') vals = vals.filter(o => !isNaN(fnum(o))).sort((a, b) => fnum(a) - fnum(b));
         if (k === 'exposurecompensation' || k === 'temperature') vals = vals.map(o => ({ o, n: evNum(o) })).filter(o => !isNaN(o.n)).sort((a, b) => a.n - b.n).map(o => o.o);
         const idx = Math.max(0, vals.indexOf(x.cur));
-        S.cp[k] = { label, values: vals, idx, kind: k === 'whitebalance' ? 'select' : 'step' }; if (k === 'aperture') S.cp[k].show = v => /^f/i.test(v) ? v : 'f/' + v;
+        S.cp[k] = { label, values: vals, idx, kind: k === 'whitebalance' ? 'select' : 'step' };
       }
       if (S.cp.temperature) S.cp.temperature.off = !/kelvin/i.test((S.cp.whitebalance && S.cp.whitebalance.values[S.cp.whitebalance.idx]) || '');
-      { const vals = [0, 1, 2, 3, 4, 5, 6]; S.cp = Object.assign({ lvAlt: null, lvBoost: null }, S.cp);
-        const LA = ['', 'open', 'open|1600|1/30', 'open|1600|1/30|awb', 'open|3200|1/30|awb', '1600|1/30', '3200|1/30', '6400|1/30'], nm = { '': 'ki – a fotó beállításával', open: 'legnyitottabb rekesz', 'open|1600|1/30': 'legnyitottabb rekesz + ISO 1600 · 1/30', 'open|1600|1/30|awb': 'legnyitottabb rekesz + ISO 1600 · 1/30 + auto fehéregyensúly', 'open|3200|1/30|awb': 'legnyitottabb rekesz + ISO 3200 · 1/30 + auto fehéregyensúly', '1600|1/30': 'ISO 1600 · 1/30', '3200|1/30': 'ISO 3200 · 1/30', '6400|1/30': 'ISO 6400 · 1/30' };
-        S.cp.lvAlt = { label: 'Élőkép külön beállítással (exponáláskor visszaáll)', values: LA, idx: Math.max(0, LA.indexOf(String(U().lvAlt || ''))), kind: 'select', show: v => nm[v] || v,
-          apply: async v => { const pv = S.lvPrev; if (pv) await lvAltOff(); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { lvAlt: v }) })); if (pv && v) await lvAltOn(); else S.lvPrev = false; if (S.cp.lvPrev) S.cp.lvPrev.idx = S.lvPrev ? 1 : 0; $('[data-evmsg]').textContent = v ? 'Mentve – a visszaszámlálás alatt ' + nm[v] + ', exponálás előtt visszaáll a fotó beállítása. Próbáld ki egy fotóval!' : 'Kikapcsolva.'; } };
-        /* 2026-11-30: előnézet – a panelen is látszik, milyen lesz az élőkép a visszaszámlálás alatt (a fotó beállításai közben nem állíthatók) */
-        S.lvPrev = false;
-        S.cp.lvPrev = { label: 'Előnézet: így látja a vendég', values: [0, 1], idx: 0, kind: 'select', show: v => v ? 'be – élőkép-beállítással' : 'ki – a fotó beállításai',
-          apply: async v => { if (v) { if (!String(U().lvAlt || '')) { $('[data-evmsg]').textContent = 'Előbb válassz élőkép-beállítást fent.'; S.cp.lvPrev.idx = 0; return; } await lvAltOn(); S.lvPrev = !!S.lvAltOn; $('[data-evmsg]').textContent = S.lvPrev ? 'Előnézet: így látja a vendég a visszaszámlálás alatt. A fotó beállításainak állításához kapcsold ki.' : 'Az élőkép-beállítás nem kapcsolható be.'; } else { await lvAltOff(); S.lvPrev = false; $('[data-evmsg]').textContent = 'Előnézet kikapcsolva – a fotó beállításait látod.'; } S.cp.lvPrev.idx = S.lvPrev ? 1 : 0; } };
-        S.cp.lvBoost = { label: 'Élőkép világosítása (csak a képernyőn)', values: vals, idx: Math.max(0, vals.indexOf(Number(U().lvBoost) || 0)), kind: 'step', show: v => v ? '+' + String(v).replace('.', ',') + ' EV' : 'ki',
-        apply: async v => { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { lvBoost: v }) })); lvBoostApply(); $('[data-evmsg]').textContent = 'Mentve – csak az élőképet világosítja, a fotót nem.'; } }; }
+      S.cpPhoto = S.cp; S.cpLive = {};
+      /* 2026-11-30: Élőkép fül – külön beállítás az élőképhez (üres = mint a fotón); azonnal a gépre megy, mentődik, a visszaszámlálásnál is ez él */
+      const lc = lvCfg(), fmtA = v => /^f/i.test(v) ? v : 'f/' + v;
+      for (const [k, label] of [['aperture', 'Rekesz'], ['shutterspeed', 'Záridő'], ['iso', 'ISO'], ['whitebalance', 'Fehéregyensúly']]) {
+        const x = P[k] || {}; let L = (x.list || []).slice(); if (!L.length) continue;
+        if (k === 'aperture') L = L.filter(o => !isNaN(fnum(o))).sort((a, b) => fnum(a) - fnum(b));
+        const vals = [''].concat(k === 'aperture' ? ['open'] : k === 'whitebalance' ? ['auto'] : [], L);
+        S.cpLive[k] = { label, values: vals, idx: Math.max(0, vals.indexOf(lc[k] || '')), kind: k === 'whitebalance' ? 'select' : 'step',
+          show: v => v === '' ? 'mint a fotón' : v === 'open' ? 'legtágabb' : v === 'auto' ? 'automatikus' : k === 'aperture' ? fmtA(v) : v,
+          apply: async v => { const c = Object.assign({}, lvCfg()); if (v) c[k] = v; else delete c[k];
+            S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { lvCam: c, lvAlt: '' }) }));
+            await lvAltOff(); await lvAltOn(); $('[data-evmsg]').textContent = 'Élőkép: mentve – a visszaszámlálás alatt is így látszik.'; } };
+      }
+      { const vals = [0, 1, 2, 3, 4, 5, 6];
+        S.cpLive.lvBoost = { label: 'Képernyő-világosítás (csak a képernyőn)', values: vals, idx: Math.max(0, vals.indexOf(Number(U().lvBoost) || 0)), kind: 'step', show: v => v ? '+' + String(v).replace('.', ',') + ' EV' : 'ki',
+          apply: async v => { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { lvBoost: v }) })); lvBoostApply(); $('[data-evmsg]').textContent = 'Mentve – csak az élőképet világosítja, a fotót nem.'; } }; }
+      if (S.cpPhoto.aperture) S.cpPhoto.aperture.show = fmtA;
+      S.evTab = 'live'; S.cp = S.cpLive; await lvAltOn();
       if (!Object.keys(S.cp).length) $('[data-evmsg]').textContent = 'A kamera nem adott beállítási értékeket (fut a digiCamControl, be van kötve a gép?).';
       else if (!P.temperature) $('[data-evmsg]').textContent = 'Kézi fehéregyensúly (Kelvin): a 0.12-es programtól.';
       camRows();
     } catch (x) { $('[data-evmsg]').textContent = x.message; }
     try { await call(B.liveStart); lvAttach(im, () => S.evOpen); } catch (x) { $('[data-evmsg]').textContent = 'Élőkép: ' + x.message; }
   }
+  async function evTab(t) {
+    if (!S.cpLive || !S.cpPhoto || S.evTab === t || S.evTabBusy) return; S.evTabBusy = true;
+    const sh = $('[data-evshot]'); if (sh && !sh.hidden) { sh.hidden = true; sh.removeAttribute('src'); const tb = document.querySelector('[data-act="evshot"]'); if (tb) tb.textContent = 'Próbakép'; try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } }
+    S.evTab = t; S.cp = t === 'live' ? S.cpLive : S.cpPhoto; camRows(); $('[data-evmsg]').textContent = 'Átállás…';
+    try { if (t === 'live') await lvAltOn(); else await lvAltOff(); $('[data-evmsg]').textContent = ''; } catch (x) { $('[data-evmsg]').textContent = x.message; }
+    S.evTabBusy = false;
+  }
   function camStep(k, d) { const r = S.cp && S.cp[k]; if (!r) return; const i = r.idx + d; if (i < 0 || i >= r.values.length) return; camSet(k, i); }
   async function camSet(k, i) {
     const r = S.cp[k]; if (!r) return;
     if (WEB() || r.apply) { r.idx = i; await r.apply(r.values[i]); camRows(); return; }
-    if (S.lvPrev) { await lvAltOff(); S.lvPrev = false; if (S.cp.lvPrev) S.cp.lvPrev.idx = 0; }
     const val = r.values[i]; $('[data-evmsg]').textContent = 'Beállítás…';
     try {
       const saved = Object.assign({}, U().camProps || {});
@@ -1741,7 +1756,8 @@
     const b = document.querySelector('[data-act="evshot"]'), sh = $('[data-evshot]'), msg = $('[data-evmsg]');
     if (!sh.hidden) { sh.hidden = true; sh.removeAttribute('src'); b.textContent = 'Próbakép'; msg.textContent = ''; if (!WEB()) { try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } } return; }
     if (S.evShotBusy) return; S.evShotBusy = true; b.disabled = true; b.textContent = 'Exponálás…'; msg.textContent = '';
-    if (S.lvPrev) { S.lvPrev = false; await lvAltOff().catch(() => {}); if (S.cp && S.cp.lvPrev) { S.cp.lvPrev.idx = 0; camRows(); } }
+    if (S.cpPhoto && S.evTab !== 'photo') { S.evTab = 'photo'; S.cp = S.cpPhoto; camRows(); }   /* a próbakép a fotó beállításaival exponál */
+    await lvAltOff().catch(() => {});
     try {
       let src;
       if (WEB()) src = await snap();
@@ -1755,7 +1771,7 @@
     } catch (e) { msg.textContent = 'Próbakép: ' + e.message; b.textContent = 'Próbakép'; if (!WEB()) { try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } } }
     finally { S.evShotBusy = false; b.disabled = false; }
   }
-  async function evClose() { if (S.lvPrev) { S.lvPrev = false; await lvAltOff().catch(() => {}); } const sh = $('[data-evshot]'); if (sh) { sh.hidden = true; sh.removeAttribute('src'); } const tb = document.querySelector('[data-act="evshot"]'); if (tb) tb.textContent = 'Próbakép'; S.evOpen = false; lvDetach($('[data-evimg]')); $('[data-evp]').hidden = true; if (!WEB()) { try { await call(B.liveStop); } catch (x) { /* mindegy */ } } }
+  async function evClose() { S.evTab = 'photo'; await lvAltOff().catch(() => {}); const sh = $('[data-evshot]'); if (sh) { sh.hidden = true; sh.removeAttribute('src'); } const tb = document.querySelector('[data-act="evshot"]'); if (tb) tb.textContent = 'Próbakép'; S.evOpen = false; lvDetach($('[data-evimg]')); $('[data-evp]').hidden = true; if (!WEB()) { try { await call(B.liveStop); } catch (x) { /* mindegy */ } } }
   const CAMP = [['iso', 'ISO', 'pl. 200'], ['aperture', 'Rekesz (f)', 'pl. 5.6'], ['shutterspeed', 'Záridő', 'pl. 1/125'], ['exposurecompensation', 'Expozíció-korrekció', 'pl. +0.3'], ['whitebalance', 'Fehéregyensúly', 'pl. Auto']];
   async function camRead() {
     const box = $('[data-camprops]');
