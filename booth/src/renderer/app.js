@@ -16,7 +16,7 @@
   /* online felület: ha új változat jött, a kezdőképernyőn (tétlenül) töltjük újra */
   /* 2026-11-28: rendezvény alatt (az utolsó fotó óta 2 órán belül) nem cseréljük a felületet – a letöltött új változat
      a rendezvény után, tétlen kezdőképernyőn töltődik be (a panel „Felület frissítése most” parancsa felülírja) */
-  const evLive = () => { let t = 0; try { t = Number(localStorage.getItem('cb_lastshot')) || 0; } catch (e) { t = 0; } return Date.now() - t < 2 * 3600 * 1000; };
+  const evLive = () => { if (S.cfg && S.cfg.uiCanary) return false; /* a próbagép mindig a legújabb buildet kapja */ let t = 0; try { t = Number(localStorage.getItem('cb_lastshot')) || 0; } catch (e) { t = 0; } return Date.now() - t < 2 * 3600 * 1000; };
   setInterval(() => { if (S.uiNew) uiSwap(); }, 5 * 60 * 1000);
   function uiSwap(force) { if (S.busy || S.scr !== 'start' || !B.reloadUi) return; if (!force && evLive()) { if (!S.uiHoldLog) { S.uiHoldLog = 1; B.log('új felület letöltve – rendezvény alatt nem töltjük be'); } return; } S.uiNew = false; setTimeout(() => { if (!S.busy && S.scr === 'start') B.reloadUi(); else S.uiNew = true; }, 1500); }
   if (B.onUiReady) B.onUiReady(() => { S.uiNew = true; uiSwap(); });
@@ -175,7 +175,7 @@
         throw e2;
       } finally { pose(''); }
     }
-    lsSet('cb_lastshot', Date.now()); S.camBadAt = 0; if (B.uiHold) B.uiHold(Date.now() + 2 * 3600 * 1000).catch(() => {}); return r;
+    lsSet('cb_lastshot', Date.now()); S.camBadAt = 0; if (B.uiHold && !S.cfg.uiCanary) B.uiHold(Date.now() + 2 * 3600 * 1000).catch(() => {}); return r;
   }
   /* 2026-11-28: élőkép-beállítás (tükörreflexes gép) – a visszaszámlálás alatt világosabb ISO / záridő, hogy a vendég lássa magát;
      exponálás előtt visszaáll a fotó (vakus) beállítása. Alapból ki; a ☀ Kamera panelen kapcsolható. */
@@ -1318,6 +1318,7 @@
   async function panelCmds(r) {
     try {
       if (r.canary !== undefined && B.uiCanary && !!r.canary !== !!S.cfg.uiCanary) { await call(B.uiCanary, !!r.canary); S.cfg.uiCanary = !!r.canary; }
+      if (S.cfg.uiCanary && B.uiHold && !S.canHoldOff) { S.canHoldOff = 1; await call(B.uiHold, 0).catch(() => {}); if (S.uiNew) uiSwap(); } /* próbagép: nincs rendezvény alatti tilalom */
       if (r.uinow && !S.uiNowAt) { S.uiNowAt = 1; B.log('a panel kérte: felület frissítése most'); if (B.uiHold) await call(B.uiHold, 0).catch(() => {}); try { localStorage.removeItem('cb_lastshot'); } catch (e) { /* */ } if (B.uiCheck) { const u = await call(B.uiCheck).catch(() => false); if (!u && S.uiNew) uiSwap(true); } else if (S.uiNew) uiSwap(true); setTimeout(() => { S.uiNowAt = 0; }, 120000); }
       if (r.uiback && B.uiRollback && !S.uiBackAt) { S.uiBackAt = 1; B.log('a panel kérte: vissza az előző felületre'); if (B.uiHold) await call(B.uiHold, Date.now() + 2 * 3600 * 1000).catch(() => {}); await call(B.uiRollback); }
       if (r.shot && B.winShot && B.sendShot && !S.shotBusy) { S.shotBusy = true; try { const d = await call(B.winShot); await call(B.sendShot, d); B.log('képernyőkép elküldve a panelnek'); } catch (e) { B.log('képernyőkép: ' + e.message); } finally { S.shotBusy = false; } }
