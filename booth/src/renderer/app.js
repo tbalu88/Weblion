@@ -607,15 +607,21 @@
       try { const img = await loadImg(loc.png), h = BoothCompose.holes(img); if (h.holes.length) { S.tpl = Object.assign({ img }, h); S.tplName = 'a gépen szerkesztett'; return; } } catch (x) { B.log('a gépen mentett sablon nem tölthető be: ' + x.message); }
     }
     if (!e || !e.deal) return;   /* v: a sablon a panelből később is jöhet – mindig megkérdezzük */
+    /* 2026-11-30: lassú netnél a letöltés percekig tarthat – felül jelezzük, hogy folyamatban van (becsült sáv, eltelt idő) */
+    const P = $('[data-tplp]'), PT = $('[data-tplpt]'), PB = P && P.querySelector('.busybar div'), t0 = Date.now();
+    let tick = null; const prog = () => { const s = (Date.now() - t0) / 1000; if (PB) PB.style.transform = 'scaleX(' + Math.min(0.95, 1 - Math.exp(-s / 25)).toFixed(3) + ')'; if (PT) PT.textContent = 'Sablon letöltése a panelből… ' + Math.round(s) + ' mp'; };
+    const show0 = setTimeout(() => { if (!P) return; P.classList.remove('ok'); P.hidden = false; prog(); tick = setInterval(prog, 500); }, 700);
+    const done = (msg) => { clearTimeout(show0); clearInterval(tick); if (!P) return; if (P.hidden && !msg) return; if (!msg) { P.hidden = true; return; } P.classList.add('ok'); PT.textContent = msg; P.hidden = false; clearTimeout(S.tplpT); S.tplpT = setTimeout(() => { P.hidden = true; }, 3500); };
     try {
       const t = await call(B.template, e.deal);
-      if (!t) return;
+      if (!t) { done(Date.now() - t0 > 700 ? 'Ehhez a rendezvényhez nincs sablon – alap keret' : ''); return; }
+      done(Date.now() - t0 > 700 ? 'Sablon betöltve ✓' : '');
       S.tplName = (t.src === 'panel' ? 'panelből mentett' : 'ügyfélportálon mentett') + (t.name ? ': ' + t.name : '') + (t.cached ? ' (offline másolat)' : '');
       const img = await loadImg(t.png);
       const h = BoothCompose.holes(img);
       if (!h.holes.length) { err('A sablonban nem találtam fotóablakot – alap keret marad.'); return; }
       S.tpl = Object.assign({ img }, h);
-    } catch (x) { err('Sablon: ' + x.message); }
+    } catch (x) { done(''); err('Sablon: ' + x.message); }
   }
   async function evLoad() {
     const box = $('[data-evlist]'), msg = $('[data-evmsg]'), date = $('[data-evdate]').value;

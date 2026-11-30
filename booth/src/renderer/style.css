@@ -193,6 +193,11 @@ button{font:inherit;cursor:pointer}
 .thumbs span{position:absolute;right:.6vh;bottom:.6vh;width:3.4vh;height:3.4vh;border-radius:50%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;font-size:2vh}
 .busybar{width:40vh;height:1vh;border-radius:99px;background:rgba(255,255,255,.15);overflow:hidden}
 .busybar[hidden]{display:none}
+/* 2026-11-30: sablon letöltésének jelzése (felül középen, minden képernyőn) */
+.tplp{position:fixed;left:50%;top:3vh;transform:translateX(-50%);z-index:25;background:#2C3654;color:#fff;border-radius:14px;padding:1.6vh 2.6vh;display:flex;flex-direction:column;gap:1.2vh;align-items:center;font-size:2.2vh;box-shadow:0 10px 30px rgba(0,0,0,.4);max-width:86vw;text-align:center}
+.tplp[hidden]{display:none}
+.tplp .busybar{width:34vh;max-width:70vw}
+.tplp.ok .busybar{display:none}
 .busybar div{height:100%;background:var(--g);transform-origin:left;transform:scaleX(0)}
 .gl-grid button.vid{position:relative}
 .gl-grid button.vid::after{content:"▶";position:absolute;inset:auto auto 8px 8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px}
