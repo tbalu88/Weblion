@@ -100,6 +100,7 @@ function cp_bdg_ajax_list() {
 		$devs[] = array('id' => (string) $id, 'name' => (string) $d['name'], 'off' => !empty($d['off']), 'seen' => (int) ($d['seen'] ?? 0), 'beat' => $b ? (int) $b['t'] : 0, 'ver' => $b ? (string) $b['ver'] : '', 'req' => (int) ($req[$id] ?? 0), 'upd' => $up ? array('res' => (string) $up['res'], 'at' => (int) $up['res_at'], 'done' => (int) $up['done']) : null,
 			'deal' => $b ? (int) ($b['deal'] ?? 0) : 0, 'title' => $b ? (string) ($b['title'] ?? '') : '', 'gal' => $b && !empty($b['ev']) ? CP_BOOTH_GAL . $b['ev'] . '/' : '', 'probs' => $b ? (array) ($b['probs'] ?? array()) : array(),
 			'cam' => $b ? ($b['cam'] ?? null) : null, 'bnet' => $b ? !empty($b['net']) : null, 'queue' => $b ? (int) ($b['queue'] ?? 0) : 0, 'err' => $b && !empty($b['err']) && time() - (int) ($b['err_at'] ?? 0) < 1800 ? (string) $b['err'] : '',
+			'build' => $b && strpos((string) $b['ver'], '/') !== false ? (string) substr(strrchr((string) $b['ver'], '/'), 1) : '', 'build_new' => (function () use ($id) { $bl = cp_bdg_builds(); $t = $bl['stable']; if (!empty(cp_bdg_canary_all()[$id]) && $bl['canary'] > $t) { $t = $bl['canary']; } return $t; })(),
 			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)));
 	}
@@ -157,6 +158,17 @@ function cp_bdg_upd_beat($dev, $ver, $res) {
  * A panel parancsa a gép következő állapotjelentésének válaszában megy ki, egyszer (kiadás után törlődik):
  *  uinow – a felület frissítése most (a rendezvény alatti tilalom felülírása), uiback – vissza az előző felületre,
  *  shot – képernyőkép a panelnek. A „próbagép” állandó jelölés: a gép a felület próba-csatornáját követi. */
+/* a legfrissebb build (online felület) a tartalékon – stabil és próba-csatorna, 5 percig tárolva */
+function cp_bdg_builds() {
+	$c = get_transient('cp_bdg_builds'); if (is_array($c)) { return $c; }
+	$o = array('stable' => '', 'canary' => '');
+	foreach (array('stable' => 'manifest.json', 'canary' => 'manifest-canary.json') as $k => $f) {
+		$r = wp_remote_get('https://tartalek.eventcrazy.hu/wp-content/plugins/crazy-booth-ui/' . $f . '?t=' . time(), array('timeout' => 8));
+		if (!is_wp_error($r) && (int) wp_remote_retrieve_response_code($r) === 200) { $j = json_decode(wp_remote_retrieve_body($r), true); if (is_array($j) && preg_match('/^\d{14}$/', (string) ($j['v'] ?? ''))) { $o[$k] = (string) $j['v']; } }
+	}
+	set_transient('cp_bdg_builds', $o, 5 * MINUTE_IN_SECONDS);
+	return $o;
+}
 function cp_bdg_cmd_all() { $c = get_option('cp_bdg_cmd', array()); return is_array($c) ? $c : array(); }
 function cp_bdg_canary_all() { $c = get_option('cp_bdg_canary', array()); return is_array($c) ? $c : array(); }
 /* a beat válaszához: a kiadott egyszeri parancsok (és törlésük) + a próbagép-jelölés */
