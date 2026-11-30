@@ -218,3 +218,17 @@ function cp_push_queue($uid, $title, $body, $hash) {
 	if (empty(cp_push_subs()[(int) $uid])) { return; }
 	$q[] = array((int) $uid, $title, $body, $hash);
 }
+
+/* v2.9.422: a panel betöltési hibái (a panel oldalán lévő kis hibajelző küldi) – az utolsó 40, 14 napig; csak belépett felhasználótól */
+add_action('wp_ajax_nopriv_cp_jserr', 'cp_jserr_ajax');
+add_action('wp_ajax_cp_jserr', 'cp_jserr_ajax');
+function cp_jserr_ajax() {
+	if (!function_exists('cp_panel_authed') || !cp_panel_authed()) { wp_send_json_error(null, 403); }
+	$L = get_option('cp_jserr', array()); if (!is_array($L)) { $L = array(); }
+	$uid = function_exists('cp_pu_current_id') ? (int) cp_pu_current_id() : 0;
+	array_unshift($L, array('t' => gmdate('c'), 'u' => $uid, 'sa' => !empty($_POST['sa']) ? 1 : 0,
+		'e' => mb_substr(sanitize_text_field(wp_unslash($_POST['e'] ?? '')), 0, 300), 'ua' => mb_substr(sanitize_text_field(wp_unslash($_POST['ua'] ?? '')), 0, 140), 'v' => CP_PANEL_VER));
+	$L = array_values(array_filter(array_slice($L, 0, 40), function ($x) { return strtotime($x['t']) > time() - 14 * DAY_IN_SECONDS; }));
+	update_option('cp_jserr', $L, false);
+	wp_send_json_success();
+}
