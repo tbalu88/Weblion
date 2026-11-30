@@ -16,7 +16,7 @@ require_once __DIR__ . '/deal-link.php'; /* v2.9.73: levélszál ↔ deal köté
 /* 2026-11-30: több postafiók – ugyanaz a beolvasó fut a Crazyphoto fiókra is (csak olvasva, a válasz továbbra is az
    EventCrazy címről megy). A fiók „környezet”: '' = EventCrazy (a régi beállítás- és állapotnevek), 'cp' = Crazyphoto
    (ugyanazok _cp végződéssel). A fiók beállítása: WP-admin → Beállítások → Crazy levelezés → Crazyphoto fül. */
-function cp_imp_accts() { return array('' => array('n' => 'EventCrazy', 'host' => 'mail.eventcrazy.hu', 'user' => 'info@eventcrazy.hu', 'box' => 'eventcrazy'), 'cp' => array('n' => 'Crazyphoto', 'host' => 'mail.crazyphoto.hu', 'user' => 'info@crazyphoto.hu', 'box' => 'crazyphoto')); }
+function cp_imp_accts() { return array('' => array('n' => 'EventCrazy', 'host' => 'mail.eventcrazy.hu', 'user' => 'info@eventcrazy.hu', 'box' => 'eventcrazy'), 'cp' => array('n' => 'Crazyphoto', 'host' => (string) ((get_option('cp_imp_opts') ?: array())['host'] ?? '') ?: 'mail.crazyphoto.hu', /* alapból ugyanaz a levelezőszerver, mint az EventCrazyé (közös tárhely) */ 'user' => 'info@crazyphoto.hu', 'box' => 'crazyphoto')); }
 function cp_imp_acct() { $a = (string) ($GLOBALS['cp_imp_acct'] ?? ''); return isset(cp_imp_accts()[$a]) ? $a : ''; }
 function cp_imp_k($k) { $a = cp_imp_acct(); return $a === '' ? $k : $k . '_' . $a; }
 function cp_imp_with($acct, $fn, ...$args) { $prev = $GLOBALS['cp_imp_acct'] ?? ''; $GLOBALS['cp_imp_acct'] = $acct; try { return $fn(...$args); } finally { $GLOBALS['cp_imp_acct'] = $prev; } }
