@@ -154,8 +154,11 @@
     catch (e) {
       if (!B.camReset) throw e;
       /* 0.20.0: önjavítás – egyszer újracsatlakoztatjuk a kamerát és újra exponálunk */
-      B.log('exponálási hiba – kamera újracsatlakoztatása: ' + e.message); pose('Egy pillanat, a kamera újracsatlakozik…');
-      try { await call(B.camReset); await call(B.liveStart).catch(() => {}); await wait(1500); r = await call(B.capture); B.log('újracsatlakozás után az exponálás sikerült'); }
+      /* 2026-11-30: foglalt kamera („busy”) → nem indítjuk újra, csak várunk és újra exponálunk; különben újracsatlakozás.
+         Az élőképet az újrapróbálás előtt NEM indítjuk (az élőkép-indítás és az exponálás ütközött: „Device is busy”) */
+      const isBusy = /busy|foglalt|még tart/i.test(e.message);
+      B.log('exponálási hiba – ' + (isBusy ? 'a kamera foglalt, újrapróbálás' : 'kamera újracsatlakoztatása') + ': ' + e.message); pose('Egy pillanat, a kamera újracsatlakozik…');
+      try { if (!isBusy) await call(B.camReset); await wait(isBusy ? 3000 : 2500); r = await call(B.capture); B.log((isBusy ? 'várakozás' : 'újracsatlakozás') + ' után az exponálás sikerült'); }
       catch (e2) {
         S.camBadAt = Date.now();
         const pr = B.procs ? await call(B.procs).catch(() => null) : null;
