@@ -70,8 +70,12 @@
     const url = C.ajax + '?action=cp_panel_data&t=' + encodeURIComponent(C.t) + '&from=' + from + '&to=' + to + (force ? '&refresh=1' : '');
     S.loading = true; S.err = ''; renderStatus();
     try {
-      const r = await fetch(url, { credentials: 'same-origin' });
-      const j = await r.json();
+      /* v2.9.423: időkorlát (iPhone-os appban a kérés néha soha nem tért vissza) – 25 mp után egyszer újra, utána hiba + Újra gomb */
+      const get1 = async () => { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 25000); const t0 = Date.now();
+        try { const r = await fetch(url + '&_=' + Date.now(), { credentials: 'same-origin', signal: ac.signal, cache: 'no-store' }); return await r.json(); }
+        catch (x) { if (x && x.name === 'AbortError') { if (window.CPXrep) window.CPXrep('cp_panel_data időtúllépés (' + Math.round((Date.now() - t0) / 1000) + ' mp) ' + m); throw new Error('A szerver nem válaszolt időben.'); } throw x; }
+        finally { clearTimeout(tm); } };
+      let j; try { j = await get1(); } catch (x) { if (!/időben/.test(x.message)) throw x; j = await get1(); }
       if (!j.success) throw new Error(j.data && j.data.msg === 'auth' ? 'Lejárt a belépés – töltsd újra az oldalt.' : (j.data && j.data.msg) || 'Hiba a lekérdezésben.');
       S.cache[m] = { events: j.data.events || [], subs: j.data.subs || {}, at: j.data.at };
       const tr = j.data.track || {};
@@ -587,7 +591,7 @@
     const wantM = () => S.tab === 'munkalap' || S.tab === 'ellenorzes' ? monthKey(S.day) : S.month;
     const m = wantM(), tab0 = S.tab;
     if (!S.cache[m]) {
-      main.innerHTML = '<div class="cpx-empty">Adatok betöltése a Salesmate-ből…</div>';
+      main.innerHTML = '<div class="cpx-empty">Adatok betöltése…</div>';
       try { await load(m); } catch (e) { if (S.tab !== tab0 || wantM() !== m) return; main.innerHTML = '<div class="cpx-empty err">' + esc(S.err) + '<br><button class="cpx-btn" id="cpx-retry">Újra</button></div>'; main.querySelector('#cpx-retry').onclick = () => render(); return; }
       /* v2.9.58: közben másik hónapra/fülre lépett – a frissebb render rajzol (régi adat és TypeError helyett) */
       if (S.tab !== tab0 || wantM() !== m || !S.cache[m]) return;
