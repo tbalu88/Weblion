@@ -479,6 +479,7 @@
     else if (act === 'keycap') { S.keyCap = true; keyInfo(); }
     else if (act === 'camread') { camRead(); }
     else if (act === 'evshot') { evShot(); }
+    else if (act === 'evback') { evBack(); }
     else if (act === 'aiyes') { aiDone(true); }
     else if (act === 'aino') { aiDone(false); }
     else if (act === 'sticker') { stickerPrint(); }
@@ -1675,7 +1676,7 @@
   }
   async function evTab(t) {
     if (!S.cpLive || !S.cpPhoto || S.evTab === t || S.evTabBusy) return; S.evTabBusy = true;
-    const sh = $('[data-evshot]'); if (sh && !sh.hidden) { sh.hidden = true; sh.removeAttribute('src'); const tb = document.querySelector('[data-act="evshot"]'); if (tb) tb.textContent = 'Próbakép'; try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } }
+    await evBack();
     S.evTab = t; S.cp = t === 'live' ? S.cpLive : S.cpPhoto; camRows(); $('[data-evmsg]').textContent = 'Átállás…';
     try { if (t === 'live') await lvAltOn(); else await lvAltOff(); $('[data-evmsg]').textContent = ''; } catch (x) { $('[data-evmsg]').textContent = x.message; }
     S.evTabBusy = false;
@@ -1754,7 +1755,7 @@
   }
   async function evShot() {
     const b = document.querySelector('[data-act="evshot"]'), sh = $('[data-evshot]'), msg = $('[data-evmsg]');
-    if (!sh.hidden) { sh.hidden = true; sh.removeAttribute('src'); b.textContent = 'Próbakép'; msg.textContent = ''; if (!WEB()) { try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } } return; }
+    const bk = document.querySelector('[data-act="evback"]');
     if (S.evShotBusy) return; S.evShotBusy = true; b.disabled = true; b.textContent = 'Exponálás…'; msg.textContent = '';
     if (S.cpPhoto && S.evTab !== 'photo') { S.evTab = 'photo'; S.cp = S.cpPhoto; camRows(); }   /* a próbakép a fotó beállításaival exponál */
     await lvAltOff().catch(() => {});
@@ -1764,14 +1765,21 @@
       else { lvDetach($('[data-evimg]')); await lvAltOff(); src = await call(B.capture); }
       if (!src) throw new Error('Nem jött kép.');
       const img = await loadImg(src), L = lumaOf(img);
-      sh.src = src; sh.hidden = false; b.textContent = 'Vissza az élőképhez';
+      sh.src = src; sh.hidden = false; b.textContent = 'Új próbakép'; if (bk) bk.hidden = false;
       const cp = S.cp || {}, cur = k => cp[k] && cp[k].values ? cp[k].values[cp[k].idx] : '';
       msg.textContent = 'Próbakép · fényesség ' + L.y + '/255' + (L.hot >= 3 ? ' · beégett ' + L.hot + '% – túl világos' : '') + (L.dark >= 40 ? ' · sötét ' + L.dark + '% – túl sötét' : '') + (L.hot < 3 && L.dark < 40 ? ' · rendben' : '') + ([cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).length ? ' · ' + [cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).join(' · ') : '');
       B.log('próbakép (Kamera panel): fényesség ' + L.y + ' · beégett ' + L.hot + '% · sötét ' + L.dark + '%');
     } catch (e) { msg.textContent = 'Próbakép: ' + e.message; b.textContent = 'Próbakép'; if (!WEB()) { try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } } }
     finally { S.evShotBusy = false; b.disabled = false; }
   }
-  async function evClose() { S.evTab = 'photo'; await lvAltOff().catch(() => {}); const sh = $('[data-evshot]'); if (sh) { sh.hidden = true; sh.removeAttribute('src'); } const tb = document.querySelector('[data-act="evshot"]'); if (tb) tb.textContent = 'Próbakép'; S.evOpen = false; lvDetach($('[data-evimg]')); $('[data-evp]').hidden = true; if (!WEB()) { try { await call(B.liveStop); } catch (x) { /* mindegy */ } } }
+  /* 2026-11-30: a próbakép után külön gomb lép vissza az élőképhez – a Próbakép gomb megmarad (új próbakép) */
+  async function evBack() {
+    const sh = $('[data-evshot]'), b = document.querySelector('[data-act="evshot"]'), bk = document.querySelector('[data-act="evback"]');
+    if (bk) bk.hidden = true; if (b) b.textContent = 'Próbakép'; if (!sh || sh.hidden) return;
+    sh.hidden = true; sh.removeAttribute('src'); $('[data-evmsg]').textContent = '';
+    if (!WEB()) { try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } }
+  }
+  async function evClose() { S.evTab = 'photo'; await lvAltOff().catch(() => {}); const sh = $('[data-evshot]'); if (sh) { sh.hidden = true; sh.removeAttribute('src'); } const tb = document.querySelector('[data-act="evshot"]'); if (tb) tb.textContent = 'Próbakép'; { const bk = document.querySelector('[data-act="evback"]'); if (bk) bk.hidden = true; } S.evOpen = false; lvDetach($('[data-evimg]')); $('[data-evp]').hidden = true; if (!WEB()) { try { await call(B.liveStop); } catch (x) { /* mindegy */ } } }
   const CAMP = [['iso', 'ISO', 'pl. 200'], ['aperture', 'Rekesz (f)', 'pl. 5.6'], ['shutterspeed', 'Záridő', 'pl. 1/125'], ['exposurecompensation', 'Expozíció-korrekció', 'pl. +0.3'], ['whitebalance', 'Fehéregyensúly', 'pl. Auto']];
   async function camRead() {
     const box = $('[data-camprops]');
