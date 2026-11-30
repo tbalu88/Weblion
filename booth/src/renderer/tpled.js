@@ -125,7 +125,7 @@
   /* ---------- a szerkesztő */
   function view(main, ctx) {
     const ev = ctx.ev || {};
-    const st = { doc: ctx.doc ? clone(ctx.doc) : preset(0, false), /* 2026-11-30: alapból üres fehér lap (a felhasználó kérése) */ sel: [], hist: [], fut: [], dirty: false, unit: 'px', keep: true };
+    const st = { doc: ctx.doc ? clone(ctx.doc) : preset(0, false), /* 2026-11-30: alapból üres fehér lap (a felhasználó kérése) */ sel: [], hist: [], fut: [], dirty: false, unit: 'px', keep: false /* 2026-11-30: alapból kikapcsolva (Shift-tel húzva továbbra is tartja) */ };
     const fonts = [...new Set((ctx.fonts || []).concat(SYS_FONTS))];
     main.innerHTML =
       '<div class="te"><header class="te-top">' +
