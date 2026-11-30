@@ -111,16 +111,12 @@
   function render(doc, k, mode, ev) {
     const c = document.createElement('canvas'); c.width = Math.round(doc.w * k); c.height = Math.round(doc.h * k);
     const g = c.getContext('2d'); g.fillStyle = doc.bg || '#fff'; g.fillRect(0, 0, c.width, c.height);
-    if (doc.strip) {
-      /* 2026-11-30: 2×6" csík – a lap egyik fele a minta (álló: bal, fekvő: felső), a másik fele automatikusan ugyanaz; a nyomtató középen vág */
-      /* a minta-fél külön vásznon készül, így a fotóablakok átlátszósága is mindkét félbe átkerül */
-      const M = master(doc), mw = Math.round(M.w * k), mh = Math.round(M.h * k), mc = document.createElement('canvas'); mc.width = mw; mc.height = mh;
-      const mg = mc.getContext('2d'); mg.fillStyle = doc.bg || '#fff'; mg.fillRect(0, 0, mw, mh); doc.layers.forEach(l => drawLayer(mg, l, k, mode, ev));
-      g.clearRect(0, 0, c.width, c.height); g.drawImage(mc, 0, 0); g.drawImage(mc, doc.land ? 0 : mw, doc.land ? mh : 0);
-      if (mode === 'edit') { g.save(); g.setLineDash([10 * k, 8 * k]); g.strokeStyle = 'rgba(232,137,74,.9)'; g.lineWidth = Math.max(1, 3 * k); g.beginPath(); if (doc.land) { g.moveTo(0, mh); g.lineTo(c.width, mh); } else { g.moveTo(mw, 0); g.lineTo(mw, c.height); } g.stroke(); g.fillStyle = 'rgba(14,18,32,.10)'; if (doc.land) g.fillRect(0, mh, c.width, mh); else g.fillRect(mw, 0, mw, c.height); g.restore(); }
-      return c;
-    }
     doc.layers.forEach(l => drawLayer(g, l, k, mode, ev));
+    if (doc.strip && mode === 'edit' && ev && ev.guide) {
+      /* 2×6" csík: a nyomtató a lap közepén vág – szerkesztéskor szaggatott vonal jelzi */
+      const M = master(doc); g.save(); g.setLineDash([10 * k, 8 * k]); g.strokeStyle = 'rgba(232,137,74,.9)'; g.lineWidth = Math.max(1, 3 * k); g.beginPath();
+      if (doc.land) { g.moveTo(0, M.h * k); g.lineTo(c.width, M.h * k); } else { g.moveTo(M.w * k, 0); g.lineTo(M.w * k, c.height); } g.stroke(); g.restore();
+    }
     return c;
   }
 
@@ -178,7 +174,7 @@
       draw();
     }
     function draw() {
-      const dpr = window.devicePixelRatio || 1, g = cv.getContext('2d'), c = render(D(), K * dpr, 'edit', ev);
+      const dpr = window.devicePixelRatio || 1, g = cv.getContext('2d'), c = render(D(), K * dpr, 'edit', Object.assign({ guide: 1 }, ev));
       g.clearRect(0, 0, cv.width, cv.height); g.drawImage(c, 0, 0);
       drawOv();
     }
@@ -257,36 +253,23 @@
       /* arányos kicsinyítés a lapra, középre – a fotóablakok aránya nem torzul */
       const [W, H] = land ? [1800, 1200] : [1200, 1800], k = Math.min(W / d.w, H / d.h), ox = (W - d.w * k) / 2, oy = (H - d.h * k) / 2;
       d.layers.forEach(l => { l.x = Math.round(ox + l.x * k); l.y = Math.round(oy + l.y * k); l.w = Math.round(l.w * k); l.h = Math.round(l.h * k); if (l.size) l.size = Math.round(l.size * k); if (l.sw) l.sw = Math.max(1, Math.round(l.sw * k)); if (l.r) l.r = Math.round(l.r * k); });
-      d.w = W; d.h = H; d.land = !!land; if (d.strip) stripLayout(d); fit(); panels();
+      d.w = W; d.h = H; d.land = !!land; fit(); panels();
     }
-    /* 2×6" csík be / ki – a „Fotó a gépről” ablakok sorban a minta-félbe (álló: egymás alatt, fekvő: egymás mellett), a többi réteg arányosan oda kicsinyítve */
-    /* a fotókra lógó feliratok a csík alján (álló) / jobb szélén (fekvő) lévő szabad sávba kerülnek */
-    function foot(d, ph, z) {
-      const ov = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-      d.layers.filter(l => (l.type === 'text' || l.type === 'data') && ph.some(p => ov(l, p))).forEach(l => { Object.assign(l, { x: z.x, y: z.y, w: z.w, h: Math.min(z.h, Math.max(l.h, 60)), rot: 0 }); if (l.size) l.size = Math.max(24, Math.min(l.size, Math.round(z.w / 9), Math.round(l.h * 0.8))); });
-    }
-    function stripLayout(d) {
-      const M = master(d), m = 36, g = 28;
-      let ph = d.layers.filter(l => l.type === 'photo').sort((a, b) => (a.n || 0) - (b.n || 0));
-      if (!ph.length) { for (let i = 1; i <= 3; i++) { const l = { id: uid(), type: 'photo', n: i, name: 'Fotó ' + i, x: 0, y: 0, w: 10, h: 10, rot: 0, vis: 1, lock: 0, r: 0, sw: 0, sc: '#FFFFFF' }; d.layers.push(l); } ph = d.layers.filter(l => l.type === 'photo'); }
-      const n = ph.length;
-      if (!d.land) {
-        const fh = Math.round(M.h * 0.15), w = M.w - 2 * m, h = Math.round((M.h - 2 * m - (n - 1) * g - fh) / n);
-        ph.forEach((l, i) => Object.assign(l, { x: m, y: m + i * (h + g), w, h, rot: 0 }));
-        d.layers.filter(l => l.type !== 'photo').forEach(l => { if (l.x + l.w > M.w) { const k = Math.min(1, M.w / Math.max(l.w, 1)); l.w = Math.round(l.w * k); l.h = Math.round(l.h * k); if (l.size) l.size = Math.round(l.size * k); l.x = Math.round(Math.min(Math.max(0, l.x * M.w / d.w), M.w - l.w)); } });
-        foot(d, ph, { x: m, y: M.h - m - fh + g, w: M.w - 2 * m, h: fh - g });
-      } else {
-        const fw = Math.round(M.w * 0.18), h = M.h - 2 * m, w = Math.round((M.w - 2 * m - (n - 1) * g - fw) / n);
-        ph.forEach((l, i) => Object.assign(l, { x: m + i * (w + g), y: m, w, h, rot: 0 }));
-        d.layers.filter(l => l.type !== 'photo').forEach(l => { if (l.y + l.h > M.h) { const k = Math.min(1, M.h / Math.max(l.h, 1)); l.w = Math.round(l.w * k); l.h = Math.round(l.h * k); if (l.size) l.size = Math.round(l.size * k); l.y = Math.round(Math.min(Math.max(0, l.y * M.h / d.h), M.h - l.h)); } });
-        foot(d, ph, { x: M.w - m - fw + g, y: m, w: fw - g, h: M.h - 2 * m });
-      }
-    }
+    /* 2×6" csík: csak jelölés + vágóvonal; a fotóablakok a lyukasztott sablon betöltésekor kerülnek a kivágásokba (fillHoles) */
     function setStrip(on) {
       const d = D(); if (!!d.strip === !!on) return; snap();
       d.strip = !!on; d.paper = on ? '2x6' : '4x6';
-      if (on) { stripLayout(d); ctx.toast && ctx.toast('2×6" csík: a ' + (d.land ? 'felső' : 'bal') + ' felet szerkeszd – a másik fele automatikusan ugyanaz, a nyomtató középen vág.'); }
+      if (on && ctx.toast) ctx.toast('2×6" csík: tölts be egy lyukasztott sablont (Kép) – a kivágásokba magától kerülnek a fotóablakok. A nyomtató a szaggatott vonalnál vág.');
       st.sel = []; fit(); panels();
+    }
+    /* 2026-11-30: lyukasztott sablon betöltésekor a kivágásokba pontos méretű „Fotó a gépről” ablakok kerülnek (a kép alá);
+       csíknál a két fél azonos sorszámot kap (álló: bal–jobb, fekvő: felső–alsó). Csak ha még nincs fotóablak. */
+    function fillHoles(im, x0, y0, s) {
+      const d = D(); if (!window.BoothCompose || d.layers.some(l => l.type === 'photo')) return 0;
+      let h; try { h = window.BoothCompose.holes(im); } catch (e) { return 0; }
+      if (!h || !h.holes.length || h.holes.length > 12) return 0;
+      const L = h.holes.map((r, i) => { const n = (h.map[i] % 4) + 1; return { id: uid(), type: 'photo', n, name: 'Fotó ' + n + (i >= h.shots ? ' (másolat)' : ''), x: Math.round(x0 + r[0] * s), y: Math.round(y0 + r[1] * s), w: Math.round(r[2] * s), h: Math.round(r[3] * s), rot: 0, vis: 1, lock: 0, r: 0, sw: 0, sc: '#FFFFFF' }; });
+      d.layers.unshift(...L); return L.length;
     }
     async function save() {
       const d = D(), ph = d.layers.filter(l => l.type === 'photo' && l.vis);
@@ -306,7 +289,7 @@
       const r = new FileReader();
       r.onload = () => {
         try {
-          if (/^image\//.test(f.type)) { const im = new Image(); im.onload = () => { keepImg(r.result, im); snap(); const land = im.naturalWidth > im.naturalHeight; const d = preset(0, land); d.layers.push({ id: uid(), type: 'image', name: 'Importált sablon', src: r.result, x: 0, y: 0, w: d.w, h: d.h, rot: 0, vis: 1, lock: 1, op: 1 }); st.doc = d; st.sel = []; fit(); panels(); ctx.toast && ctx.toast('A kép az alsó, zárolt rétegre került – tegyél rá „Fotó a gépről” ablakokat.'); }; im.src = r.result; return; }
+          if (/^image\//.test(f.type)) { const im = new Image(); im.onload = () => { keepImg(r.result, im); snap(); const land = im.naturalWidth > im.naturalHeight; const d = preset(0, land); d.strip = !!D().strip; d.paper = D().paper || '4x6'; d.layers.push({ id: uid(), type: 'image', name: 'Importált sablon', src: r.result, x: 0, y: 0, w: d.w, h: d.h, rot: 0, vis: 1, lock: 1, op: 1 }); st.doc = d; fillHoles(im, 0, 0, d.w / im.naturalWidth); st.sel = []; fit(); panels(); ctx.toast && ctx.toast('A kép az alsó, zárolt rétegre került – tegyél rá „Fotó a gépről” ablakokat.'); }; im.src = r.result; return; }
           const j = JSON.parse(r.result); if (!j || !j.doc || !Array.isArray(j.doc.layers)) throw new Error('x');
           snap(); st.doc = j.doc; st.sel = []; fit(); panels(); ctx.toast && ctx.toast('Sablon betöltve.');
         } catch (e) { ctx.toast && ctx.toast('Ez nem Crazy Booth sablonfájl.'); }
@@ -354,6 +337,7 @@
         const holed = transpRatio(im) >= 0.03;
         const s = holed ? Math.min(D().w / im.naturalWidth, D().h / im.naturalHeight) : Math.min(1, D().w * 0.8 / im.naturalWidth, D().h * 0.8 / im.naturalHeight), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
         if (repl && one()) { snap(); one().src = r.result; refresh(); } else add('image', { src: r.result, w, h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 30), x0: holed ? 0 : null, y0: holed ? 0 : null });
+        if (holed && !(repl && one())) { const n = fillHoles(im, 0, 0, s); if (n) { refresh(); ctx.toast && ctx.toast(n + ' fotóablakot tettem a sablon kivágásaiba – külön-külön mozgathatók, átméretezhetők.'); } }
       }; im.src = r.result; }; r.readAsDataURL(f);
     });
     q('[data-impf]').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
@@ -384,7 +368,7 @@
     q('[data-opt]').addEventListener('change', e => { if (e.target.dataset.o === 'txt') { snap(); one().txt = e.target.value; draw(); return; } optSet(e, false); });
     /* húzás, átméretezés a lapon */
     const pt = e => { const r = box.getBoundingClientRect(); return { x: (e.clientX - r.left) / K, y: (e.clientY - r.top) / K }; };
-    const hit = (p0) => { const d0 = D(), M0 = d0.strip ? master(d0) : null, p = M0 ? { x: !d0.land && p0.x > M0.w ? p0.x - M0.w : p0.x, y: d0.land && p0.y > M0.h ? p0.y - M0.h : p0.y } : p0; const L = D().layers; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (!l.vis) continue; const a = -(l.rot || 0) * Math.PI / 180, cx = l.x + l.w / 2, cy = l.y + l.h / 2, dx = p.x - cx, dy = p.y - cy, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= l.w / 2 && Math.abs(ly) <= l.h / 2) { if (l.type === 'image' && alphaAt(l.src, (lx + l.w / 2) / l.w, (ly + l.h / 2) / l.h) < 25) continue; return l; } } return null; };
+    const hit = (p) => { const L = D().layers; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (!l.vis) continue; const a = -(l.rot || 0) * Math.PI / 180, cx = l.x + l.w / 2, cy = l.y + l.h / 2, dx = p.x - cx, dy = p.y - cy, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= l.w / 2 && Math.abs(ly) <= l.h / 2) { if (l.type === 'image' && alphaAt(l.src, (lx + l.w / 2) / l.w, (ly + l.h / 2) / l.h) < 25) continue; return l; } } return null; };
     let drag = null;
     box.addEventListener('pointerdown', e => {
       qa('[data-pop]').forEach(p => { p.hidden = true; });
