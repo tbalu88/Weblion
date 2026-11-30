@@ -52,6 +52,23 @@
 
   /* ---------- rajzolás (szerkesztő és kimenet közös) */
   const imgCache = new Map();
+  /* 2026-11-30: kattintás a lap egy pontjára – a kép átlátszó részén (pl. a sablon fotóablaka) átlát az alatta lévő rétegre */
+  const alphaCache = new Map();
+  function alphaMap(src) {
+    let a = alphaCache.get(src); if (a) return a;
+    const im = getImg(src); if (!im) return null;
+    const k = Math.min(1, 400 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+    try { a = { w, h, d: g.getImageData(0, 0, w, h).data }; } catch (e) { a = { w: 0 }; }
+    alphaCache.set(src, a); return a;
+  }
+  function alphaAt(src, fx, fy) { const a = alphaMap(src); if (!a || !a.w) return 255; const x = Math.min(a.w - 1, Math.max(0, Math.floor(fx * a.w))), y = Math.min(a.h - 1, Math.max(0, Math.floor(fy * a.h))); return a.d[(y * a.w + x) * 4 + 3]; }
+  function transpRatio(im) {
+    const k = Math.min(1, 300 / Math.max(im.naturalWidth, im.naturalHeight)), w = Math.max(1, Math.round(im.naturalWidth * k)), h = Math.max(1, Math.round(im.naturalHeight * k));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(im, 0, 0, w, h);
+    let n = 0; try { const d = g.getImageData(0, 0, w, h).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 25) n++; } catch (e) { return 0; }
+    return n / (w * h);
+  }
   function getImg(src) { if (!src) return null; let c = imgCache.get(src); if (!c) { c = new Image(); c.onload = () => { if (DRAW) DRAW(); }; c.src = src; imgCache.set(src, c); } return c.complete && c.naturalWidth ? c : null; }
   let DRAW = null;
   function fillTxt(t, ev) { return String(t || '').replace(/\{rendezveny\}|\{rendezvény\}/gi, ev.title || 'Rendezvény neve').replace(/\{datum\}|\{dátum\}/gi, ev.date || '2026.12.18.'); }
@@ -97,7 +114,7 @@
   /* ---------- a szerkesztő */
   function view(main, ctx) {
     const ev = ctx.ev || {};
-    const st = { doc: ctx.doc ? clone(ctx.doc) : preset(4, false), sel: [], hist: [], fut: [], dirty: false, unit: 'px', keep: true };
+    const st = { doc: ctx.doc ? clone(ctx.doc) : preset(0, false), /* 2026-11-30: alapból üres fehér lap (a felhasználó kérése) */ sel: [], hist: [], fut: [], dirty: false, unit: 'px', keep: true };
     const fonts = [...new Set((ctx.fonts || []).concat(SYS_FONTS))];
     main.innerHTML =
       '<div class="te"><header class="te-top">' +
@@ -200,7 +217,7 @@
       if (type === 'data') Object.assign(l, { name: x === '{datum}' ? 'Dátum' : 'Rendezvény neve', txt: x, font: 'Montserrat', size: 80, col: '#141C33', bold: 0, ital: 0, al: 'center' });
       if (type === 'shape') Object.assign(l, { name: ({ rect: 'Téglalap', ell: 'Ellipszis', line: 'Vonal' })[x], sh2: x, fill: '#E8894A', sw: x === 'line' ? 8 : 0, sc: '#141C33', r: 0 }, x === 'line' ? { h: 40 } : x === 'ell' ? { w: Math.round(W * 0.3), h: Math.round(W * 0.3) } : {});
       if (type === 'qr') Object.assign(l, { name: 'QR-kód', w: 300, h: 300, x: W - 360, y: H - 360, col: '#141C33', bgc: '#FFFFFF' });
-      if (type === 'image') Object.assign(l, { name: x.name || 'Kép', src: x.src, w: x.w, h: x.h, x: Math.round((W - x.w) / 2), y: Math.round((H - x.h) / 2) });
+      if (type === 'image') Object.assign(l, { name: x.name || 'Kép', src: x.src, w: x.w, h: x.h, x: x.x0 != null ? x.x0 : Math.round((W - x.w) / 2), y: x.y0 != null ? x.y0 : Math.round((H - x.h) / 2) });
       l.x = clamp(l.x, 0, W - 20); l.y = clamp(l.y, 0, H - 20);
       d.layers.push(l); st.sel = [l.id];
       if (type === 'qr' && ev.url && ctx.qr) ctx.qr(ev.url).then(r => { if (r && r.n) { l.n = r.n; l.bits = r.bits; refresh(); } }).catch(() => {});
@@ -290,8 +307,10 @@
       const f = e.target.files && e.target.files[0], repl = e.target.dataset.repl; e.target.value = ''; delete e.target.dataset.repl; if (!f) return;
       if (f.size > 25 * 1048576) { ctx.toast && ctx.toast('A kép túl nagy (legfeljebb 25 MB).'); return; }
       const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => {
-        const s = Math.min(1, D().w * 0.8 / im.naturalWidth, D().h * 0.8 / im.naturalHeight), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
-        if (repl && one()) { snap(); one().src = r.result; refresh(); } else add('image', { src: r.result, w, h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 30) });
+        /* 2026-11-30: lyukasztott (átlátszó fotóablakos) sablon → a lap méretére, a bal felső sarokba (X:0, Y:0); más kép → 80%-ra, középre */
+        const holed = transpRatio(im) >= 0.03;
+        const s = holed ? Math.min(D().w / im.naturalWidth, D().h / im.naturalHeight) : Math.min(1, D().w * 0.8 / im.naturalWidth, D().h * 0.8 / im.naturalHeight), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
+        if (repl && one()) { snap(); one().src = r.result; refresh(); } else add('image', { src: r.result, w, h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 30), x0: holed ? 0 : null, y0: holed ? 0 : null });
       }; im.src = r.result; }; r.readAsDataURL(f);
     });
     q('[data-impf]').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) importFile(f); });
@@ -321,7 +340,7 @@
     q('[data-opt]').addEventListener('change', e => { if (e.target.dataset.o === 'txt') { snap(); one().txt = e.target.value; draw(); return; } optSet(e, false); });
     /* húzás, átméretezés a lapon */
     const pt = e => { const r = box.getBoundingClientRect(); return { x: (e.clientX - r.left) / K, y: (e.clientY - r.top) / K }; };
-    const hit = (p) => { const L = D().layers; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (!l.vis) continue; const a = -(l.rot || 0) * Math.PI / 180, cx = l.x + l.w / 2, cy = l.y + l.h / 2, dx = p.x - cx, dy = p.y - cy, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= l.w / 2 && Math.abs(ly) <= l.h / 2) return l; } return null; };
+    const hit = (p) => { const L = D().layers; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (!l.vis) continue; const a = -(l.rot || 0) * Math.PI / 180, cx = l.x + l.w / 2, cy = l.y + l.h / 2, dx = p.x - cx, dy = p.y - cy, lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); if (Math.abs(lx) <= l.w / 2 && Math.abs(ly) <= l.h / 2) { if (l.type === 'image' && alphaAt(l.src, (lx + l.w / 2) / l.w, (ly + l.h / 2) / l.h) < 25) continue; return l; } } return null; };
     let drag = null;
     box.addEventListener('pointerdown', e => {
       qa('[data-pop]').forEach(p => { p.hidden = true; });
