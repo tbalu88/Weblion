@@ -157,8 +157,17 @@
       /* 2026-11-30: foglalt kamera („busy”) → nem indítjuk újra, csak várunk és újra exponálunk; különben újracsatlakozás.
          Az élőképet az újrapróbálás előtt NEM indítjuk (az élőkép-indítás és az exponálás ütközött: „Device is busy”) */
       const isBusy = /busy|foglalt|még tart/i.test(e.message);
+      /* 2026-11-30: az élőképből exponálást nem minden gép tudja (Nikon D5100: „Invalid status”) → a beállítást kikapcsoljuk, és élőkép nélkül exponálunk */
+      if (/invalid status/i.test(e.message) && U().lvShoot) {
+        B.log('ez a fényképezőgép nem tud élőképből exponálni – „Exponálás élőképből” kikapcsolva');
+        try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { lvShoot: false }) })); } catch (x) { /* */ }
+        note('Ez a fényképezőgép nem tud élőképből exponálni – a beállítást kikapcsoltam.');
+      }
+      /* az élőkép-folyam leválasztása, hogy újracsatlakozás közben ne indítsa újra az élőképet (ütközött az exponálással) */
+      lvDetach($('[data-lvimg]'));
       B.log('exponálási hiba – ' + (isBusy ? 'a kamera foglalt, újrapróbálás' : 'kamera újracsatlakoztatása') + ': ' + e.message); pose('Egy pillanat, a kamera újracsatlakozik…');
-      try { if (!isBusy) await call(B.camReset); await wait(isBusy ? 3000 : 2500); r = await call(B.capture); B.log((isBusy ? 'várakozás' : 'újracsatlakozás') + ' után az exponálás sikerült'); }
+      const lvBad = /invalid status/i.test(e.message);   /* élőkép-exponálás elutasítva – nem kell újracsatlakozás */
+      try { if (!isBusy && !lvBad) await call(B.camReset); await wait(isBusy ? 3000 : 2500); r = await call(B.capture); B.log((isBusy ? 'várakozás' : 'újracsatlakozás') + ' után az exponálás sikerült'); }
       catch (e2) {
         S.camBadAt = Date.now();
         const pr = B.procs ? await call(B.procs).catch(() => null) : null;
