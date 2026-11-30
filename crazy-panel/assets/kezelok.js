@@ -450,14 +450,14 @@
 	}
 	/* a nyitott interjú-nézet 20 mp-enként csendben frissül – a kollégák jegyzetei gépelés nélküli állapotban megjelennek */
 	setInterval(async () => {
-		if (!ivBox() || !IV.d || IV.busy || IV.setOpen || document.hidden || ivPending()) return;
+		if (!ivBox() || !IV.d || IV.busy || IV.setOpen || document.hidden || ivPending() || (window.CPXIdle && window.CPXIdle())) return;
 		try {
 			const d = await post('cp_iv_admin', {});
 			if (!ivBox() || IV.busy || ivPending()) return;
 			if (JSON.stringify(d) === JSON.stringify(IV.d)) return;
 			IV.d = d; ivSync(); ivDraw();
 		} catch (er) { /* a következő kör újrapróbálja */ }
-	}, 20000);
+	}, 45000);
 	const autosz = ta => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 480) + 'px'; };
 	const othH = b => { const L = (b.cm || []).filter(c => !c.mine); return oldCard(b) + L.map(cmCard).join('') + (!L.length && !b.note ? '<p class="iv-cm0">Még senki más nem írt bejegyzést.</p>' : ''); };
 	function ivNoteBox(b) {

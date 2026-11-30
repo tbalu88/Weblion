@@ -1632,7 +1632,7 @@
     if (S.pollT) { clearInterval(S.pollT); S.pollT = null; }
     if (!on) return;
     S.pollT = setInterval(async () => {
-      if (document.hidden || S.tab !== 'kovetes') return;
+      if (document.hidden || S.tab !== 'kovetes' || (window.CPXIdle && window.CPXIdle())) return;
       const ae = document.activeElement;
       if (ae && (ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA') || !document.getElementById('cpx-modal').hidden) return;
       const c = S.cache[S.month];
@@ -1649,7 +1649,7 @@
         c.events.forEach(e => { const k = dealOf(e), nv = pt[k]; if (JSON.stringify(nv || null) !== JSON.stringify(S.portal[k] || null)) { if (nv) S.portal[k] = nv; else delete S.portal[k]; changed = true; } });
         if (changed && S.trackDraw) S.trackDraw();
       } catch (x) { /* csendben */ }
-    }, 60000);
+    }, 120000);
   }
 
   /* ------------------------------------------------------------ gyors ellenőrzés */
@@ -3290,11 +3290,11 @@ function elCsv() {
 
 /* ------------------------------------------------------------ Tárca + Elszámolás automatikus frissítés (v1.9.7) */
 	/* v2.9.58: egyetlen 90 mp-es frissítés (a korábbi két 30 mp-es helyett); csak a képernyőn látott hónap(ok) adata jön újra */
-	const TW_POLL_MS = 90000;
+	const TW_POLL_MS = 150000; /* v2.9.424: 90 → 150 mp, tétlenül szünetel */
 	const twBusy = () => { const ae = document.activeElement; return !!(ae && /^(SELECT|INPUT|TEXTAREA)$/.test(ae.tagName) && ae.id !== 'tw-q') || !document.getElementById('cpx-modal').hidden; };
 	let twTicking = false;
 	async function twTick(now) {
-		if (twTicking || document.hidden || (S.tab !== 'tarca' && S.tab !== 'elszamolas')) return;
+		if (twTicking || document.hidden || (S.tab !== 'tarca' && S.tab !== 'elszamolas') || (!now && (window.CPXIdle && window.CPXIdle()))) return;
 		if (!now && (twBusy() || S.loading)) return;
 		const onEl = S.tab === 'elszamolas', m0 = S.month;
 		/* Elszámolás: a látott hónap (fülváltáskor a nézet maga tölti be); Tárca: az előző + aktuális hónap */

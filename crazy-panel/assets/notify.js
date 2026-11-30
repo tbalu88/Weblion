@@ -214,7 +214,12 @@
 		'@media (max-width:600px){.ntp-h h2{font-size:19px}.ntp-i{padding:12px}}';
 	document.head.appendChild(css);
 	let tries = 0;
-	const t = setInterval(() => { if (mount() || ++tries > 50) { clearInterval(t); poll(); setInterval(() => { if (!document.hidden) poll(); }, 60000); } }, 200);
+	/* v2.9.424: kevesebb kérés (a tárhely tűzfala korlátozta a sűrűn lekérdező címeket): aktív használatkor 90 mp-enként,
+	   10 perc tétlenség után csak 5 percenként; mozdulatra / visszatéréskor azonnal */
+	let lastIn = Date.now(), lastPoll = 0;
+	window.CPXIdle = () => Date.now() - lastIn > 600000;
+	['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(ev => document.addEventListener(ev, () => { const idle = window.CPXIdle(); lastIn = Date.now(); if (idle && Date.now() - lastPoll > 30000) { lastPoll = Date.now(); poll(); } }, { passive: true, capture: true }));
+	const t = setInterval(() => { if (mount() || ++tries > 50) { clearInterval(t); lastPoll = Date.now(); poll(); setInterval(() => { if (document.hidden) return; if (Date.now() - lastPoll < (window.CPXIdle() ? 300000 : 85000)) return; lastPoll = Date.now(); poll(); }, 15000); } }, 200);
 	/* v2.9.59: az ablakba visszatérve azonnal (ha az utolsó jelzés 20 mp-nél régebbi) – a Deal-ek és a Levelezés is ebből frissül */
 	S.actAt = Date.now();
 	['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev => document.addEventListener(ev, () => { S.actAt = Date.now(); }, { passive: true, capture: true }));

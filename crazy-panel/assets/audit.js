@@ -210,7 +210,7 @@
 		main.querySelector('[data-gre]').addEventListener('click', () => gLoad());
 		main.querySelector('[data-gall]').addEventListener('click', e => { const ds = [...main.querySelectorAll('.gp-list details.gp-ev')], open = !ds.every(d => d.open); ds.forEach(d => { d.open = open; G.open['ev:' + d.dataset.gev] = open; }); e.target.textContent = open ? 'Mind becsuk' : 'Mind lenyit'; });
 		gLoad();
-		clearInterval(G.t); G.t = setInterval(() => { if (!main.isConnected || S.mode !== 'gep') { clearInterval(G.t); return; } if (!document.hidden) gLoad(true); }, 30000);
+		clearInterval(G.t); G.t = setInterval(() => { if (!main.isConnected || S.mode !== 'gep') { clearInterval(G.t); return; } if (!document.hidden && !(window.CPXIdle && window.CPXIdle())) gLoad(true); }, 60000);
 	}
 	function gState(m) {
 		const c = [];

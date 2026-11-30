@@ -2795,7 +2795,7 @@
 		|| (document.activeElement && document.activeElement.closest && document.activeElement.closest('#crm-body textarea, #crm-body input:not([type=search]), #crm-body select')) || (S.main && S.main.querySelector('.crm-qn')));
 	/* v2.9.59 (P1): a változásjelzőt a csengő percenkénti könnyített kérése (cp_ping) hozza „cp-ping” eseményként ($pre);
 	   saját cp_crm_stamp kérés csak akkor megy, ha 150 mp óta nem jött jelzés (pl. az értesítések ki vannak kapcsolva) */
-	const pingFresh = () => !!(window.CPXPing && Date.now() - window.CPXPing.at < 150000);
+	const pingFresh = () => !!(window.CPXPing && Date.now() - window.CPXPing.at < 400000); /* v2.9.424: tétlenül 5 percenként jön a jelzés */
 	async function autoTick(pre) {
 		if (AUTO.busy || autoBlocked()) return;
 		AUTO.busy = true;
@@ -2815,7 +2815,7 @@
 	function autoStart() {
 		if (AUTO.t) return;
 		document.addEventListener('cp-ping', e => { if (e.detail && e.detail.crm) autoTick(e.detail.crm); });
-		AUTO.t = setInterval(() => { if (!pingFresh()) autoTick(); }, 60000);
+		AUTO.t = setInterval(() => { if (!pingFresh() && !(window.CPXIdle && window.CPXIdle())) autoTick(); }, 120000);
 		document.addEventListener('visibilitychange', () => { if (!document.hidden && !pingFresh()) autoTick(); });
 		setTimeout(() => { if (!AUTO.k) autoTick(window.CPXPing && window.CPXPing.d && window.CPXPing.d.crm); }, 4000);
 	}

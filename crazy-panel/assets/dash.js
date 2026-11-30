@@ -172,7 +172,7 @@
 		if (S.x) draw(); else main.innerHTML = '<div class="cpx-empty">Betöltés…</div>';
 		if (!S.x || Date.now() - S.at > 60000) load(!!S.x);
 		clearInterval(S.timer);
-		S.timer = setInterval(() => { if (!active()) { clearInterval(S.timer); return; } if (!document.hidden) load(true); }, 120000);
+		S.timer = setInterval(() => { if (!active()) { clearInterval(S.timer); return; } if (!document.hidden && !(window.CPXIdle && window.CPXIdle())) load(true); }, 180000);
 	}
 	function status(s) {
 		if (!s || !document.querySelector('.dh')) { if (s && S.err) { s.textContent = S.err; s.className = 'cpx-status err'; } return; }

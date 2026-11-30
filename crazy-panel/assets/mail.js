@@ -94,7 +94,7 @@
 			const b = el.querySelector('[data-presrf]'); if (b) b.addEventListener('click', () => (PK.el && PK.th === c.th ? peekLoad() : open(c.th))); /* v2.9.64: a gyorsnézetben helyben frissít */
 		});
 	}
-	PR.t = setInterval(presPing, 45000); /* v2.9.58: 15 → 45 mp (a szerver csak változáskor ír) */
+	PR.t = setInterval(() => { if (!(window.CPXIdle && window.CPXIdle())) presPing(); }, 90000); /* v2.9.424: 45 → 90 mp, tétlenül szünetel */ /* v2.9.58: 15 → 45 mp (a szerver csak változáskor ír) */
 	/* v2.8.2: billentyűparancsok a Levelezésben (ha nem szövegmezőben gépelsz) */
 	const KEYS = [['j / ↓', 'Következő levélszál'], ['k / ↑', 'Előző levélszál'], ['r', 'Válasz'], ['a', 'Válasz mindenkinek'], ['e', 'Archiválás (Archívból: vissza)'], ['# / Delete', 'Kukába'], ['s', 'Szundi'], ['u', 'Olvasatlannak jelölés'], ['x', 'Kijelölés'], ['c', 'Új levél'], ['/', 'Keresés'], ['Esc', 'Szál bezárása'], ['?', 'Ez a súgó']];
 	function keyHelp() {
@@ -557,11 +557,11 @@
 	}
 	/* v2.9.59 (P1): a levéllista csak akkor töltődik újra, ha a csengő percenkénti könnyített kérése (cp_ping) szerint a levélszálak
 	   ujjlenyomata (ms) változott; ha 150 mp óta nem jött jelzés, a régi percenkénti lekérés megy (tartalék) */
-	const pingFresh = () => !!(window.CPXPing && Date.now() - window.CPXPing.at < 150000);
+	const pingFresh = () => !!(window.CPXPing && Date.now() - window.CPXPing.at < 400000); /* v2.9.424 */
 	if (M.sync) {
 		let lastMs = '';
 		document.addEventListener('cp-ping', e => { const ms = e.detail && e.detail.ms; if (!ms) return; if (ms !== lastMs) { lastMs = ms; autoTick(); } });
-		setInterval(() => { if (!pingFresh()) autoTick(); }, 60000);
+		setInterval(() => { if (!pingFresh() && !(window.CPXIdle && window.CPXIdle())) autoTick(); }, 120000);
 		document.addEventListener('visibilitychange', () => { if (!document.hidden && !pingFresh()) setTimeout(autoTick, 800); });
 	}
 	function view(main) {
