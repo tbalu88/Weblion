@@ -36,6 +36,7 @@ class CbCam
     static string folder = Path.Combine(Path.GetTempPath(), "cbcam");
     static string lastCaptured = "";
     static volatile bool capturing = false;
+    static int capSeq = 0; // 0.20.1: exponálásonkénti sorszám – a biztonsági időzítő csak a saját exponálását zárhatja le
     static volatile bool lvWanted = false;
     static volatile bool lvOn = false;
     static byte[] lastFrame = null;
@@ -165,6 +166,7 @@ class CbCam
         ICameraDevice d = NeedCam();
         if (capturing) throw new Exception("Az előző exponálás még tart.");
         capturing = true; lastCaptured = "-";
+        int seq = System.Threading.Interlocked.Increment(ref capSeq);
         new Thread(() =>
         {
             try
@@ -187,7 +189,8 @@ class CbCam
             }
         }) { IsBackground = true }.Start();
         // biztonsági háló: ha 25 mp alatt nem jön kép, felszabadítjuk
-        new Thread(() => { Thread.Sleep(50000); if (capturing) { capturing = false; if (lastCaptured == "-") lastCaptured = "HIBA: nem jött kép"; Log("exponálás: időtúllépés"); } }) { IsBackground = true }.Start();
+        // 0.20.1: csak akkor, ha közben nem indult új exponálás (a régi időzítő az újat tévesen hibásnak jelölte)
+        new Thread(() => { Thread.Sleep(50000); if (capturing && seq == capSeq) { capturing = false; if (lastCaptured == "-") lastCaptured = "HIBA: nem jött kép"; Log("exponálás: időtúllépés"); } }) { IsBackground = true }.Start();
     }
 
     static void OnPhoto(object sender, PhotoCapturedEventArgs e)
