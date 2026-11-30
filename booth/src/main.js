@@ -120,6 +120,41 @@ const WINPRINT_PS = [
   '  $pd = New-Object System.Drawing.Printing.PrintDocument',
   '  if ($env:CB_PRN) { $pd.PrinterSettings.PrinterName = $env:CB_PRN }',
   '  if (-not $pd.PrinterSettings.IsValid) { throw ("nincs ilyen nyomtató: " + $env:CB_PRN) }',
+  '  $script:cut = ""',
+  '  if ($env:CB_CUT2) { try {',
+  /* 0.20.3: DNP 2×6" csík – a meghajtó „2 inch cut” beállítása a PrintTicketen át (csík: be, normál kép: ki), csak DNP-meghajtónál */
+  '    Add-Type -AssemblyName ReachFramework, System.Printing',
+  '    $q = (New-Object System.Printing.LocalPrintServer).GetPrintQueue($pd.PrinterSettings.PrinterName)',
+  '    $drv = [string]$q.QueueDriver.Name',
+  '    if (($drv + " " + $q.Name) -match "DNP|DS-?\\s?\\d{3}|DS-?RX|QW-?410|Citizen CX") {',
+  '      $rd = New-Object System.IO.StreamReader($q.GetPrintCapabilitiesAsXml()); [xml]$x = $rd.ReadToEnd(); $rd.Close()',
+  '      $P = "http://schemas.microsoft.com/windows/2003/08/printing/printschemaframework"',
+  '      $nm = New-Object System.Xml.XmlNamespaceManager($x.NameTable); $nm.AddNamespace("psf", $P)',
+  '      $want = if ($env:CB_CUT2 -eq "1") { "2\\s*inch|2in|enable|^on$|true|yes" } else { "disable|^off$|none|false|^no$" }',
+  '      $hit = $null; $all = @()',
+  '      foreach ($f in $x.SelectNodes("//psf:Feature", $nm)) {',
+  '        $fd = $f.SelectSingleNode("psf:Property[@name=\'psk:DisplayName\']/psf:Value", $nm); $fl = [string]$f.GetAttribute("name") + " " + $(if ($fd) { $fd.InnerText } else { "" })',
+  '        if ($fl -notmatch "cut") { continue }',
+  '        $all += $fl.Trim()',
+  '        foreach ($o in $f.SelectNodes("psf:Option", $nm)) { $od = $o.SelectSingleNode("psf:Property[@name=\'psk:DisplayName\']/psf:Value", $nm); $on = ([string]$o.GetAttribute("name") -replace "^[^:]*:", "").Trim(); $ot = $(if ($od) { $od.InnerText.Trim() } else { "" }); if (-not $hit -and ($on -match $want -or $ot -match $want)) { $hit = @($f.GetAttribute("name"), $o.GetAttribute("name"), $fl.Trim(), ($on + " " + $ot).Trim()) } }',
+  '      }',
+  '      if ($hit) {',
+  '        $ns = ""; foreach ($a in $x.DocumentElement.Attributes) { if ($a.Name -like "xmlns*") { $ns += " " + $a.Name + "=`"" + $a.Value + "`"" } }',
+  '        $t = "<?xml version=`"1.0`"?><psf:PrintTicket version=`"1`"" + $ns + "><psf:Feature name=`"" + $hit[0] + "`"><psf:Option name=`"" + $hit[1] + "`"/></psf:Feature></psf:PrintTicket>"',
+  '        $ms = New-Object System.IO.MemoryStream(,[System.Text.Encoding]::UTF8.GetBytes($t))',
+  '        $base = if ($q.UserPrintTicket) { $q.UserPrintTicket } else { $q.DefaultPrintTicket }',
+  '        $pt = $q.MergeAndValidatePrintTicket($base, (New-Object System.Printing.PrintTicket($ms))).ValidatedPrintTicket',
+  '        $cv = New-Object System.Printing.Interop.PrintTicketConverter($q.Name, $q.ClientPrintSchemaVersion)',
+  '        $dm = $cv.ConvertPrintTicketToDevMode($pt, [System.Printing.Interop.BaseDevModeType]::UserDefault)',
+  '        $h = [System.Runtime.InteropServices.Marshal]::AllocHGlobal($dm.Length); [System.Runtime.InteropServices.Marshal]::Copy($dm, 0, $h, $dm.Length)',
+  '        try { $pd.PrinterSettings.SetHdevmode($h); $pd.DefaultPageSettings.SetHdevmode($h) } finally { [System.Runtime.InteropServices.Marshal]::FreeHGlobal($h) }',
+  '        $script:cut = "vágás: " + $hit[2] + " = " + $hit[3]',
+  '      } elseif ($env:CB_CUT2 -eq "1") {',
+  '        $ps2 = $pd.PrinterSettings.PaperSizes | Where-Object { $_.PaperName -match "2\\s*inch|2in" } | Select-Object -First 1',
+  '        if ($ps2) { $pd.DefaultPageSettings.PaperSize = $ps2; $script:cut = "vágás: papírméret " + $ps2.PaperName } else { $script:cut = "vágás: nem találtam beállítást (" + ($all -join "; ") + ")" }',
+  '      }',
+  '    }',
+  '  } catch { $script:cut = "vágás hiba: " + $_.Exception.Message } }',
   '  $pd.DocumentName = "Crazy Booth"',
   '  $pd.PrintController = New-Object System.Drawing.Printing.StandardPrintController',
   '  $pd.OriginAtMargins = $false',
@@ -146,7 +181,7 @@ const WINPRINT_PS = [
   '    $e.HasMorePages = $false',
   '  })',
   '  $pd.Print()',
-  '  Write-Output $script:info',
+  '  Write-Output ($script:info + $(if ($script:cut) { "; " + $script:cut } else { "" }))',
   '} finally { $im.Dispose() }'
 ].join('\r\n');
 function winPrint(dataUrl, o) {
@@ -154,7 +189,7 @@ function winPrint(dataUrl, o) {
   const dir = app.getPath('userData'), ps1 = path.join(dir, 'cbprint.ps1'), img = path.join(app.getPath('temp'), 'cb-print-' + Date.now() + '.jpg');
   if (!fs.existsSync(ps1) || fs.readFileSync(ps1, 'utf8') !== '﻿' + WINPRINT_PS) fs.writeFileSync(ps1, '﻿' + WINPRINT_PS, 'utf8'); /* BOM: a PowerShell 5 így olvassa helyesen az ékezeteket */
   fs.writeFileSync(img, Buffer.from(m[1], 'base64'));
-  const env = Object.assign({}, process.env, { CB_IMG: img, CB_PRN: o.printer || '', CB_COPIES: String(o.copies), CB_FIT: o.fit, CB_SCALE: String(o.sc), CB_DX: String(o.dx), CB_DY: String(o.dy) });
+  const env = Object.assign({}, process.env, { CB_IMG: img, CB_PRN: o.printer || '', CB_COPIES: String(o.copies), CB_FIT: o.fit, CB_SCALE: String(o.sc), CB_DX: String(o.dx), CB_DY: String(o.dy), CB_CUT2: o.cut2 === undefined ? '' : (o.cut2 ? '1' : '0') });
   return new Promise(res => {
     require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], { env, windowsHide: true, timeout: 90000 }, (err, out, er) => {
       try { fs.unlinkSync(img); } catch (e) { /* */ }
@@ -171,7 +206,7 @@ ipcMain.handle('print:do', wrap(async (dataUrl, o) => {
   const dx = Math.min(5, Math.max(-5, Number(o.dx) || 0)), dy = Math.min(5, Math.max(-5, Number(o.dy) || 0));
   const copies0 = Math.max(1, Math.min(10, Number(o.copies || cfg.copies) || 1));
   if (process.platform === 'win32' && !MOCK && o.engine !== 'chromium') {
-    const r = await winPrint(dataUrl, { printer: o.printer || cfg.printer || '', copies: copies0, fit, sc, dx, dy });
+    const r = await winPrint(dataUrl, { printer: o.printer || cfg.printer || '', copies: copies0, fit, sc, dx, dy, cut2: o.cut2 === undefined ? undefined : !!o.cut2 });
     log('nyomtatás (Windows): ' + (r.ok ? 'ok' : 'hiba ' + r.why) + ' x' + copies0 + ' (' + fit + (sc !== 1 || dx || dy ? ', ' + Math.round(sc * 100) + '%, ' + dx + '/' + dy + ' mm' : '') + (r.info ? '; ' + r.info : '') + ')');
     if (!r.ok) throw new Error('A nyomtatás nem sikerült: ' + r.why);
     return true;
@@ -187,6 +222,13 @@ ipcMain.handle('print:do', wrap(async (dataUrl, o) => {
   log('nyomtatás: ' + (res.ok ? 'ok' : 'hiba ' + res.why) + ' x' + copies + ' (' + sz.join('x') + (land ? ' fekvő' : '') + ', ' + fit + (sc !== 1 || dx || dy ? ', ' + Math.round(sc * 100) + '%, ' + dx + '/' + dy + ' mm' : '') + ')');
   if (!res.ok) throw new Error('A nyomtatás nem sikerült: ' + (res.why || 'ismeretlen hiba'));
   return true;
+}));
+/* 0.20.3: a nyomtató Windows-os „Nyomtatási beállítások” ablaka közvetlenül a menüből */
+ipcMain.handle('print:prefs', wrap(async name => {
+  if (process.platform !== 'win32') throw new Error('Csak Windowson érhető el.');
+  const n = String(name || cfg.printer || ''); if (!n || /["\r\n]/.test(n)) throw new Error('Nincs kiválasztott nyomtató.');
+  require('child_process').execFile('rundll32.exe', ['printui.dll,PrintUIEntry', '/e', '/n', n], { windowsHide: false }, () => {});
+  log('nyomtató beállításai megnyitva: ' + n); return true;
 }));
 ipcMain.handle('log', wrap(async m => log('felület: ' + m)));
 /* panel + galéria */

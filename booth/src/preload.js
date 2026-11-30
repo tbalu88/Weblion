@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('booth', {
   saveShot: dataUrl => ipcRenderer.invoke('shot:save', dataUrl),
   printers: () => ipcRenderer.invoke('print:list'),
   print: (dataUrl, o) => ipcRenderer.invoke('print:do', dataUrl, o),
+  printPrefs: name => ipcRenderer.invoke('print:prefs', name),
   log: (m) => ipcRenderer.invoke('log', m),
   events: d => ipcRenderer.invoke('cloud:events', d),
   template: deal => ipcRenderer.invoke('cloud:template', deal),

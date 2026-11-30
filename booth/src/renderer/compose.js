@@ -44,6 +44,9 @@
     }
     const L = out.filter(r => r[0] + r[2] / 2 < W0 / 2).sort((p, q) => p[1] - q[1]), R = out.filter(r => r[0] + r[2] / 2 >= W0 / 2).sort((p, q) => p[1] - q[1]);
     if (L.length && L.length === R.length) return { holes: L.concat(R), map: L.map((_, i) => i).concat(R.map((_, i) => i)), shots: L.length };
+    /* 2026-11-30: fekvő 2×6" csík – a felső és az alsó fél ugyanannyi ablakkal → ugyanazok a fotók, balról jobbra */
+    const T = out.filter(r => r[1] + r[3] / 2 < H0 / 2).sort((p, q) => p[0] - q[0]), Bo = out.filter(r => r[1] + r[3] / 2 >= H0 / 2).sort((p, q) => p[0] - q[0]);
+    if (W0 > H0 && T.length > 1 && T.length === Bo.length) return { holes: T.concat(Bo), map: T.map((_, i) => i).concat(Bo.map((_, i) => i)), shots: T.length };
     const all = out.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
     return { holes: all, map: all.map((_, i) => i), shots: Math.max(1, Math.min(4, all.length)) };
   }
