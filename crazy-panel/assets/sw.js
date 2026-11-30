@@ -1,11 +1,9 @@
 /* Crazy panel – service worker (v2.8): telepíthető app + push-értesítés.
  * Nem tárol adatot és nem gyorsítótáraz: a panel mindig a szerverről töltődik; hálózat nélkül egy rövid üzenetet mutat. */
-self.addEventListener('install', e => { self.skipWaiting(); });
+self.addEventListener('install', e => { self.skipWaiting(); });   /* v2.9.421 */
 self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
-self.addEventListener('fetch', e => {
-	if (e.request.mode !== 'navigate') return;
-	e.respondWith(fetch(e.request).catch(() => new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:16px system-ui,sans-serif;background:#141C33;color:#fff;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;padding:24px"><div><h2>Nincs internetkapcsolat</h2><p>A Crazy panel kapcsolat nélkül nem érhető el. Próbáld újra, amint van hálózat.</p><button onclick="location.reload()" style="font:600 15px system-ui;padding:10px 20px;border:0;border-radius:999px;background:#E8894A;color:#141C33">Újra</button></div></body>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })));
-});
+/* v2.9.421 (2026-11-30): a service worker NEM veszi át az oldalbetöltést. iPhone-on a telepített appban a beragadt kérés
+ * (időkorlát nélkül) örökre fekete indulóképernyőt adott. Az oldal így mindig közvetlenül a szerverről jön (offline-üzenet nélkül). */
 self.addEventListener('push', e => {
 	let d = {};
 	try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
