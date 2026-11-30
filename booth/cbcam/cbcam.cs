@@ -38,6 +38,8 @@ class CbCam
     static volatile bool capturing = false;
     static int capSeq = 0; // 0.20.1: exponálásonkénti sorszám – a biztonsági időzítő csak a saját exponálását zárhatja le
     static volatile bool lvWanted = false;
+    static DateTime lvHoldUntil = DateTime.MinValue; // 0.20.2: exponálás után az élőkép ne induljon újra magától (csak a felület kérésére)
+    static int lvCapMode = 0; // 0.20.2: élőképből exponálás: 0 = még nem próbált, 1 = normál, 2 = élességállítás nélkül (Nikon), 3 = nem megy
     static volatile bool lvOn = false;
     static byte[] lastFrame = null;
     static DateTime lastFrameAt = DateTime.MinValue;
@@ -172,14 +174,37 @@ class CbCam
             try
             {
                 bool wasLv = lvOn;
-                if (wasLv && !keepLv) { LiveStop(); Thread.Sleep(250); }
-                Log("exponálás " + (wasLv && keepLv ? "élőképből" : "élőkép nélkül"));
-                OnCam(() =>
+                bool fromLv = wasLv && keepLv && lvCapMode != 3;
+                if (wasLv && !fromLv) { LiveStop(); Thread.Sleep(250); }
+                if (!keepLv) { lvWanted = false; lvHoldUntil = DateTime.Now.AddSeconds(4); }
+                Log("exponálás " + (fromLv ? "élőképből" : "élőkép nélkül"));
+                bool done = false;
+                if (fromLv)
                 {
-                    d.IsBusy = true;
-                    try { d.CaptureInSdRam = d.GetCapability(CapabilityEnum.CaptureInRam); } catch { }
-                    d.CapturePhoto();
-                });
+                    /* 0.20.2: élőképből – előbb a megszokott módon; ha a gép elutasítja (Nikon: „Invalid status”), élességállítás nélkül
+                       (élőképben a gép amúgy is folyamatosan élességet állít); ha az sem megy, élőkép leállítása és normál exponálás */
+                    int[] modes = lvCapMode == 0 ? new[] { 1, 2 } : new[] { lvCapMode };
+                    foreach (int m in modes)
+                    {
+                        try
+                        {
+                            OnCam(() => { d.IsBusy = true; try { d.CaptureInSdRam = d.GetCapability(CapabilityEnum.CaptureInRam); } catch { } if (m == 2) d.CapturePhotoNoAf(); else d.CapturePhoto(); });
+                            if (lvCapMode != m) Log("élőképből exponálás módja: " + (m == 2 ? "élességállítás nélkül" : "normál"));
+                            lvCapMode = m; done = true; break;
+                        }
+                        catch (Exception ex) { Log("élőképből exponálás (" + (m == 2 ? "élességállítás nélkül" : "normál") + "): " + ex.Message); try { d.IsBusy = false; } catch { } }
+                    }
+                    if (!done) { lvCapMode = 3; Log("ez a gép élőképből nem exponál – élőkép nélkül"); LiveStop(); Thread.Sleep(300); }
+                }
+                if (!done)
+                {
+                    OnCam(() =>
+                    {
+                        d.IsBusy = true;
+                        try { d.CaptureInSdRam = d.GetCapability(CapabilityEnum.CaptureInRam); } catch { }
+                        d.CapturePhoto();
+                    });
+                }
                 Log("exponálás elindítva");
             }
             catch (Exception e)
@@ -253,7 +278,7 @@ class CbCam
                 // 0.19.13: folyamatos élőkép (MJPEG) – a felület egyetlen kapcsolaton kapja a képkockákat, amint elkészülnek
                 if (url.StartsWith("/live.mjpg"))
                 {
-                    c.SendTimeout = 3000; lvWanted = true;
+                    c.SendTimeout = 3000; if (DateTime.Now >= lvHoldUntil) lvWanted = true;
                     byte[] mh = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=cbf\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n");
                     ns.Write(mh, 0, mh.Length); ns.Flush();
                     byte[] sent = null;
@@ -302,7 +327,7 @@ class CbCam
         Dictionary<string, string> q = Query(url);
         if (path.StartsWith("/liveview.jpg"))
         {
-            if (!lvWanted) lvWanted = true;
+            if (!lvWanted && DateTime.Now >= lvHoldUntil) lvWanted = true;
             byte[] f = lastFrame;
             if (f == null) throw new Exception("még nincs élőkép");
             type = "image/jpeg"; return f;
@@ -317,7 +342,7 @@ class CbCam
         if (q.ContainsKey("CMD"))
         {
             string cmd = q["CMD"];
-            if (cmd == "LiveViewWnd_Show") { NeedCam(); lvWanted = true; return T("OK"); }
+            if (cmd == "LiveViewWnd_Show") { NeedCam(); lvHoldUntil = DateTime.MinValue; lvWanted = true; return T("OK"); }
             if (cmd == "LiveViewWnd_Hide") { lvWanted = false; LiveStop(); return T("OK"); }
             return T("OK");
         }

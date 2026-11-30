@@ -71,9 +71,12 @@ function make(o) {
   /* 0.19.0: ablak nélküli kamerakezelő (cbcam.exe) – a digiCamControl kamerakönyvtárával, a grafikus program nélkül;
      ugyanazt a HTTP-felületet adja. Ha nincs a csomagban, vagy hibakereséshez a grafikus program kell (Kamera fül), a régi út marad. */
   let mode = '';
-  const cbExe = () => { if (!process.resourcesPath || (o.gui && o.gui())) return ''; const f = path.join(process.resourcesPath, 'dcc', 'cbcam.exe'); return fs.existsSync(f) || fs.existsSync(f + '.new') ? f : ''; };
+  let cbRolled = false, cbBroken = false;
+  /* a Windows Intelligens alkalmazásvezérlés állapota a naplóba (0 ki, 1 bekapcsolva, 2 kiértékelés) – a „spawn UNKNOWN” oka lehet */
+  function sacLog() { try { execFile('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy', '/v', 'VerifiedAndReputablePolicyState'], { windowsHide: true, timeout: 8000 }, (e, out) => { const m = /0x(\d+)/.exec(String(out || '')); log('Intelligens alkalmazásvezérlés: ' + (m ? ({ 0: 'ki', 1: 'BEKAPCSOLVA', 2: 'kiértékelő mód' })[m[1]] || m[1] : 'nem olvasható')); }); } catch (e) { /* */ } }
+  const cbExe = () => { if (!process.resourcesPath || (o.gui && o.gui()) || cbBroken) return ''; const f = path.join(process.resourcesPath, 'dcc', 'cbcam.exe'); return fs.existsSync(f) || fs.existsSync(f + '.new') ? f : ''; };
   /* a kis frissítéssel érkezett új kamerakezelő („.new”) életbe léptetése – csak ha épp nem fut */
-  function promote(f) { const d = path.dirname(f); try { for (const n of fs.readdirSync(d)) { if (/^cbcam\.exe(\.config)?\.new$/i.test(n)) { const t = path.join(d, n.slice(0, -4)); try { fs.rmSync(t, { force: true }); } catch (e) { /* */ } fs.renameSync(path.join(d, n), t); log('kamerakezelő frissítve: ' + n.slice(0, -4)); } } } catch (e) { log('kamerakezelő frissítése: ' + e.message); } }
+  function promote(f) { const d = path.dirname(f); try { for (const n of fs.readdirSync(d)) { if (/^cbcam\.exe(\.config)?\.new$/i.test(n)) { const t = path.join(d, n.slice(0, -4)); try { if (fs.existsSync(t)) { fs.rmSync(t + '.old', { force: true }); fs.renameSync(t, t + '.old'); } } catch (e) { try { fs.rmSync(t, { force: true }); } catch (x) { /* */ } } /* 0.20.2: az előző megmarad (.old) – ha az új nem indul, visszaállunk rá */ fs.renameSync(path.join(d, n), t); log('kamerakezelő frissítve: ' + n.slice(0, -4)); } } } catch (e) { log('kamerakezelő frissítése: ' + e.message); } }
   async function ensureCb(f) {
     mode = 'cbcam';
     if (await running('CameraControl.exe')) { log('a grafikus digiCamControl leállítása (a kamerát a cbcam kezeli)'); await kill('CameraControl.exe'); await new Promise(r => setTimeout(r, 1500)); }
@@ -84,7 +87,20 @@ function make(o) {
     promote(f);
     if (!fs.existsSync(f)) return 'A kamerakezelő (cbcam.exe) hiányzik.';
     log('cbcam indítása: ' + f);
-    try { const p = spawn(f, [String(port()), String(process.pid), o.dataDir || path.dirname(f)], { cwd: path.dirname(f), windowsHide: true, stdio: 'ignore' }); started = p; p.on('exit', c => { log('cbcam kilépett (' + c + ')'); if (started === p) started = null; }); } catch (e) { return 'A kamerakezelő nem indult el: ' + e.message; }
+    const go = () => { const p = spawn(f, [String(port()), String(process.pid), o.dataDir || path.dirname(f)], { cwd: path.dirname(f), windowsHide: true, stdio: 'ignore' }); started = p; p.on('error', e => log('cbcam hiba: ' + e.message)); p.on('exit', c => { log('cbcam kilépett (' + c + ')'); if (started === p) started = null; }); };
+    try { go(); } catch (e) {
+      /* 0.20.2: a Windows nem indítja el (pl. Intelligens alkalmazásvezérlés / víruskereső tiltja az új, aláíratlan fájlt) –
+         részletes napló, visszaállás az előző kamerakezelőre, végső esetben a grafikus digiCamControlra */
+      let sz = -1; try { sz = fs.statSync(f).size; } catch (x) { /* */ }
+      log('a kamerakezelő nem indult el: ' + e.message + ' (kód: ' + (e.code || '?') + ', errno: ' + (e.errno || '?') + ', méret: ' + sz + ' bájt)');
+      sacLog();
+      const old = f + '.old';
+      if (fs.existsSync(old) && !cbRolled) {
+        cbRolled = true;
+        try { fs.rmSync(f + '.bad', { force: true }); fs.renameSync(f, f + '.bad'); fs.renameSync(old, f); log('visszaállás az előző kamerakezelőre'); go(); }
+        catch (e2) { log('az előző kamerakezelő sem indul: ' + e2.message); cbBroken = true; return ''; }
+      } else { cbBroken = true; log('átállás a grafikus digiCamControlra (a beépített kamerakezelő nem indul ezen a gépen)'); return ''; }
+    }
     for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 500)); if (await up(1500)) { log('cbcam kész (' + port() + ')'); if (o.onReady) o.onReady(); return ''; } }
     return 'A kamerakezelő elindult, de nem válaszol (' + port() + ') – a napló: cbcam.log a program adatmappájában.';
   }
@@ -96,7 +112,7 @@ function make(o) {
     if (busy) return busy;
     busy = (async () => {
       lastTry = Date.now();
-      const cb = cbExe(); if (cb) return ensureCb(cb);
+      const cb = cbExe(); if (cb) { const r = await ensureCb(cb); if (!cbBroken) return r; } /* 0.20.2: ha a beépített nem indul, a grafikus digiCamControl jön */
       mode = 'gui';
       const f = exe();
       if (!f) return 'A digiCamControl nincs a gépen – telepítsd a Crazy Booth 0.18-as vagy újabb csomagját, vagy a digiCamControlt.';
