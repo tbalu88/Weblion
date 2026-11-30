@@ -71,9 +71,11 @@
       return;
     }
     v.hidden = true; im.hidden = false;
+    /* 2026-11-30: az élőkép-beállítás az élőkép indítása ELŐTT kerül a gépre – így a visszaszámlálás eleje sem sötét */
+    await lvAltOn().catch(() => {});
     await call(B.liveStart);
     lvAttach(im, () => S.scr === 'live');
-    lvAltOn().finally(lvDiag);
+    lvDiag();
   }
   /* 2026-11-28: élőkép-napló – a gép naplójába írja az élőkép mért fényességét és a kamera beállításait (a panelből kiolvasható).
      A képkockát a kamerakezelő tárolt utolsó képéből veszi (nem ad parancsot a gépnek); beállításokat legfeljebb 5 percenként olvas. */
@@ -113,6 +115,7 @@
   const lvBoostF = () => { const n = Number(U().lvBoost) || 0; return n ? 'brightness(' + Math.pow(2, n / 1.4).toFixed(2) + ') contrast(' + (1 + n * 0.04).toFixed(2) + ') saturate(1.1)' : ''; };
   const lvBoostApply = () => { if (WEB()) return; document.querySelectorAll('img[data-lvb]').forEach(i => { i.style.filter = lvBoostF(); }); };
   async function lvAttach(im, alive) {
+    if (im && im.matches('[data-lvimg]')) lvUnfreeze();
     if (im) { im.setAttribute('data-lvb', ''); im.style.filter = WEB() ? '' : lvBoostF(); } /* saját jelölés – a data-lvimg a visszaszámlálás élőképéé, azt nem szabad máshova tenni */
     clearTimeout(S.lvT); S.lvMj = false;
     let u = null; try { if (B.liveUrl) { const r = await B.liveUrl(); u = r && r.ok && r.v; } } catch (e) { /* régi program */ }
@@ -133,8 +136,17 @@
       tick();
     }
   }
+  /* 2026-11-30: exponálás előtt a fotó beállításai visszaállnak (sötétebb élőkép) – addig az utolsó világos képkocka áll a képernyőn */
+  function lvFreeze() {
+    const im = $('[data-lvimg]'); if (WEB() || !im || !im.naturalWidth || im.hidden) return;
+    try { const c = document.createElement('canvas'); c.className = 'lv-frz'; c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d').drawImage(im, 0, 0); c.style.filter = im.style.filter; im.parentNode.querySelectorAll('.lv-frz').forEach(x => x.remove()); im.after(c); } catch (e) { return; }
+    lvDetach(im);
+  }
+  const lvUnfreeze = () => document.querySelectorAll('.lv-frz').forEach(x => x.remove());
+  /* a visszaszámlálás utolsó másodpercében: kép kimerevítése + a fotó beállításainak visszaállítása, hogy 0-nál azonnal exponáljon */
+  function preShot() { if (WEB() || !S.lvAltOn || S.preShot) return; lvFreeze(); S.preShot = lvAltOff().catch(() => {}); }
   function lvDetach(im) { clearTimeout(S.lvT); if (S.lvMj && im) { S.lvMj = false; im.onerror = null; im.removeAttribute('src'); } }
-  async function liveOff() { lvDetach($('[data-lvimg]')); frameGuide(false); if (!WEB()) { await lvAltOff(); await B.liveStop(); } }
+  async function liveOff() { lvDetach($('[data-lvimg]')); lvUnfreeze(); S.preShot = null; frameGuide(false); if (!WEB()) { await lvAltOff(); await B.liveStop(); } }
   function mockFrame() {
     const c = document.createElement('canvas'); c.width = 1500; c.height = 1000; const g = c.getContext('2d');
     const gr = g.createLinearGradient(0, 0, 1500, 1000); gr.addColorStop(0, '#2F4A7A'); gr.addColorStop(1, '#E8894A'); g.fillStyle = gr; g.fillRect(0, 0, 1500, 1000);
@@ -148,7 +160,7 @@
       if (S.stream && v.videoWidth) { c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext('2d'); g.filter = evFilter(); g.drawImage(v, 0, 0); g.filter = 'none';   /* a mentett kép nem tükrözött (csak az élőkép) */ return c.toDataURL('image/jpeg', 0.92); }
       return mockFrame();
     }
-    await lvAltOff();
+    if (S.preShot) { await S.preShot; S.preShot = null; } else if (S.lvAltOn) { lvFreeze(); await lvAltOff(); }
     let r;
     try { r = await call(B.capture); }
     catch (e) {
@@ -255,8 +267,8 @@
     const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = vg; g.fillRect(0, 0, w, h);
     return loadImg(c.toDataURL('image/jpeg', 0.93));
   }
-  async function countdown(sec) {
-    for (let k = sec; k > 0; k--) { $('[data-cd]').textContent = k; await wait(1000); }
+  async function countdown(sec, prep) {
+    for (let k = sec; k > 0; k--) { $('[data-cd]').textContent = k; if (prep && k === 1) preShot(); await wait(1000); }
     $('[data-cd]').textContent = ''; chk();
     const f = $('[data-flash]'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
   }
@@ -280,9 +292,9 @@
       for (let i = 0; i < take; i++) {
         $('[data-shotno]').textContent = take > 1 ? (i + 1) + ' / ' + take : '';
         pose(i === 0 ? (take > 1 ? 'Készülj: ' + take + ' fotó jön!' : mode === 'group' ? 'Mindenki beférjen a képbe!' : mode === 'glam' ? 'Glam fotó – nézz a kamerába!' : 'Mosolyt!') : POSES[i === take - 1 ? 2 : (i - 1) % 2]);
-        await countdown(i ? cdNext() : cdSec(mode)); pose('');
+        await countdown(i ? cdNext() : cdSec(mode), true); pose('');
         pool.push(await shoot(mode));
-        if (i < take - 1) await wait(900);
+        if (i < take - 1) { await lvAltOn().catch(() => {}); if (!WEB()) { await call(B.liveStart).catch(() => {}); lvAttach($('[data-lvimg]'), () => S.scr === 'live'); } await wait(400); }   /* 2026-11-30: a következő képhez újra az élőkép-beállítás */
       }
       await liveOff();
       S.pool = pool; S.pick = take > n; S.shots = S.pick ? [pool[0]] : pool.slice();
@@ -299,7 +311,7 @@
     if (S.busy) return; S.busy = true; S.cancel = false; clearTimeout(S.idleT); clearTimeout(S.saveT);
     try {
       show('live'); await liveOn(); $('[data-shotno]').textContent = (i + 1) + '. kép újra'; pose('Még egyszer!');
-      await countdown(Number(S.cfg.countdown) || 3); pose('');
+      await countdown(Number(S.cfg.countdown) || 3, true); pose('');
       const img = await shoot(S.mode); await liveOff();
       S.pool[i] = img; S.shots[i] = img; S.retakes = (S.retakes || 0) + 1;
       review(true);

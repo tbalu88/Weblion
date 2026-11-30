@@ -455,3 +455,5 @@ body.win .corner{display:none}
 .evp-hint{margin:-2px 0 2px;color:var(--mu);font-size:14px;line-height:1.35}
 .evp-r{grid-template-columns:1fr 46px 10ch 46px;gap:6px}.evp-r b{font-size:18px;overflow:hidden;text-overflow:ellipsis}
 .evp-r select{min-width:0;width:100%;box-sizing:border-box}.evp-r>span{min-width:0}
+/* 2026-11-30: kimerevített utolsó élőkép-képkocka exponálás előtt */
+.lv canvas.lv-frz{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none}.lv.mir canvas.lv-frz{transform:scaleX(-1)}
