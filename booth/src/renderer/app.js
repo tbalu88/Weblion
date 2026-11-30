@@ -431,7 +431,7 @@
     await prForm();
     $('[data-ver2]').textContent = 'program v' + c.version + (c.mac ? ' · Mac' : '') + (c.mock ? ' · próbamód' : '');
     projForm(); keyInfo();
-    if (B.uiInfo) B.uiInfo().then(r => { if (r && r.ok) $('[data-ver2]').textContent += ' · felület ' + r.v.v + (r.v.online ? ' (online)' : ''); });
+    if (B.uiInfo) B.uiInfo().then(r => { if (r && r.ok) $('[data-ver2]').textContent += ' · build ' + r.v.v + (r.v.online ? ' (online)' : ''); });
   }
   document.querySelector('.pad').innerHTML = '1 2 3 4 5 6 7 8 9 ⌫ 0 ✓'.split(' ').map(k => '<button type="button" data-k="' + k + '">' + k + '</button>').join('');
   /* a PIN a képernyő-billentyűzetről és a gép billentyűzetéről is (számok, numerikus billentyűzet, Backspace, Enter) */
@@ -479,7 +479,7 @@
     else if (act === 'diagrun') { diagRun(); }
     else if (act === 'uiback') {
       if (!B.uiRollback) { err('Ehhez a 0.20-as vagy újabb program kell (Program frissítése).'); }
-      else if (await ask('Előző felület', 'Visszaállítsam a felület előző változatát? A gép ezt használja, amíg nem jön újabb.', [['ok', 'Visszaállítom', 'pri'], [null, 'Mégse', 'ghost']]) === 'ok') { try { if (B.uiHold) await call(B.uiHold, Date.now() + 2 * 3600 * 1000).catch(() => {}); await call(B.uiRollback); } catch (e) { err(e.message); } }
+      else if (await ask('Előző build', 'Visszaállítsam az előző buildet? A gép ezt használja, amíg nem jön újabb.', [['ok', 'Visszaállítom', 'pri'], [null, 'Mégse', 'ghost']]) === 'ok') { try { if (B.uiHold) await call(B.uiHold, Date.now() + 2 * 3600 * 1000).catch(() => {}); await call(B.uiRollback); } catch (e) { err(e.message); } }
     }
     else if (act === 'fstoggle') { const r = await B.fullscreen(); if (r && r.ok) $('[data-stmsg]').textContent = r.v ? 'Teljes képernyő bekapcsolva.' : 'Ablakos nézet.'; fsSync(); }
     else if (act === 'standby') { standby(); }
@@ -1034,7 +1034,7 @@
       try { const r = await call(B.procs); const L = (r && r.list) || []; add(L.length ? 'bad' : 'ok', 'Más kameraprogram', L.length ? 'a fényképezőgépet egyszerre csak egy program használhatja – zárd be: ' + L.join(', ') : 'nem fut'); } catch (e) { add('mid', 'Más kameraprogram', e.message); }
     } else if (!WEB()) add('mid', 'Más kameraprogram', 'ezen a programváltozaton nem ellenőrizhető – zárd be kézzel a LumaBootht / EOS Utilityt, ha fut');
     let ui = ''; try { const r = await B.uiInfo(); ui = r && r.ok ? r.v.v : ''; } catch (e) { /* */ }
-    add('ok', 'Verzió', 'program ' + (S.cfg.version || '?') + (ui ? ' · felület ' + ui : ''));
+    add('ok', 'Verzió', 'program ' + (S.cfg.version || '?') + (ui ? ' · build ' + ui : ''));
   }
   async function diagRun() {
     const b = document.querySelector('[data-act="diagrun"]'); if (b) { b.disabled = true; b.textContent = 'Fut…'; }

@@ -235,13 +235,13 @@
 	}
 	/* 2026-11-28: távparancsok a 0.20-as programhoz – képernyőkép, felület most / előző, próbagép */
 	function gMore(d) {
-		if (!d.v20) return '<small class="gp-hint">Képernyőkép és felület-visszalépés: a 0.20-as programtól</small>';
+		if (!d.v20) return '<small class="gp-hint">Képernyőkép és build-visszalépés: a 0.20-as programtól</small>';
 		const pend = c => (d.cmd || []).indexOf(c) >= 0, open = G.more && G.more[d.id] ? ' open' : '';
 		const btn = (c, t) => '<button type="button" class="cpx-btn ghost sm" data-gcmd="' + esc(d.id) + '|' + c + '"' + (pend(c) ? ' disabled' : '') + '>' + (pend(c) ? 'Kérve – vár a gépre' : t) + '</button>';
 		return '<details class="gp-more" data-gm="' + esc(d.id) + '"' + open + '><summary>Távoli műveletek</summary><div class="gp-mb">' +
 			btn('shot', 'Képernyőkép') + (d.shot ? '<button type="button" class="cpx-btn ghost sm" data-gshotv="' + esc(d.id) + '">Utolsó kép (' + esc(ago(d.shot)) + ')</button>' : '') +
-			btn('uinow', 'Felület frissítése most') + btn('uiback', 'Előző felület') +
-			'<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>(az új felületet előbb ez kapja)</small></label></div></details>';
+			btn('uinow', 'Build frissítése most') + btn('uiback', 'Előző build') +
+			'<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>(az új buildet előbb ez kapja)</small></label></div></details>';
 	}
 	async function gShotWait(dev, b, t0) {
 		const end = Date.now() + 120000;
@@ -294,7 +294,7 @@
 		tiles.querySelectorAll('details.gp-more').forEach(x => x.addEventListener('toggle', () => { G.more = G.more || {}; G.more[x.dataset.gm] = x.open; }));
 		tiles.querySelectorAll('[data-gcmd]').forEach(b => b.addEventListener('click', async () => {
 			const [dev, cmd] = b.dataset.gcmd.split('|');
-			const Q = { uinow: 'A gép most letölti és betölti a legújabb felületet – akkor is, ha épp rendezvényen van (tétlen kezdőképernyőn cserél). Mehet?', uiback: 'A gép visszaáll a felület előző változatára, és azt használja, amíg nem jön újabb. Mehet?' };
+			const Q = { uinow: 'A gép most letölti és betölti a legújabb buildet – akkor is, ha épp rendezvényen van (csak tétlen kezdőképernyőn cserél, fotózás közben soha). Mehet?', uiback: 'A gép visszaáll az előző buildre, és azt használja, amíg nem jön újabb. Mehet?' };
 			if (Q[cmd] && !window.confirm(Q[cmd])) return;
 			b.disabled = true; const t0 = b.textContent; b.textContent = 'Kérve – vár a gépre';
 			try { await post('cp_bdg_cmd', { dev, cmd }); if (cmd === 'shot') gShotWait(dev, b, t0); }
