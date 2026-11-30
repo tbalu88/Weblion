@@ -69,7 +69,9 @@
     let n = 0; try { const d = g.getImageData(0, 0, w, h).data; for (let i = 3; i < d.length; i += 4) if (d[i] < 25) n++; } catch (e) { return 0; }
     return n / (w * h);
   }
-  function getImg(src) { if (!src) return null; let c = imgCache.get(src); if (!c) { c = new Image(); c.onload = () => { if (DRAW) DRAW(); }; c.src = src; imgCache.set(src, c); } return c.complete && c.naturalWidth ? c : null; }
+  function getImg(src) { if (!src) return null; let c = imgCache.get(src); if (!c) { c = new Image(); c.onload = () => { requestAnimationFrame(() => { if (DRAW) DRAW(); }); }; c.src = src; imgCache.set(src, c); } return c.complete && c.naturalWidth ? c : null; }
+  /* 2026-11-30: a betöltéskor már beolvasott kép rögtön a gyorsítótárba – így elsőre is kirajzolódik (korábban néha kétszer kellett betölteni) */
+  const keepImg = (src, im) => { if (src && im && im.naturalWidth) imgCache.set(src, im); };
   let DRAW = null;
   function fillTxt(t, ev) { return String(t || '').replace(/\{rendezveny\}|\{rendezvény\}/gi, ev.title || 'Rendezvény neve').replace(/\{datum\}|\{dátum\}/gi, ev.date || '2026.12.18.'); }
   function shadowOn(g, l, k) { if (l.sh) { g.shadowColor = l.shc || 'rgba(0,0,0,.45)'; g.shadowBlur = (l.shb || 12) * k; g.shadowOffsetX = (l.shd || 6) * k; g.shadowOffsetY = (l.shd || 6) * k; } }
@@ -304,7 +306,7 @@
       const r = new FileReader();
       r.onload = () => {
         try {
-          if (/^image\//.test(f.type)) { const im = new Image(); im.onload = () => { snap(); const land = im.naturalWidth > im.naturalHeight; const d = preset(0, land); d.layers.push({ id: uid(), type: 'image', name: 'Importált sablon', src: r.result, x: 0, y: 0, w: d.w, h: d.h, rot: 0, vis: 1, lock: 1, op: 1 }); st.doc = d; st.sel = []; fit(); panels(); ctx.toast && ctx.toast('A kép az alsó, zárolt rétegre került – tegyél rá „Fotó a gépről” ablakokat.'); }; im.src = r.result; return; }
+          if (/^image\//.test(f.type)) { const im = new Image(); im.onload = () => { keepImg(r.result, im); snap(); const land = im.naturalWidth > im.naturalHeight; const d = preset(0, land); d.layers.push({ id: uid(), type: 'image', name: 'Importált sablon', src: r.result, x: 0, y: 0, w: d.w, h: d.h, rot: 0, vis: 1, lock: 1, op: 1 }); st.doc = d; st.sel = []; fit(); panels(); ctx.toast && ctx.toast('A kép az alsó, zárolt rétegre került – tegyél rá „Fotó a gépről” ablakokat.'); }; im.src = r.result; return; }
           const j = JSON.parse(r.result); if (!j || !j.doc || !Array.isArray(j.doc.layers)) throw new Error('x');
           snap(); st.doc = j.doc; st.sel = []; fit(); panels(); ctx.toast && ctx.toast('Sablon betöltve.');
         } catch (e) { ctx.toast && ctx.toast('Ez nem Crazy Booth sablonfájl.'); }
@@ -348,6 +350,7 @@
       if (f.size > 25 * 1048576) { ctx.toast && ctx.toast('A kép túl nagy (legfeljebb 25 MB).'); return; }
       const r = new FileReader(); r.onload = () => { const im = new Image(); im.onload = () => {
         /* 2026-11-30: lyukasztott (átlátszó fotóablakos) sablon → a lap méretére, a bal felső sarokba (X:0, Y:0); más kép → 80%-ra, középre */
+        keepImg(r.result, im);
         const holed = transpRatio(im) >= 0.03;
         const s = holed ? Math.min(D().w / im.naturalWidth, D().h / im.naturalHeight) : Math.min(1, D().w * 0.8 / im.naturalWidth, D().h * 0.8 / im.naturalHeight), w = Math.round(im.naturalWidth * s), h = Math.round(im.naturalHeight * s);
         if (repl && one()) { snap(); one().src = r.result; refresh(); } else add('image', { src: r.result, w, h, name: f.name.replace(/\.[^.]+$/, '').slice(0, 30), x0: holed ? 0 : null, y0: holed ? 0 : null });
