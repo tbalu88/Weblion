@@ -13,13 +13,24 @@ if (!defined('ABSPATH')) { exit; }
 
 require_once __DIR__ . '/deal-link.php'; /* v2.9.73: levélszál ↔ deal kötés szabályai */
 
+/* 2026-11-30: több postafiók – ugyanaz a beolvasó fut a Crazyphoto fiókra is (csak olvasva, a válasz továbbra is az
+   EventCrazy címről megy). A fiók „környezet”: '' = EventCrazy (a régi beállítás- és állapotnevek), 'cp' = Crazyphoto
+   (ugyanazok _cp végződéssel). A fiók beállítása: WP-admin → Beállítások → Crazy levelezés → Crazyphoto fül. */
+function cp_imp_accts() { return array('' => array('n' => 'EventCrazy', 'host' => 'mail.eventcrazy.hu', 'user' => 'info@eventcrazy.hu', 'box' => 'eventcrazy'), 'cp' => array('n' => 'Crazyphoto', 'host' => 'mail.crazyphoto.hu', 'user' => 'info@crazyphoto.hu', 'box' => 'crazyphoto')); }
+function cp_imp_acct() { $a = (string) ($GLOBALS['cp_imp_acct'] ?? ''); return isset(cp_imp_accts()[$a]) ? $a : ''; }
+function cp_imp_k($k) { $a = cp_imp_acct(); return $a === '' ? $k : $k . '_' . $a; }
+function cp_imp_with($acct, $fn, ...$args) { $prev = $GLOBALS['cp_imp_acct'] ?? ''; $GLOBALS['cp_imp_acct'] = $acct; try { return $fn(...$args); } finally { $GLOBALS['cp_imp_acct'] = $prev; } }
+function cp_imp_tick_hook() { return cp_imp_k('cp_imp_tick'); }
+/* a második fiók csak akkor fut, ha be van állítva a jelszava és be van kapcsolva a folyamatos beérkezése */
+function cp_imp_extra_on($a) { return cp_imp_with($a, function () { return get_option(cp_imp_k('cp_imp_sync_on')) === '1' && cp_imp_pw() !== ''; }); }
 function cp_imp_opts() {
-	$o = get_option('cp_imp_opts', array());
-	return wp_parse_args(is_array($o) ? $o : array(), array('host' => 'mail.eventcrazy.hu', 'port' => 993, 'user' => 'info@eventcrazy.hu', 'box' => 'eventcrazy', 'years' => 2, 'folders' => array()));
+	$o = get_option(cp_imp_k('cp_imp_opts'), array()); $d = cp_imp_accts()[cp_imp_acct()];
+	$r = wp_parse_args(is_array($o) ? $o : array(), array('host' => $d['host'], 'port' => 993, 'user' => $d['user'], 'box' => $d['box'], 'years' => 2, 'folders' => array()));
+	$r['box'] = $d['box']; return $r;
 }
-function cp_imp_pw() { return function_exists('cp_st_secret') ? (string) cp_st_secret('imap_pw') : ''; }
-function cp_imp_state() { $s = get_option('cp_imp_state', array()); return is_array($s) ? $s : array(); }
-function cp_imp_state_set($s) { update_option('cp_imp_state', $s, false); }
+function cp_imp_pw() { return function_exists('cp_st_secret') ? (string) cp_st_secret(cp_imp_k('imap_pw')) : ''; }
+function cp_imp_state() { $s = get_option(cp_imp_k('cp_imp_state'), array()); return is_array($s) ? $s : array(); }
+function cp_imp_state_set($s) { update_option(cp_imp_k('cp_imp_state'), $s, false); }
 
 function cp_imp_ref() { $o = cp_imp_opts(); return '{' . $o['host'] . ':' . (int) $o['port'] . '/imap/ssl/readonly}'; }
 
@@ -67,7 +78,7 @@ function cp_imp_survey() {
 		$out['folders'][] = array('name' => cp_imp_utf8($name), 'raw' => $name, 'all' => $all, 'n' => count($uids), 'mb' => round($size / 1048576, 1), 'years' => $years, 'skip' => cp_imp_skip_folder($name), 'sent' => cp_imp_is_sent($name));
 	}
 	imap_close($mb);
-	update_option('cp_imp_survey', $out, false);
+	update_option(cp_imp_k('cp_imp_survey'), $out, false);
 	return $out;
 }
 
@@ -514,9 +525,10 @@ function cp_imp_one($mb, $uid, $sent, $live = false, $folder = '') {
 /* ------------------------------------------------------------ 2) az import: percenként egy köteg, kb. 45 másodpercig */
 add_filter('cron_schedules', function ($s) { $s['cp_minute'] = array('interval' => 60, 'display' => 'Percenként (Crazy import)'); return $s; });
 add_action('cp_imp_tick', 'cp_imp_tick');
+add_action('cp_imp_tick_cp', function () { cp_imp_with('cp', 'cp_imp_tick'); }); /* 2026-11-30: a Crazyphoto fiók visszamenőleges importja */
 function cp_imp_tick() {
 	$s = cp_imp_state();
-	if (empty($s['running'])) { wp_clear_scheduled_hook('cp_imp_tick'); return; }
+	if (empty($s['running'])) { wp_clear_scheduled_hook(cp_imp_tick_hook()); return; }
 	if (get_transient('cp_imp_lock')) { return; }
 	/* v2.9.58: a v1.41-es „régi formátumú importált levelek törlése” átállás kivéve (rég lefutott, és minden imap-szálat törölt volna) */
 	/* v2.9.58: atomi zár – a folyamatos beérkezéssel (↻ gomb, 5 perces ütem) közös, így egyszerre csak egy behúzás fut */
@@ -551,7 +563,7 @@ function cp_imp_tick() {
 	}
 	unset($f);
 	imap_close($mb);
-	if (!array_filter($s['folders'], function ($f) { return empty($f['done']); })) { $s['running'] = 0; $s['finished'] = time(); wp_clear_scheduled_hook('cp_imp_tick'); }
+	if (!array_filter($s['folders'], function ($f) { return empty($f['done']); })) { $s['running'] = 0; $s['finished'] = time(); wp_clear_scheduled_hook(cp_imp_tick_hook()); }
 	$s['last'] = time();
 	cp_imp_state_set($s);
 	delete_transient('cp_imp_lock');
@@ -559,13 +571,13 @@ function cp_imp_tick() {
 }
 
 function cp_imp_start($folders) {
-	$sv = get_option('cp_imp_survey', array());
+	$sv = get_option(cp_imp_k('cp_imp_survey'), array());
 	$o = cp_imp_opts();
 	$list = array();
 	foreach ((array) ($sv['folders'] ?? array()) as $f) { if (in_array($f['raw'], $folders, true)) { $list[] = array('raw' => $f['raw'], 'name' => $f['name'], 'sent' => !empty($f['sent'])); } }
 	if (!$list) { return 'Válassz legalább egy mappát.'; }
 	cp_imp_state_set(array('v' => 2, 'running' => 1, 'started' => time(), 'since' => gmdate('d-M-Y', strtotime('-' . max(1, (int) $o['years']) . ' years')), 'folders' => $list, 'cnt' => array()));
-	if (!wp_next_scheduled('cp_imp_tick')) { wp_schedule_event(time() + 5, 'cp_minute', 'cp_imp_tick'); }
+	if (!wp_next_scheduled(cp_imp_tick_hook())) { wp_schedule_event(time() + 5, 'cp_minute', cp_imp_tick_hook()); }
 	return 'Az import elindult – percenként halad, nyugodtan bezárhatod az oldalt.';
 }
 
@@ -576,20 +588,23 @@ add_action('admin_menu', function () { add_options_page('Crazy levelezés', 'Cra
 
 function cp_imp_admin_page() {
 	if (!current_user_can('manage_options')) { return; }
+	/* 2026-11-30: postafiók-fülek (EventCrazy / Crazyphoto) – minden beállítás és állapot a kiválasztott fiókra vonatkozik */
+	$acct = sanitize_key(wp_unslash($_GET['acct'] ?? '')); if (!isset(cp_imp_accts()[$acct])) { $acct = ''; }
+	$GLOBALS['cp_imp_acct'] = $acct;
 	$msg = '';
 	if (isset($_POST['cp_imp_do'])) {
 		check_admin_referer('cp_imp_do');
 		$do = sanitize_key(wp_unslash($_POST['cp_imp_do']));
 		if ($do === 'save' || $do === 'survey') {
 			$o = cp_imp_opts();
-			$o['host'] = preg_replace('/[^a-z0-9.\-]/i', '', (string) wp_unslash($_POST['host'] ?? $o['host'])) ?: 'mail.eventcrazy.hu';
+			$o['host'] = preg_replace('/[^a-z0-9.\-]/i', '', (string) wp_unslash($_POST['host'] ?? $o['host'])) ?: cp_imp_accts()[$acct]['host'];
 			$o['port'] = (int) ($_POST['port'] ?? 993) ?: 993;
 			$o['user'] = sanitize_email(wp_unslash($_POST['user'] ?? $o['user'])) ?: $o['user'];
 			$o['years'] = max(1, min(10, (int) ($_POST['years'] ?? 2)));
-			update_option('cp_imp_opts', $o, false);
+			update_option(cp_imp_k('cp_imp_opts'), $o, false);
 			$pw = (string) wp_unslash($_POST['pw'] ?? '');
-			if (!empty($_POST['pw_clear'])) { cp_st_secret_set('imap_pw', ''); $msg .= 'Jelszó törölve. '; }
-			elseif ($pw !== '') { cp_st_secret_set('imap_pw', $pw); $msg .= 'Jelszó elmentve. '; }
+			if (!empty($_POST['pw_clear'])) { cp_st_secret_set(cp_imp_k('imap_pw'), ''); $msg .= 'Jelszó törölve. '; }
+			elseif ($pw !== '') { cp_st_secret_set(cp_imp_k('imap_pw'), $pw); $msg .= 'Jelszó elmentve. '; }
 			$msg .= 'Beállítások mentve. ';
 			if ($do === 'survey') {
 				$r = cp_imp_survey();
@@ -598,17 +613,19 @@ function cp_imp_admin_page() {
 		} elseif ($do === 'start') {
 			$msg = cp_imp_start(array_map('strval', (array) wp_unslash($_POST['folders'] ?? array())));
 		} elseif ($do === 'sync_on' || $do === 'sync_off') {
-			update_option('cp_imp_sync_on', $do === 'sync_on' ? '1' : '0', true); /* v2.9.58: automatikusan betöltve */
+			update_option(cp_imp_k('cp_imp_sync_on'), $do === 'sync_on' ? '1' : '0', true); /* v2.9.58: automatikusan betöltve */
 			if ($do === 'sync_on') { if (!wp_next_scheduled('cp_imp_sync')) { wp_schedule_event(time() + 30, 'cp_5min', 'cp_imp_sync'); } $msg = 'A folyamatos beérkezés bekapcsolva – 5 percenként, csak olvasva.'; }
-			else { wp_clear_scheduled_hook('cp_imp_sync'); $msg = 'A folyamatos beérkezés kikapcsolva.'; }
+			else { if ($acct === '') { wp_clear_scheduled_hook('cp_imp_sync'); } $msg = 'A folyamatos beérkezés kikapcsolva.'; }
 		} elseif ($do === 'tpl') {
 			$msg = cp_imp_templates((string) wp_unslash($_POST['tpl_json'] ?? ''));
 		} elseif ($do === 'stop') {
-			$s = cp_imp_state(); $s['running'] = 0; cp_imp_state_set($s); wp_clear_scheduled_hook('cp_imp_tick'); $msg = 'Az import leállítva (később folytatható: újraindításkor a már átvett leveleket átugorja).';
+			$s = cp_imp_state(); $s['running'] = 0; cp_imp_state_set($s); wp_clear_scheduled_hook(cp_imp_tick_hook()); $msg = 'Az import leállítva (később folytatható: újraindításkor a már átvett leveleket átugorja).';
 		}
 	}
-	$o = cp_imp_opts(); $has = cp_imp_pw() !== ''; $sv = get_option('cp_imp_survey', array()); $s = cp_imp_state();
+	$o = cp_imp_opts(); $has = cp_imp_pw() !== ''; $sv = get_option(cp_imp_k('cp_imp_survey'), array()); $s = cp_imp_state();
 	echo '<div class="wrap"><h1>Crazy levelezés – korábbi levelek áthozatala</h1>';
+	echo '<nav class="nav-tab-wrapper">'; foreach (cp_imp_accts() as $k => $a) { echo '<a class="nav-tab' . ($k === $acct ? ' nav-tab-active' : '') . '" href="' . esc_url(admin_url('options-general.php?page=cp-mail-import' . ($k !== '' ? '&acct=' . $k : ''))) . '">' . esc_html($a['n']) . '</a>'; } echo '</nav>';
+	if ($acct !== '') { echo '<p><b>' . esc_html(cp_imp_accts()[$acct]['n']) . ' postafiók:</b> a levelei a panel Levelezés fülére kerülnek (postafiók: ' . esc_html(cp_imp_accts()[$acct]['n']) . '), a válasz a panelből az EventCrazy címről megy. A folyamatos beérkezés az EventCrazy-fiókkal együtt fut (annak is bekapcsolva kell lennie).</p>'; }
 	if ($msg !== '') { echo '<div class="notice notice-info"><p>' . esc_html($msg) . '</p></div>'; }
 	echo '<p>A postafiókból <b>csak olvas</b>: a szerveren semmi nem változik (nem töröl, nem helyez át, nem jelöl olvasottnak). Csak a levelek szövege jön át, a mellékletekből csak a fájlnév; a hírlevelek, értesítők és automatikus levelek kimaradnak. Az átvett levelek a panel Levelezés fülén az <b>Archív</b> mappában jelennek meg lezárt szálakként (címke: import), és ebből tanul az AI válaszvarázsló.</p>';
 	if (!function_exists('imap_open')) { echo '<div class="notice notice-error"><p>A szerveren nincs IMAP-bővítmény.</p></div>'; }
@@ -637,10 +654,11 @@ function cp_imp_admin_page() {
 		echo '</ul>';
 		if (!empty($s['running'])) { echo '<form method="post">' . wp_nonce_field('cp_imp_do', '_wpnonce', true, false) . '<button class="button" name="cp_imp_do" value="stop">Import leállítása</button></form><p class="description">Az oldal frissítésével látod a haladást.</p>'; }
 	}
-	$sy = get_option('cp_imp_sync', array()); $on = get_option('cp_imp_sync_on') === '1';
+	$sy = get_option(cp_imp_k('cp_imp_sync'), array()); $on = get_option(cp_imp_k('cp_imp_sync_on')) === '1';
 	echo '<h2>Folyamatos beérkezés (csak olvasva)</h2><p>Bekapcsolva 5 percenként megnézi a Beérkezett mappát, és az új leveleket a panel Levelezés fülére is beteszi (a deal-hez kötve). Csak olvas: nem töröl, nem helyez át, nem jelöl olvasottnak – a Salesmate Team Inbox ugyanúgy megkapja és kezeli a leveleket. Válaszolni továbbra is a Salesmate-ben kell.</p>';
 	echo '<p>Állapot: <b>' . ($on ? 'bekapcsolva' : 'kikapcsolva') . '</b>' . (!empty($sy['last']) ? ' · utolsó ellenőrzés: ' . esc_html(wp_date('Y.m.d. H:i', (int) $sy['last'])) . ' · átvéve összesen: ' . (int) ($sy['n'] ?? 0) . ' levél' : '') . (!empty($sy['err']) ? ' · <span style="color:#b32d2e">hiba: ' . esc_html($sy['err']) . '</span>' : '') . '</p>';
 	echo '<form method="post">' . wp_nonce_field('cp_imp_do', '_wpnonce', true, false) . '<button class="button ' . ($on ? '' : 'button-primary') . '" name="cp_imp_do" value="' . ($on ? 'sync_off' : 'sync_on') . '">' . ($on ? 'Kikapcsolás' : 'Bekapcsolás') . '</button></form>';
+	if ($acct !== '') { echo '</div>'; return; }
 	echo '<h2>Salesmate-sablonok betöltése</h2><p>Illeszd be a Chrome-bővítményben futó Claude által összegyűjtött sablonokat (JSON: <code>[{"folder":"…","name":"…","subject":"…","body_html":"…"}, …]</code>). Az azonos mappában azonos nevű sablon frissül, a többi újként kerül be. A Salesmate-et nem érinti.</p>';
 	echo '<form method="post">' . wp_nonce_field('cp_imp_do', '_wpnonce', true, false) . '<input type="hidden" name="cp_imp_do" value="tpl"><textarea name="tpl_json" rows="10" class="large-text code" placeholder="[ { &quot;folder&quot;: &quot;Ajánlatok&quot;, &quot;name&quot;: &quot;…&quot;, &quot;subject&quot;: &quot;…&quot;, &quot;body_html&quot;: &quot;<p>…</p>&quot; } ]"></textarea><p><button class="button button-primary">Sablonok betöltése</button></p></form>';
 	do_action('cp_imp_admin_after');
@@ -685,14 +703,23 @@ add_action('init', function () {
 add_action('cp_imp_sync', 'cp_imp_sync_run');
 /* v2.9.58: $full = false (a ↻ gomb): csak a levelek behúzása; az újrakötés, a számlacímkék és a Drive-sor az 5 perces ütemé */
 function cp_imp_sync_run($full = true) {
-	if (get_option('cp_imp_sync_on') !== '1') { wp_clear_scheduled_hook('cp_imp_sync'); return; }
+	if (cp_imp_acct() === '') {
+		/* 2026-11-30: az EventCrazy után a többi bekapcsolt postafiók (Crazyphoto) is – ugyanabban az ütemben */
+		$r = cp_imp_sync_one($full);
+		foreach (array_keys(cp_imp_accts()) as $a) { if ($a !== '' && cp_imp_extra_on($a)) { try { cp_imp_with($a, 'cp_imp_sync_one', false); } catch (\Throwable $e) { /* a következő körben újra */ } } }
+		return $r;
+	}
+	return cp_imp_sync_one($full);
+}
+function cp_imp_sync_one($full = true) {
+	if (get_option(cp_imp_k('cp_imp_sync_on')) !== '1') { if (cp_imp_acct() === '') { wp_clear_scheduled_hook('cp_imp_sync'); } return; }
 	$st = cp_imp_state();
 	if (!empty($st['running']) || get_transient('cp_imp_lock') || get_transient('cp_imp_sync_lock')) { return; }
 	/* v2.9.58: atomi zár (a ↻ gomb és az 5 perces ütem egyszerre nem húzhatja be ugyanazt a levelet); a tranziens a kijelzéshez marad */
 	if (!cp_mail_lock('imp')) { return; }
 	set_transient('cp_imp_sync_lock', 1, 240);
 	if (function_exists('set_time_limit')) { @set_time_limit(150); }
-	$sy = get_option('cp_imp_sync', array());
+	$sy = get_option(cp_imp_k('cp_imp_sync'), array());
 	if (!is_array($sy)) { $sy = array(); }
 	$t0 = time();
 	try {
@@ -721,7 +748,7 @@ function cp_imp_sync_run($full = true) {
 		$done = 0; $todo = array_slice($uids, 0, 300);
 		foreach ($todo as $uid) {
 			if (time() - $t0 > 100) { break; }
-			$sy['cur'] = $uid; $sy['uid'] = $max; $sy['uv'] = (int) $uv; update_option('cp_imp_sync', $sy, false); /* levelenként mentett állás */
+			$sy['cur'] = $uid; $sy['uid'] = $max; $sy['uv'] = (int) $uv; update_option(cp_imp_k('cp_imp_sync'), $sy, false); /* levelenként mentett állás */
 			try { $r = cp_imp_one($mb, $uid, false, true, 'INBOX'); } catch (\Throwable $e) { $r = 'err'; }
 			if ($r === 'ok') { $sy['n'] = (int) ($sy['n'] ?? 0) + 1; }
 			/* v2.0.1: hibás levél: újrapróbálás a következő körökben (legfeljebb 3×), utána kihagyva és megjegyezve */
@@ -732,7 +759,7 @@ function cp_imp_sync_run($full = true) {
 			}
 			$max = max($max, $uid); $done++;
 			/* 25 levelenként az állás mentése (ha a futás félbeszakad, ne kezdje elölről) */
-			if ($done % 25 === 0) { $sy['uid'] = $max; $sy['uv'] = (int) $uv; update_option('cp_imp_sync', $sy, false); }
+			if ($done % 25 === 0) { $sy['uid'] = $max; $sy['uv'] = (int) $uv; update_option(cp_imp_k('cp_imp_sync'), $sy, false); }
 		}
 		unset($sy['cur']);
 		imap_errors(); imap_alerts();
@@ -744,7 +771,7 @@ function cp_imp_sync_run($full = true) {
 		$sy['err'] = mb_substr($e->getMessage(), 0, 200);
 	}
 	$sy['last'] = time();
-	update_option('cp_imp_sync', $sy, false);
+	update_option(cp_imp_k('cp_imp_sync'), $sy, false);
 	delete_transient('cp_imp_sync_lock');
 	cp_mail_unlock('imp');
 	if ($full === false) { return; } /* (a WP-horog üres szöveget is adhat – az teljes futás) */

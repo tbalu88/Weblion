@@ -321,7 +321,7 @@ function cp_mail_cfg() {
 		'on'      => true,
 		'css'     => plugins_url('assets/mail.css', __FILE__) . '?v=' . CP_PANEL_VER,
 		'vars'    => cp_mail_vars(),
-		'boxes'   => array(array('id' => 'eventcrazy', 'n' => 'EventCrazy', 'e' => 'info@eventcrazy.hu'), array('id' => 'crazyphoto', 'n' => 'Crazyphoto', 'e' => ''), array('id' => 'studioframes', 'n' => 'Studio Frames', 'e' => '')),
+		'boxes'   => array(array('id' => 'eventcrazy', 'n' => 'EventCrazy', 'e' => 'info@eventcrazy.hu'), array('id' => 'crazyphoto', 'n' => 'Crazyphoto', 'e' => function_exists('cp_imp_with') && cp_imp_extra_on('cp') ? (string) cp_imp_with('cp', function () { return cp_imp_opts()['user']; }) : ''), array('id' => 'studioframes', 'n' => 'Studio Frames', 'e' => '')),
 		'connected' => false,
 		'ai'      => function_exists('cp_ai_ready') && cp_ai_ready(),
 		'sync'    => get_option('cp_imp_sync_on') === '1',
