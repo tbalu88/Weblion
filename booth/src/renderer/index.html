@@ -20,11 +20,12 @@
     <button type="button" class="evbtn" data-act="ev" title="Kamerabeállítás élőképpel">☀ <span data-evval>Kamera</span></button>
     <div class="evp" data-evp hidden>
       <div class="evp-in">
-        <div class="evp-lv"><video data-evv autoplay muted playsinline></video><img data-evimg alt=""></div>
+        <div class="evp-lv"><video data-evv autoplay muted playsinline></video><img data-evimg alt=""><img class="evp-shot" data-evshot alt="Próbakép" hidden></div>
         <div class="evp-side">
           <h3>Kamerabeállítás</h3>
           <div class="evp-rows" data-evrows></div>
           <p class="evp-msg" data-evmsg></p>
+          <button type="button" class="big ghost evp-tb" data-act="evshot" title="Exponál egy próbaképet a mostani beállításokkal (vakuval együtt) – a galériába nem kerül">Próbakép</button>
           <button type="button" class="big" data-act="evclose">Kész</button>
         </div>
       </div>
