@@ -83,6 +83,9 @@ const D = [
 		{ label: 'Piros, fekvő', ov: 'sablon-karacsony-1x.webp', text: [{ t: 'a', x: 900, y: 1092, s: 72, f: CINZEL, w: '700', c: '#F1D29A', up: 1, m: 1050 }, { t: 'bc', x: 900, y: 1150, s: 34, f: SANS, w: '600', c: '#FBEBD3', up: 1, m: 1000 }] },
 		{ label: 'Piros, 2 kép', ov: 'sablon-karacsony-2x.webp', text: [{ t: 'a', x: 600, y: 1528, s: 64, f: CINZEL, w: '700', c: '#F1D29A', up: 1, m: 960 }, { t: 'bc', x: 600, y: 1582, s: 30, f: SANS, w: '600', c: '#FBEBD3', up: 1, m: 960 }] },
 		{ label: 'Fa hatású', ov: 'sablon-karacsony-fa-1x.webp', text: [{ t: 'a', x: 871, y: 1117, s: 58, f: CINZEL, w: '700', c: '#5E3410', up: 1, m: 1040 }, { t: 'bc', x: 871, y: 1012, s: 30, f: SANS, w: '600', c: '#FFF3DF', up: 1, m: 1100 }] }] },
+	/* 2026-12-01: téli, álló keret (a felhasználó Drive-ról küldött PNG-je; a felirat az alsó, havas sávban) */
+	{ name: 'Téli', set: 'xmas', thumb: 'sablon-thumb-v2-teli.webp', vars: [
+		{ label: 'Álló, 1 kép', ov: 'sablon-teli-1x.webp', text: [{ t: 'a', x: 600, y: 1600, s: 62, f: CINZEL, w: '700', c: '#2F4058', up: 1, m: 820 }, { t: 'bc', x: 600, y: 1660, s: 30, f: SANS, w: '600', c: '#5B6B82', up: 1, m: 820 }] }] },
 	{ name: 'Szilveszter', set: 'ny', thumb: 'sablon-thumb-v2-szilveszter.webp', vars: [
 		{ label: 'Fekvő', ov: 'sablon-szilveszter-1x.webp', text: [{ t: 'a', x: 900, y: 1098, s: 76, f: CINZEL, w: '700', c: '#EBC77F', up: 1, m: 1200 }, { t: 'bc', x: 900, y: 1156, s: 32, f: SANS, w: '600', c: '#F4EEE2', up: 1, m: 1100 }] }] },
 	{ name: 'Szülinap', set: 'bday', thumb: 'sablon-thumb-v2-szulinap.webp', vars: [
