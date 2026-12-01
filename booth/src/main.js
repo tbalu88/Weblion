@@ -197,6 +197,27 @@ function winPrint(dataUrl, o) {
     });
   });
 }
+/* 0.20.4: a Windows nyomtatási sorában beragadt kép (a DS620-nál előfordult: csak a következő nyomtatás „lökte ki”) –
+   45 mp múlva megnézzük a sort; ha a mi képünk még ott van, egyszer újraindítjuk (Restart-PrintJob), ha így is marad, szólunk a kezelőnek */
+const PQ_PS = '$n = $env:CB_PRN; if (-not $n) { $n = (Get-CimInstance Win32_Printer | Where-Object Default | Select-Object -First 1).Name }; ' +
+  '$j = @(Get-PrintJob -PrinterName $n -ErrorAction Stop | Where-Object { $_.DocumentName -eq "Crazy Booth" -and $_.SubmittedTime -lt (Get-Date).AddSeconds(-40) }); ' +
+  'if ($env:CB_KICK -eq "1") { $j | ForEach-Object { Restart-PrintJob -InputObject $_ -ErrorAction SilentlyContinue } }; ' +
+  'Write-Output ("" + $j.Count + "|" + (($j | ForEach-Object { $_.JobStatus }) -join ","))';
+function pqCheck(printer, kick) {
+  return new Promise(res => require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PQ_PS], { env: Object.assign({}, process.env, { CB_PRN: printer, CB_KICK: kick ? '1' : '' }), windowsHide: true, timeout: 30000 },
+    (err, out) => { if (err) return res(null); const m = /^(\d+)\|(.*)$/m.exec(String(out || '').trim()); res(m ? { n: Number(m[1]), st: m[2] } : null); }));
+}
+let pqT = null;
+function printWatch(printer) {
+  if (process.platform !== 'win32' || MOCK) return;
+  clearTimeout(pqT);
+  pqT = setTimeout(async () => {
+    const a = await pqCheck(printer, true); if (!a || !a.n) return;
+    log('nyomtatási sor: ' + a.n + ' kép beragadt (' + a.st + ') – újraindítva');
+    pqT = setTimeout(async () => { const b = await pqCheck(printer, false); if (!b || !b.n) { log('nyomtatási sor: rendben az újraindítás után'); return; }
+      log('nyomtatási sor: ' + b.n + ' kép még mindig vár (' + b.st + ')'); if (win && !win.isDestroyed()) win.webContents.send('print:stuck', { printer, n: b.n, st: b.st }); }, 45000);
+  }, 45000);
+}
 ipcMain.handle('print:do', wrap(async (dataUrl, o) => {
   o = o || {};
   /* v0.14: papírméret, kitöltés, nagyítás és eltolás a beállítások Nyomtató fülén */
@@ -209,6 +230,7 @@ ipcMain.handle('print:do', wrap(async (dataUrl, o) => {
     const r = await winPrint(dataUrl, { printer: o.printer || cfg.printer || '', copies: copies0, fit, sc, dx, dy, cut2: o.cut2 === undefined ? undefined : !!o.cut2 });
     log('nyomtatás (Windows): ' + (r.ok ? 'ok' : 'hiba ' + r.why) + ' x' + copies0 + ' (' + fit + (sc !== 1 || dx || dy ? ', ' + Math.round(sc * 100) + '%, ' + dx + '/' + dy + ' mm' : '') + (r.info ? '; ' + r.info : '') + ')');
     if (!r.ok) throw new Error('A nyomtatás nem sikerült: ' + r.why);
+    printWatch(o.printer || cfg.printer || '');
     return true;
   }
   /* 0.19.16: nem offscreen ablak – Windowson az offscreen ablakból nyomtatva a lap egy része fekete / üres lehetett */

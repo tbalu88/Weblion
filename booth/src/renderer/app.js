@@ -19,6 +19,7 @@
   const evLive = () => { if (S.cfg && S.cfg.uiCanary) return false; /* a próbagép mindig a legújabb buildet kapja */ let t = 0; try { t = Number(localStorage.getItem('cb_lastshot')) || 0; } catch (e) { t = 0; } return Date.now() - t < 2 * 3600 * 1000; };
   setInterval(() => { if (S.uiNew) uiSwap(); }, 5 * 60 * 1000);
   function uiSwap(force) { if (S.busy || S.scr !== 'start' || !B.reloadUi) return; if (!force && evLive()) { if (!S.uiHoldLog) { S.uiHoldLog = 1; B.log('új felület letöltve – rendezvény alatt nem töltjük be'); } return; } S.uiNew = false; setTimeout(() => { if (!S.busy && S.scr === 'start') B.reloadUi(); else S.uiNew = true; }, 1500); }
+  if (B.onPrintStuck) B.onPrintStuck(d => err('A nyomtató nem nyomtatta ki ' + (d.n > 1 ? d.n + ' képet' : 'a képet') + ' – nézd meg a nyomtatót (bekapcsolva, papír, szalag), vagy nyomtasd újra a Galériából.'));   /* 0.20.4 */
   if (B.onUiReady) B.onUiReady(() => { S.uiNew = true; uiSwap(); });
   function err(m) { S.lastErr = { m: String(m), t: Date.now() }; if (/kamera|fényképez|digiCamControl|kamerakezel/i.test(String(m))) S.camBadAt = Date.now(); const e = $('[data-err]'); e.classList.remove('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; }, 6000); B.log('hiba: ' + m); diagSoon('hiba: ' + m); }
   /* v0.11: semleges (nem hiba) visszajelzés ugyanott */
@@ -587,6 +588,7 @@
       catch (x) { $('[data-stmsg]').textContent = x.message; }
     }
   });
+  document.querySelectorAll('[data-pcp]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.phCopies = Math.max(1, Math.min(10, (S.phCopies || 1) + Number(b.dataset.pcp))); $('[data-pcpn]').textContent = S.phCopies; }));
   document.querySelectorAll('[data-cp]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); S.copies = Math.max(1, Math.min(10, S.copies + Number(b.dataset.cp))); $('[data-cpn]').textContent = S.copies; idle(); }));
   /* bal felső sarok 3 mp-ig nyomva / F2 → beállítások */
   let hold = 0;
@@ -711,6 +713,7 @@
   async function openPhoto(photo, file, vid) {
     const im = $('[data-phbig]'), vv = $('[data-phvid]');
     im.hidden = !!vid; vv.hidden = !vid; $('[data-reprint]').hidden = !!vid; vv.pause();
+    S.phCopies = 1; $('[data-pcpn]').textContent = 1; $('[data-phcopies]').hidden = !!vid;   /* 2026-12-01: példányszám a galériából nyomtatáshoz is */
     if (vid) { vv.src = encodeURI('file://' + file.replace(/\\/g, '/')); vv.play().catch(() => {}); S.photoSrc = ''; }
     else { const src = await call(B.readImage, file); im.src = src; S.photoSrc = src; }
     S.lastPhoto = photo; $('[data-phdel]').hidden = !B.galDel;
@@ -824,7 +827,7 @@
   async function upStatus() { const r = await B.cloudStatus(); if (!r || !r.ok) return ''; const s = r.v; return s.queued ? 'Feltöltésre vár: ' + s.queued + ' kép' + (s.err ? ' (' + s.err + ')' : '') : (S.cfg.boothKey ? 'Minden kép feltöltve' + (s.sent ? ' (' + s.sent + ')' : '') : 'Nincs gépkulcs – a képek csak a gépen vannak'); }
   /* ---------- v11: figyelmeztetések a kezdőképernyőn (net, feltöltési sor, gépkulcs, kamera) */
   async function warnings() {
-    const L = [];
+    let L = [];
     if (!navigator.onLine) L.push(['Nincs internet – a képek a gépen várnak, a QR később is működik', 'mid']);
     try { const r = await B.cloudStatus(); if (r && r.ok) { const s = r.v; if (s.queued > 0 && (s.err || !navigator.onLine)) L.push(['Feltöltésre vár: ' + s.queued + ' kép' + (s.err ? ' (' + s.err + ')' : ''), 'mid']); if (s.err && /kulcs/.test(s.err)) L.push(['A gépkulcsot a galéria elutasította – F2 → Gépkulcs', '']); } } catch (e) { /* */ }
     if (WEB() && S.stream && !S.stream.getVideoTracks().some(t => t.readyState === 'live')) L.push(['A kamera kapcsolata megszakadt – húzd ki és dugd vissza, vagy indítsd újra a programot', '']);
@@ -836,7 +839,7 @@
     }
     S.warnL = L.map(x => x[0]);
     diagProblems('kezdőképernyő', L.filter(x => !x[1]).map(x => x[0]));
-    const w = $('[data-warn]'); w.innerHTML = L.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '</span>').join(''); w.hidden = !L.length;
+    const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ w.innerHTML = L.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '</span>').join(''); w.hidden = !L.length;
   }
   setInterval(() => { if (S.scr === 'start') warnings(); }, 20000);
   window.addEventListener('online', warnings); window.addEventListener('offline', warnings);
@@ -893,7 +896,7 @@
   });
   function camRows() { const f = $('[data-form]'), web = f.elements.camera.value !== 'dcc'; f.querySelectorAll('[data-web]').forEach(x => { x.hidden = !web; }); f.querySelectorAll('[data-dcc]').forEach(x => { x.hidden = web; }); }
   $('[data-form]').elements.camera.addEventListener('change', camRows);
-  function modeInfo() { $('[data-modeinfo]').textContent = (S.cfg.mock ? 'Próbamód · ' : WEB() ? 'Webkamera · ' : ((S.camName || 'Tükörreflexes gép') + ' · ')) + (S.tpl ? 'sablon (' + S.tpl.shots + ' fotó)' : (Number(S.cfg.shots) >= 3 ? '3 képes csík' : '1 kép')) + (S.cfg.event && S.cfg.event.deal ? ' · ' + S.cfg.event.title : '') + (S.cfg.boothKey ? '' : ' · ⚠ nincs gépkulcs: QR és online galéria kikapcsolva (F2)'); }
+  function modeInfo() { $('[data-modeinfo]').textContent = (S.cfg.mock ? 'Próbamód · ' : WEB() ? 'Webkamera · ' : ((S.camName || 'Tükörreflexes gép') + ' · ')) + (S.tpl ? S.tpl.shots + ' fotó' : (Number(S.cfg.shots) >= 3 ? '3 képes csík' : '1 kép')) + /* 2026-12-01: a deal és a sablon neve nem kell a főképernyőre */ (S.cfg.boothKey ? '' : ' · ⚠ nincs gépkulcs: QR és online galéria kikapcsolva (F2)'); }
   /* ---------- kezelőpult: fülek a vendég útja szerint, keresés, indulás előtti ellenőrzés, szünet */
   function tab(t) {
     $('[data-stq]').value = ''; search('');
@@ -901,7 +904,30 @@
     document.querySelectorAll('[data-pane]').forEach(p => p.classList.toggle('on', p.dataset.pane === t));
     if (t === 'ov') preflight();
     if (t === 'hw') updInfo();
+    if (t === 'sx') sxDraw();
     const tb = document.querySelector('[data-tab="' + t + '"]'); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+  /* 2026-12-01: Statisztika fül – a kiválasztott rendezvény számai ezen a gépen (fotók, nyomtatás, feltöltés, papír, óránkénti forgalom) */
+  async function sxDraw() {
+    const box = $('[data-sx]'), ev = S.cfg.event || {};
+    if (!ev.ev) { box.innerHTML = '<p class="st-up">Nincs kiválasztott rendezvény.</p>'; return; }
+    let L = [], st = {}; try { L = (await B.list(ev.ev)).v || []; } catch (e) { L = []; } try { const r = await B.cloudStatus(); st = (r && r.ok && r.v) || {}; } catch (e) { st = {}; }
+    const ph = L.filter(x => !x.video), vid = L.length - ph.length, pc = counts()[ev.ev] || { total: 0, ph: {} }, printed = Object.keys(pc.ph || {}).length;
+    const qp = Array.isArray(st.qp) ? new Set(st.qp) : null, wait = qp ? L.filter(x => qp.has(x.photo)).length : null;
+    const n = v => Number(v || 0).toLocaleString('hu-HU'), pct = (a, b) => b ? Math.round(a * 100 / b) + '%' : '–';
+    const tile = (v, l, c) => '<div class="sx-t' + (c ? ' ' + c : '') + '"><b>' + v + '</b><span>' + esc(l) + '</span></div>';
+    const hrs = {}; L.forEach(x => { const h = new Date(x.t).getHours(); hrs[h] = (hrs[h] || 0) + 1; }); const hk = Object.keys(hrs).map(Number).sort((a, b) => a - b), mx = Math.max(1, ...Object.values(hrs));
+    const t0 = L.length ? new Date(Math.min(...L.map(x => x.t))) : null, t1 = L.length ? new Date(Math.max(...L.map(x => x.t))) : null, hm = d => d.toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+    const peak = hk.length ? hk.reduce((a, b) => hrs[b] > hrs[a] ? b : a) : null;
+    let h = '<section class="st-grp"><h3 class="st-h"><svg><use href="#i-sx"/></svg>' + esc(ev.title || 'Rendezvény') + '</h3><div class="sx-g">' +
+      tile(n(ph.length), 'fotó') + (vid ? tile(n(vid), 'videó') : '') + tile(n(pc.total), 'nyomat') + tile(n(printed), 'kinyomtatott kép') + tile(pct(printed, ph.length), 'képek nyomtatva') + tile(printed ? (pc.total / printed).toLocaleString('hu-HU', { maximumFractionDigits: 1 }) : '–', 'példány / kép') + '</div>' +
+      (t0 ? '<p class="st-up">Első fotó ' + hm(t0) + ', utolsó ' + hm(t1) + (peak !== null ? ' · legforgalmasabb óra: ' + peak + ':00 (' + hrs[peak] + ' kép)' : '') + '</p>' : '') + '</section>';
+    h += '<section class="st-grp"><h3 class="st-h"><svg><use href="#i-af"/></svg>Feltöltés az online galériába</h3>' + (!S.cfg.boothKey ? '<p class="st-up">Nincs gépkulcs – a képek nem töltődnek fel.</p>' :
+      '<div class="sx-g">' + (wait === null ? tile(n(st.queued), 'vár (minden rendezvény)', st.queued ? 'mid' : '') : tile(n(L.length - wait), 'feltöltve', 'ok') + tile(n(wait), 'feltöltésre vár', wait ? 'mid' : '')) + (st.bad ? tile(n(st.bad), 'elutasítva', 'bad') : '') + tile(n(st.guests), 'vendégadat vár') + '</div>' +
+      '<p class="st-up">' + (st.err ? 'Utolsó hiba: ' + esc(st.err) : navigator.onLine ? 'Az internetkapcsolat rendben.' : 'Nincs internet – a képek a gépen várnak, és maguktól feltöltődnek.') + '</p>') + '</section>';
+    if (!remote()) h += '<section class="st-grp"><h3 class="st-h"><svg><use href="#i-pr"/></svg>Papír</h3><div class="sx-g">' + printList().map(p => { const l = paperLeft(p); return tile(l === null ? '–' : n(l), pName(p), l === 0 ? 'bad' : l !== null && l < 30 ? 'mid' : ''); }).join('') + '</div><p class="st-up">Hátralévő lapok nyomtatónként (a Nyomtatás fülön állítható).</p></section>';
+    if (hk.length > 1) h += '<section class="st-grp"><h3 class="st-h"><svg><use href="#i-sx"/></svg>Fotók óránként</h3><div class="sx-h">' + hk.map(k => '<div title="' + k + ':00 – ' + hrs[k] + ' kép"><i style="height:' + Math.max(4, Math.round(hrs[k] / mx * 100)) + '%"></i><small>' + k + '</small><em>' + hrs[k] + '</em></div>').join('') + '</div></section>';
+    box.innerHTML = h;
   }
   $('[data-tabs]').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) tab(b.dataset.tab); });
   /* keresés: minden fülön, a találatok látszanak, a többi elrejtve */
@@ -1182,7 +1208,7 @@
   async function reprint() {
     const img = await loadImg(S.photoSrc), c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
     show('busy'); $('[data-busyt]').textContent = 'Nyomtatás…';
-    try { const r = await doPrint(c, 1, S.lastPhoto); $('[data-busyt]').textContent = r.remote ? 'Elküldve a nyomtatóra!' : 'Kész!'; await sleep(1800); show('photo'); }
+    try { const r = await doPrint(c, S.phCopies || 1, S.lastPhoto); $('[data-busyt]').textContent = r.remote ? 'Elküldve a nyomtatóra!' : 'Kész!'; await sleep(1800); show('photo'); }
     catch (e) { show('photo'); err(e.message); }
   }
   /* matrica-ív: a vendég fotói (csíknál váltakozva) egy íven, a matricanyomtatóra; nyomatnak számít (korlát, papír) */

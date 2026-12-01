@@ -460,3 +460,12 @@ body.win .corner{display:none}
 .lv img{transition:opacity .25s ease-out}.lv img.lv-wait{opacity:0;transition:none}
 .lv-hold{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#fff;color:#141C33;font-size:clamp(48px,12vh,140px);font-weight:800;letter-spacing:-.02em;animation:lvhold .15s ease-out;z-index:2}
 @keyframes lvhold{from{opacity:0}to{opacity:1}}
+/* 2026-12-01: Statisztika fül */
+.sx-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.sx-t{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);min-width:0}
+.sx-t b{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1}.sx-t span{color:var(--mu);font-size:13px;overflow-wrap:anywhere}
+.sx-t.ok b{color:#7ED3A0}.sx-t.mid b{color:#F2B35B}.sx-t.bad b{color:#F07C6C}
+.sx-h{display:flex;align-items:flex-end;gap:6px;height:140px;padding-top:18px}
+.sx-h>div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative;min-width:0}
+.sx-h i{display:block;width:100%;max-width:28px;border-radius:4px 4px 0 0;background:var(--g)}.sx-h small{color:var(--mu);font-size:12px;margin-top:4px}
+.sx-h em{position:absolute;top:0;font-style:normal;font-size:11px;color:var(--mu)}

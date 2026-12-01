@@ -210,7 +210,7 @@ function make(o) {
     readImage: f => 'data:image/jpeg;base64,' + fs.readFileSync(f).toString('base64'),
     /* v0.3.1: a QR mátrixa (a felület rajzolja ki vászonra – nincs képbetöltés) */
     qr: url => { const q = QR.create(url, { errorCorrectionLevel: 'M' }); const m = q.modules; let s = '', k = 0; for (let i = 0; i < m.size * m.size; i++) { const on = m.data[i] ? 1 : 0; k += on; s += on ? '1' : '0'; } o.log('QR: ' + m.size + '×' + m.size + ', ' + k + ' sötét modul'); return { n: m.size, bits: s }; },
-    status: () => ({ queued: fs.readdirSync(qdir).filter(x => x.endsWith('.json')).length, sent: last.ok, err: last.err, guests: fs.readdirSync(gdir).filter(x => x.endsWith('.json')).length, gerr: glast, dels: fs.readdirSync(ddir).filter(x => x.endsWith('.json')).length, derr: dlast }),
+    status: () => ({ queued: fs.readdirSync(qdir).filter(x => x.endsWith('.json')).length, qp: fs.readdirSync(qdir).filter(x => x.endsWith('.json')).slice(0, 5000).map(x => x.replace(/^\d+-/, '').replace(/\.json$/, '')), bad: fs.readdirSync(qdir).filter(x => x.endsWith('.hibas')).length, /* 0.20.4: a statisztikához – melyik kép vár, hány hibás */ sent: last.ok, err: last.err, guests: fs.readdirSync(gdir).filter(x => x.endsWith('.json')).length, gerr: glast, dels: fs.readdirSync(ddir).filter(x => x.endsWith('.json')).length, derr: dlast }),
     /* v0.11: képek törlése a gépről (a rendszer Kukájába – visszaállítható) és kérésre az online galériából (véglegesen).
      * trash: a fő folyamat shell.trashItem-je. A Kukába nem tehető kép marad (nem törlődik véglegesen helyben). */
     async del(ev, photos, cloudToo, trash) {

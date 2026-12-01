@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.429');
+define('CP_PANEL_VER', '2.9.430');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -1768,6 +1768,19 @@ function cp_el_row_idx($st, $i) {
 }
 
 /* a sor indexét adja; az r0 (fő kezelő) sort szükség esetén létrehozza */
+/* v2.9.430: a gép(ek) jelentett nyomatszáma a kezelői adatlap „Papírfogyasztás (db)” mezőjébe – csak ha egy kezelő-sor van,
+   az iroda még nem ellenőrizte, és a kezelő nem írt be saját számot (a legutóbb automatikusan beírt érték: $st['pau']) */
+function cp_el_auto_prints($id, $n) {
+	$n = (int) $n; if ($n <= 0) { return; }
+	$st = cp_el_st_get($id); $R = isset($st['r']) && is_array($st['r']) ? array_values($st['r']) : array();
+	if (!$R) { $R = array(array('i' => 'r0')); } /* a kezelő még nem nyitotta meg: az első (alap) sor */
+	if (count($R) !== 1 || !empty($R[0]['ok'])) { return; }
+	$cur = isset($R[0]['pa']) && $R[0]['pa'] !== '' ? (int) $R[0]['pa'] : null;
+	if ($cur === $n || ($cur !== null && $cur !== (int) ($st['pau'] ?? -1))) { return; }
+	cp_el_log($st, 'gép', $R[0]['i'], 'pa', $cur === null ? '' : $cur, $n);
+	$st['r'] = $R; $st['r'][0]['pa'] = $n; $st['pau'] = $n;
+	cp_el_st_put($id, $st);
+}
 function cp_el_row_ensure(&$st, $i) {
 	if (!isset($st['r']) || !is_array($st['r'])) { $st['r'] = array(); }
 	$st['r'] = array_values($st['r']);

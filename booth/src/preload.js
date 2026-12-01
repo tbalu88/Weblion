@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('booth', {
   printers: () => ipcRenderer.invoke('print:list'),
   print: (dataUrl, o) => ipcRenderer.invoke('print:do', dataUrl, o),
   printPrefs: name => ipcRenderer.invoke('print:prefs', name),
+  onPrintStuck: cb => ipcRenderer.on('print:stuck', (e, d) => cb(d)),
   log: (m) => ipcRenderer.invoke('log', m),
   events: d => ipcRenderer.invoke('cloud:events', d),
   template: deal => ipcRenderer.invoke('cloud:template', deal),
