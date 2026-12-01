@@ -896,7 +896,7 @@
   });
   function camRows() { const f = $('[data-form]'), web = f.elements.camera.value !== 'dcc'; f.querySelectorAll('[data-web]').forEach(x => { x.hidden = !web; }); f.querySelectorAll('[data-dcc]').forEach(x => { x.hidden = web; }); }
   $('[data-form]').elements.camera.addEventListener('change', camRows);
-  function modeInfo() { $('[data-modeinfo]').textContent = (S.cfg.mock ? 'Próbamód · ' : WEB() ? 'Webkamera · ' : ((S.camName || 'Tükörreflexes gép') + ' · ')) + (S.tpl ? S.tpl.shots + ' fotó' : (Number(S.cfg.shots) >= 3 ? '3 képes csík' : '1 kép')) + /* 2026-12-01: a deal és a sablon neve nem kell a főképernyőre */ (S.cfg.boothKey ? '' : ' · ⚠ nincs gépkulcs: QR és online galéria kikapcsolva (F2)'); }
+  function modeInfo() { $('[data-modeinfo]').textContent = S.cfg.boothKey ? '' : '⚠ nincs gépkulcs: QR és online galéria kikapcsolva (F2)'; }   /* 2026-12-01: a főképernyőre nem kell felirat (kamera, fotószám, deal, sablon) – csak a gépkulcs hiánya */
   /* ---------- kezelőpult: fülek a vendég útja szerint, keresés, indulás előtti ellenőrzés, szünet */
   function tab(t) {
     $('[data-stq]').value = ''; search('');
