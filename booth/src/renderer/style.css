@@ -471,4 +471,5 @@ body.win .corner{display:none}
 .sx-h em{position:absolute;top:0;font-style:normal;font-size:11px;color:var(--mu)}
 /* 2026-12-01: 11 fül – kiférnek egy sorba, görgetősáv nélkül (a gomb a hely szerint szűkül) */
 .st-tabs{overflow-x:visible}.st-tabs button{flex:1 1 0;min-width:0;padding:0 4px}.st-tabs button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1250px){.st-tabs button{font-size:12.5px;letter-spacing:-.01em}}
 @media (max-width:900px){.st-tabs{overflow-x:auto}.st-tabs button{flex:0 0 auto;min-width:74px}}
