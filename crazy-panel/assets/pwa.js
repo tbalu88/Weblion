@@ -2,7 +2,10 @@
 (function () {
 	'use strict';
 	const C = window.CPX || {}, P = C.pwa || {};
-	if (!P.on || !('serviceWorker' in navigator)) { window.CPPwa = { state: async () => ({ sw: false }) }; return; }
+	/* v2.9.431: iPhone / iPad-en nincs service worker (a telepített app fekete képernyőn ragadt indításkor) – a meglévőt eltávolítjuk */
+	const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	if (IOS && 'serviceWorker' in navigator) { navigator.serviceWorker.getRegistrations().then(L => L.forEach(r => r.unregister())).catch(() => {}); }
+	if (IOS || !P.on || !('serviceWorker' in navigator)) { window.CPPwa = { state: async () => ({ sw: false }) }; return; }
 	const S = { reg: null, bip: null };
 	navigator.serviceWorker.register(P.sw, { scope: P.scope }).then(r => { S.reg = r; }).catch(() => { /* nem támogatott / tiltott */ });
 	/* értesítésre kattintva a már nyitott panel a megfelelő helyre ugrik */

@@ -1,7 +1,9 @@
 /* Crazy panel – service worker (v2.8): telepíthető app + push-értesítés.
  * Nem tárol adatot és nem gyorsítótáraz: a panel mindig a szerverről töltődik; hálózat nélkül egy rövid üzenetet mutat. */
 self.addEventListener('install', e => { self.skipWaiting(); });   /* v2.9.421 */
-self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
+/* v2.9.431: iPhone / iPad – a telepített app indulásakor fekete képernyőn ragadt; próbaképp ott a service worker eltávolítja magát (push nincs) */
+const IOS = /iPhone|iPad|iPod/.test(self.navigator.userAgent || '');
+self.addEventListener('activate', e => { e.waitUntil(IOS ? self.registration.unregister() : self.clients.claim()); });
 /* v2.9.421 (2026-11-30): a service worker NEM veszi át az oldalbetöltést. iPhone-on a telepített appban a beragadt kérés
  * (időkorlát nélkül) örökre fekete indulóképernyőt adott. Az oldal így mindig közvetlenül a szerverről jön (offline-üzenet nélkül). */
 self.addEventListener('push', e => {
