@@ -255,7 +255,7 @@
 			'<div class="ks">' + n(s.photos, 'fotó') + n(s.videos, 'videó') + n(s.guestbook, 'videóüzenet') + n(b.prints, 'nyomtatott kép') + n(x.guests && x.guests.mailed, 'e-mailben elküldve') + n(x.guests && x.guests.n, 'vendég adta meg az adatait') + '</div>' +
 			(hrs.length > 1 ? '<h3>Fotók óránként</h3><div class="h">' + hrs.map(h => '<div><i style="height:' + Math.max(3, Math.round(h[1] / mx * 100)) + '%"></i><small>' + esc(h[0]) + '</small></div>').join('') + '</div>' : '') +
 			(x.gal ? '<p>Az összes fotó online: <a href="' + esc(x.gal.url) + '">' + esc(x.gal.url.replace(/^https?:\/\//, '')) + '</a> (60 napig érhető el).</p>' : '') +
-			'<p class="mu">Köszönjük, hogy minket választottatok!</p><button onclick="window.print()">Nyomtatás / mentés PDF-be</button></body></html>');
+			'<p class="mu">Köszönjük, hogy minket választottatok!</p><button onclick="window.print()">Nyomtatás / mentés PDF-be</button> <button onclick="window.close();setTimeout(function(){location.href=\'' + location.origin + location.pathname + '#deals:' + (+(D3.ctx && D3.ctx.id) || +d.id || 0) + '\'},300)">← Vissza a dealhez</button></body></html>');
 		w.document.close();
 	}
 	/* v2.9.257: a rendezvény idővonala (a gépek naplójából): munkamenetek, fotók 15 percenként, események */
