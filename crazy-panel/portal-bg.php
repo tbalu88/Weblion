@@ -9,9 +9,13 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-/* a csak 360 Spinneres rendezvénynél nincs háttér */
+/* a csak 360 Spinneres rendezvénynél nincs háttér.
+ * v2.9.435: elsőként a deal szolgáltatásai döntenek (a csomag mező spinneres dealen is gyakran ki van töltve) – háttér csak
+ * szelfigépes / fotós szolgáltatásnál; ha a szolgáltatás nincs megadva, a régi szabály (csomag / spinner mező) */
 function cp_portal_bg_enabled($portal) {
 	$sm = $portal->sm;
+	$pkg = isset($sm['package']) ? trim((string) $sm['package']) : '';
+	if ($pkg !== '') { return (bool) preg_match('/szelfi|selfie|green|fotobox|hibrid|karikat|(^|[^\p{L}])ai([^\p{L}]|$)/iu', $pkg); }
 	$selfie = isset($sm['selfie']) ? trim((string) $sm['selfie']) : '';
 	$spin = isset($sm['spin']) ? trim((string) $sm['spin']) : '';
 	return !($spin !== '' && $selfie === '');

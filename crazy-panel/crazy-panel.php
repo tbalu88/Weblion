@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.434');
+define('CP_PANEL_VER', '2.9.435');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -910,11 +910,11 @@ function cp_panel_render_app() {
 }
 
 /* v2.9.365: jegelt hátterek (a felhasználó kérése, 2026-11-24: még nem érkeztek meg) – a határidőig nem jelennek meg
-   a panel háttérlistájában, az ügyfél-adatlapon és az ajánlatkérő űrlapon; utána maguktól visszakerülnek */
+   a panel háttérlistájában, az ügyfél-adatlapon és az ajánlatkérő űrlapon. 2026-12-01: határidő nélkül, amíg meg nem érkeznek */
 function cp_bg_frozen() {
 	static $f = null;
 	if ($f === null) {
-		$f = time() < strtotime('2026-11-30 00:00:00 Europe/Budapest')
+		$f = true /* 2026-12-01: még mindig nem érkeztek meg – visszakapcsolás kézzel */
 			? array('karácsony 6', 'karácsony 7', 'art deco 2', 'bokeh 6', 'bokeh 7', 'bokeh 8', 'eukaliptusz', 'vintage', 'zöld 2', 'városi 2') : array();
 	}
 	return $f;
