@@ -368,6 +368,7 @@
       '.cpx-pvb{flex:none;color:#fff;background:rgba(255,255,255,.12);border:0;border-radius:999px;padding:7px 14px;font:600 13px Inter,sans-serif;text-decoration:none;cursor:pointer}.cpx-pvb:hover{background:rgba(255,255,255,.22)}.cpx-pvx{font-size:20px;line-height:1;padding:5px 12px}' +
       '.cpx-pvbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:0 56px 16px}.cpx-pvbody img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;background:#fff}.cpx-pvbody iframe{width:min(1000px,100%);height:100%;border:0;border-radius:6px;background:#fff}.cpx-pvld{color:#fff;font:14px Inter,sans-serif}.cpx-pvld.err{color:#FECACA}' +
       '.cpx-pvn{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:26px;cursor:pointer}.cpx-pvn.p{left:8px}.cpx-pvn.n{right:8px}' +
+      '.cpx-pvpdf{align-self:stretch;width:100%;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;align-items:center;gap:10px;padding:4px 0 24px}.cpx-pvpdf canvas{max-width:100%;height:auto;background:#fff;border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,.25)}' +
       '@media (max-width:640px){.cpx-pvbody{padding:0 8px 10px}.cpx-pvn{top:auto;bottom:14px;transform:none}.cpx-pvh [data-pvnw]{display:none}}';
     document.head.appendChild(st);
     window.CPXAsk = o => new Promise(res => {
@@ -407,6 +408,7 @@
       if (/action=cp_crm_dfile\b/.test(h)) return !/[?&]dl=1/.test(h) && PV_RE.test(pvName(a));
       return false;
     };
+    const PV_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     window.CPXPreview = (list, ix) => {
       ix = ix || 0;
       const w = document.createElement('div'); w.className = 'cpx-pv'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Előnézet');
@@ -431,9 +433,25 @@
           const pdf = /\.pdf$/i.test(it.name);
           const type = pdf ? 'application/pdf' : (/^image\//.test(ct) ? ct : 'image/' + ((/\.(\w+)$/.exec(it.name) || [])[1] || 'png').toLowerCase().replace('jpg', 'jpeg'));
           url = URL.createObjectURL(new Blob([buf], { type: type }));
+          /* 2026-12-01: iPhone / iPad-en a beágyazott PDF-nek csak az első oldala látszik (WebKit) – ott a pdf.js rajzolja ki az összes oldalt */
+          if (pdf && PV_IOS) { await pvPdf(buf, my); return; }
           body.innerHTML = pdf ? '<iframe title="' + esc2(it.name) + '" src="' + url + '"></iframe>' : '<img alt="' + esc2(it.name) + '" src="' + url + '">';
         } catch (e) { if (my === seq) body.innerHTML = '<div class="cpx-pvld err">' + esc2(e.message || 'Hiba') + '</div>'; }
       };
+      async function pvPdf(buf, my) {
+        const V = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
+        if (!window.pdfjsLib) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = V + 'pdf.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('A PDF-megjelenítő nem töltődött be – nyisd meg „Új lapon”.')); document.head.appendChild(sc); });
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = V + 'pdf.worker.min.js';
+        const doc = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf.slice(0)) }).promise; if (my !== seq) return;
+        const box = document.createElement('div'); box.className = 'cpx-pvpdf'; body.innerHTML = ''; body.appendChild(box);
+        const W = Math.max(200, Math.min(body.clientWidth || 800, 1000) - 16), dpr = Math.min(2, window.devicePixelRatio || 1);
+        for (let p = 1; p <= doc.numPages; p++) {
+          if (my !== seq) return;
+          const pg = await doc.getPage(p), v = pg.getViewport({ scale: W / pg.getViewport({ scale: 1 }).width * dpr }), c = document.createElement('canvas');
+          c.width = Math.round(v.width); c.height = Math.round(v.height); c.style.width = Math.round(v.width / dpr) + 'px'; c.setAttribute('aria-label', p + '. oldal'); box.appendChild(c);
+          await pg.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+        }
+      }
       const close = () => { seq++; if (url) URL.revokeObjectURL(url); document.removeEventListener('keydown', kd, true); w.remove(); };
       const go = d => { if (list.length < 2) return; ix = (ix + d + list.length) % list.length; show(); };
       const kd = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); };
