@@ -14,6 +14,7 @@
 
 ## Tervezés skillekkel (kötelező)
 - Felület tervezése vagy átdolgozása előtt az `impeccable` skill (részletekhez `emil-design-eng`), élesítés előtt `break-ui` a legrosszabb adatokkal; animációhoz `animate`; fejlesztés tervezéséhez, feladatbontáshoz `planning-and-task-breakdown`.
+- Minden fejlesztési feladatnál (írás, javítás, átalakítás) a `ponytail` skill szerint dolgozz: a legkisebb változtatás, ami teljesen megoldja a feladatot, és rövid, egyszer elolvasható válasz (a felhasználó döntése, 2026-12-01). Nagyobb módosítás után `ponytail-review`.
 
 ## Élesítés – mikor kell visszakérdezni (a felhasználó döntése, 2026-11-07)
 - Tesztelt hibajavítás és már jóváhagyott funkció élesítése KÉRDEZÉS NÉLKÜL mehet (a `tools/cp-deploy.sh` szkripttel), utána rövid jelentés.
