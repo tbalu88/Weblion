@@ -200,7 +200,8 @@ function winPrint(dataUrl, o) {
 /* 0.20.4: a Windows nyomtatási sorában beragadt kép (a DS620-nál előfordult: csak a következő nyomtatás „lökte ki”) –
    45 mp múlva megnézzük a sort; ha a mi képünk még ott van, egyszer újraindítjuk (Restart-PrintJob), ha így is marad, szólunk a kezelőnek */
 const PQ_PS = '$n = $env:CB_PRN; if (-not $n) { $n = (Get-CimInstance Win32_Printer | Where-Object Default | Select-Object -First 1).Name }; ' +
-  '$j = @(Get-PrintJob -PrinterName $n -ErrorAction Stop | Where-Object { $_.DocumentName -eq "Crazy Booth" -and $_.SubmittedTime -lt (Get-Date).AddSeconds(-40) }); ' +
+  /* 0.20.5: csak a hibás / megállt kép számít beragadtnak – a még nyomtatás alatt álló (több példány, Printing) újraindítása az egész sorozatot újranyomtatta */
+  '$j = @(Get-PrintJob -PrinterName $n -ErrorAction Stop | Where-Object { $_.DocumentName -eq "Crazy Booth" -and $_.SubmittedTime -lt (Get-Date).AddSeconds(-40) -and ("" + $_.JobStatus) -match "Error|Offline|PaperOut|Paused|UserIntervention|Blocked" -and ("" + $_.JobStatus) -notmatch "Printing" }); ' +
   'if ($env:CB_KICK -eq "1") { $j | ForEach-Object { Restart-PrintJob -InputObject $_ -ErrorAction SilentlyContinue } }; ' +
   'Write-Output ("" + $j.Count + "|" + (($j | ForEach-Object { $_.JobStatus }) -join ","))';
 function pqCheck(printer, kick) {
