@@ -175,7 +175,7 @@ function cp_blog_live_alerts() {
 	if ($ch) { update_option('cp_bl_down', $st, false); }
 }
 function cp_blog_live_say($txt, $hash, $kind = 'booth_down') {
-	if (function_exists('cp_bn_send')) { cp_bn_send($kind, $txt, $hash, 'Crazy Booth', true); } /* v2.9.433: Beállítások → Szelfigép-értesítések */
+	if (function_exists('cp_bn_send')) { cp_bn_send($kind, $txt, $hash, 'Crazy Booth', function_exists('cp_bn_live_deal') && cp_bn_live_deal((int) substr((string) $hash, 6))); } /* v2.9.433: Beállítások → Szelfigép-értesítések */
 	else { foreach (cp_blog_alert_to() as $uid) { cp_notify($uid, 'booth_down', $txt, $hash, 'Crazy Booth'); } }
 	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_down', 'Szelfigép-riasztás', '', mb_substr($txt, 0, 250)); }
 }

@@ -44,6 +44,8 @@ function cp_bn_quiet_now($cfg) {
 	$n = wp_date('H:i'); $f = $cfg['quiet']['from']; $t = $cfg['quiet']['to'];
 	return $f <= $t ? ($n >= $f && $n < $t) : ($n >= $f || $n < $t);
 }
+/* éles rendezvény-e: a deal ma lefoglalt rendezvény (a próbagépek, teszt-rendezvények nem) */
+function cp_bn_live_deal($deal) { $deal = (int) $deal; if (!$deal || !function_exists('cp_blog_today')) { return false; } foreach (cp_blog_today() as $e) { if ((int) $e['deal'] === $deal) { return true; } } return false; }
 /* küldés: $live = most rendezvény alatt van-e (a „csak rendezvény alatt” beállításhoz) */
 function cp_bn_send($kind, $txt, $hash, $by = 'Crazy Booth', $live = true) {
 	$cfg = cp_bn_cfg(); $c = $cfg['k'][$kind] ?? null;
@@ -68,14 +70,14 @@ function cp_bn_beat($dev, $b, $j) {
 	$name = (string) $dev['name']; $deal = (int) ($b['deal'] ?? 0); $hash = $deal ? 'deals:' . $deal : 'naplo';
 	$what = mb_substr((string) ($b['title'] ?? ''), 0, 80);
 	$ps = (int) ($j['pstuck'] ?? 0);
-	if ($ps > 0) { $k = 'cp_bn_ps_' . md5($dev['id']); if ((int) get_transient($k) < $ps) { set_transient($k, $ps, 2 * DAY_IN_SECONDS); cp_bn_send('booth_print', '⚠ ' . $name . ': ' . max(1, (int) ($j['pstuck_n'] ?? 1)) . ' kép beragadt a nyomtatóban' . ($what !== '' ? ' – ' . $what : '') . '. Nézd meg a nyomtatót (papír, szalag), vagy nyomtassák újra a Galériából.', $hash, 'Crazy Booth', $deal > 0); } }
+	if ($ps > 0) { $k = 'cp_bn_ps_' . md5($dev['id']); if ((int) get_transient($k) < $ps) { set_transient($k, $ps, 2 * DAY_IN_SECONDS); cp_bn_send('booth_print', '⚠ ' . $name . ': ' . max(1, (int) ($j['pstuck_n'] ?? 1)) . ' kép beragadt a nyomtatóban' . ($what !== '' ? ' – ' . $what : '') . '. Nézd meg a nyomtatót (papír, szalag), vagy nyomtassák újra a Galériából.', $hash, 'Crazy Booth', cp_bn_live_deal($deal)); } }
 	foreach ((array) ($b['paper'] ?? array()) as $pr => $left) {
 		if ($left === null || !$deal) { continue; }
 		$lvl = (int) $left <= 0 ? 0 : ((int) $left < 30 ? 30 : -1); if ($lvl < 0) { continue; }
 		$k = 'cp_bn_pp_' . md5($dev['id'] . '|' . $pr . '|' . $deal . '|' . $lvl);
 		if (get_transient($k)) { continue; }
 		set_transient($k, 1, 2 * DAY_IN_SECONDS);
-		cp_bn_send('booth_paper', ($lvl === 0 ? '⚠ ' . $name . ': elfogyott a papír' : $name . ': fogy a papír (' . (int) $left . ' lap)') . ' – ' . $pr . ($what !== '' ? ' · ' . $what : ''), $hash, 'Crazy Booth', true);
+		cp_bn_send('booth_paper', ($lvl === 0 ? '⚠ ' . $name . ': elfogyott a papír' : $name . ': fogy a papír (' . (int) $left . ' lap)') . ' – ' . $pr . ($what !== '' ? ' · ' . $what : ''), $hash, 'Crazy Booth', cp_bn_live_deal($deal));
 	}
 }
 
