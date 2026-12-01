@@ -35,3 +35,4 @@ A gépre telepített program csak a „keret” (kamera, nyomtató, fájlok, fel
 - Internet nélkül az utoljára letöltött felület fut (Beállítások fejlécében látszik a változata).
 - Közzététel (fejlesztő): `bash tools/booth-publish.sh "mi változott"`
 - A programot (keretet) csak akkor kell újratelepíteni, ha a kamera / nyomtatás / fájlkezelés változik; a manifest `shell` mezője jelzi, milyen keret kell.
+- 0.20.5: a nyomtatásfigyelő csak a hibás / megállt képet indítja újra (a nyomtatás alatt állót soha).
