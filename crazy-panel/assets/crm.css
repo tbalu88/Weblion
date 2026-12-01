@@ -1036,3 +1036,7 @@ body.gmp-on{overflow:hidden}
 .gmp-on .cpx-toast{z-index:9500}
 .gmp{overflow-x:hidden}
 @media (max-width:700px){.gmp-top{position:static}.gmp-bar{flex-direction:column;align-items:flex-start}.gmp-bar .gm-tb{width:100%;flex:none}.gmp-sz{margin-left:0}.gmp-bar .gm-f{max-width:100%}}
+/* v2.9.426: „Szerződhető” címke a csempén */
+.crm-okc{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 6px;border-radius:999px;background:#E3F4EA;color:#1D6B3E;font-size:12px;font-weight:600;white-space:nowrap;flex-shrink:0}
+.crm-okc svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.crm-okc.mini{height:18px;padding:0 4px;margin-left:4px}

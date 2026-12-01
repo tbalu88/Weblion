@@ -1229,7 +1229,7 @@
 				const rotSt = rot && rotOn() ? (c => ' style="background:' + c.card + ';border-color:' + c.bd + ';box-shadow:inset 4px 0 0 ' + c.bd + (rotMax ? ';--rd:-' + ((r.id * 7919) % 5000) + 'ms' : '') + '"')(rotCol(rotF)) : '';
 				const open = '<article class="crm-card' + (fresh ? ' fresh' : '') + (r.status === 'Won' ? ' won' : '') + (r.stage === 'Adatlap kitöltve' ? ' af' : '') + (r._busy ? ' busy' : '') + (rotSt ? ' rotting' : '') + (rotMax ? ' rot-max' : '') + '" data-id="' + r.id + '" tabindex="0"' + (W ? ' draggable="true"' : '') + rotSt + '><div class="crm-ct" title="' + esc(r.title) + '">' + (fresh ? '<span class="crm-lnew">új</span> ' : '') + (r.ret && r.ret.won ? '<span class="crm-ret" title="' + esc('Visszatérő ügyfél: ' + r.ret.won + ' megnyert rendezvény' + (r.ret.last_ev ? ', utoljára ' + huD(r.ret.last_ev) : '')) + '">🔁</span> ' : '') + esc(shortTitle(r)) + '</div>';
 				if (S.dense && !MOB) {
-					h += open + '<div class="crm-cl">' + (r.ev ? '<span class="' + (past ? 'crm-past' : soon ? 'crm-soon' : '') + '">' + esc(evShort(r)) + '</span>' : (r.ym ? '<span title="Csak a hónap ismert, pontos nap még nincs">' + esc(ymTxt(r.ym)) + '</span>' : '<span class="cpx-muted">nincs dátum</span>')) + '<i>•</i>' + valHtml(r) + (r.na && r.na < now ? '<span class="crm-na late" title="Lejárt teendő">⚑</span>' : '') + rotB + '</div></article>';
+					h += open + '<div class="crm-cl">' + (r.ev ? '<span class="' + (past ? 'crm-past' : soon ? 'crm-soon' : '') + '">' + esc(evShort(r)) + '</span>' : (r.ym ? '<span title="Csak a hónap ismert, pontos nap még nincs">' + esc(ymTxt(r.ym)) + '</span>' : '<span class="cpx-muted">nincs dátum</span>')) + '<i>•</i>' + valHtml(r) + (r.na && r.na < now ? '<span class="crm-na late" title="Lejárt teendő">⚑</span>' : '') + okH(r, true) + rotB + '</div></article>';
 					return;
 				}
 				h += open +
@@ -1237,7 +1237,7 @@
 					(r.venue ? '<div class="crm-cl crm-cv" title="' + esc(r.venue) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>' + esc(r.venue) + '</span></div>' : '') +
 					'<div class="crm-cl">' + valHtml(r) + '<i>•</i>' + (r.ev ? '<span class="' + (past ? 'crm-past' : soon ? 'crm-soon' : '') + '">' + esc(evShort(r)) + '</span>' : (r.ym ? '<span title="Csak a hónap ismert, pontos nap még nincs">' + esc(ymTxt(r.ym)) + '</span>' : '<span class="cpx-muted">nincs dátum</span>')) + '</div>' +
 					(capHtml(r.cap, false) ? '<div class="crm-cl">' + capHtml(r.cap, false) + '</div>' : '') +
-					'<div class="crm-cfoot"><span class="crm-av" style="background:' + avColor(r.own) + '" title="' + esc(uname(r.own)) + '">' + esc(initials(uname(r.own))) + '</span>' + (W ? '<button type="button" class="crm-qnb" data-qnote="' + r.id + '" title="Jegyzet hozzáadása" aria-label="Jegyzet hozzáadása"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v10l-6 6H5z"/><path d="M13 20v-6h6"/></svg></button>' : '') + (r.status === 'Won' ? stBadge(r) : '') + /* v2.9.159: a teendő nem kerül a csempe aljára (a felhasználó kérésére) */ '<span class="crm-cfr">' + rotB + lcH(r) + '</span></div></article>'; /* v2.9.158: jegyzet balra (mint a Salesmate-ben), jobbra rohadás + utolsó kommunikáció, egy sorban */
+					'<div class="crm-cfoot"><span class="crm-av" style="background:' + avColor(r.own) + '" title="' + esc(uname(r.own)) + '">' + esc(initials(uname(r.own))) + '</span>' + okH(r) + (W ? '<button type="button" class="crm-qnb" data-qnote="' + r.id + '" title="Jegyzet hozzáadása" aria-label="Jegyzet hozzáadása"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v10l-6 6H5z"/><path d="M13 20v-6h6"/></svg></button>' : '') + (r.status === 'Won' ? stBadge(r) : '') + /* v2.9.159: a teendő nem kerül a csempe aljára (a felhasználó kérésére) */ '<span class="crm-cfr">' + rotB + lcH(r) + '</span></div></article>'; /* v2.9.158: jegyzet balra (mint a Salesmate-ben), jobbra rohadás + utolsó kommunikáció, egy sorban */
 			});
 			if (!l.length) h += '<div class="crm-none">Nincs deal</div>';
 			h += '</div></section>';
@@ -1680,6 +1680,12 @@
 	}, true);
 	const tgMoreTxt = n => '+' + n + ' korábbi levél';
 	/* v2.9.157: hány napja volt az utolsó kommunikáció (a csempe jobb alsó sarkában, a Salesmate mintájára) */
+	/* v2.9.426: „Szerződhető” – a portálon a szerződéshez szükséges összes adat kitöltve (a szerver jelzi: r.ok); a szerződés-szakaszban már nem kell */
+	function okH(r, mini) {
+		if (!r.ok || /szerz/i.test(r.stage || '')) return '';
+		const t = 'Szerződhető – az ügyfél a portálon kitöltötte a szerződéshez szükséges adatokat';
+		return '<span class="crm-okc' + (mini ? ' mini' : '') + '" title="' + t + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' + (mini ? '' : 'Szerződhető') + '</span>';
+	}
 	function lcH(r) {
 		if (!r.lc) return '';
 		const d = Math.max(0, Math.floor((Date.now() - new Date(r.lc.replace(' ', 'T')).getTime()) / 86400000));

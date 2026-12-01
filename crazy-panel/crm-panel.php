@@ -276,6 +276,7 @@ function cp_crm_board_data($a) {
 	if ($out && function_exists('cp_ret_for_rows')) { $RT = cp_ret_for_rows($out); foreach ($out as &$x) { if (isset($RT[$x['id']])) { $x['ret'] = $RT[$x['id']]; } } unset($x); }
 	/* v1.84: kapacitás a rendezvény napján (capacity.php) – az első két szakasz jövőbeli dealjeinél */
 	if ($out && function_exists('cp_cap_for_rows')) { $K = cp_cap_for_rows($out); foreach ($out as &$x) { if (isset($K[$x['id']])) { $x['cap'] = $K[$x['id']]; } } unset($x); }
+	cp_crm_add_ready($out);
 	return array('rows' => $out, 'more' => $more, 'sync' => cp_crm_sync_at(), 'now' => wp_date('Y-m-d H:i'));
 }
 
@@ -437,7 +438,24 @@ function cp_crm_row_out($id, $cols_raw = null) {
 	list($xs, $xk) = $cols_raw !== null ? cp_crm_xcols($cols_raw) : array('', array());
 	$r = $wpdb->get_row($wpdb->prepare('SELECT ' . cp_crm_list_cols() . $xs . ' FROM ' . cp_crm_list_from() . ' WHERE d.id = %d', $id), ARRAY_A);
 	if (!$r) { return null; }
-	return cp_crm_list_row($r, $xk);
+	$o = array(cp_crm_list_row($r, $xk)); cp_crm_add_ready($o);
+	return $o[0];
+}
+/* v2.9.426: „Szerződhető” – az ügyfélportálon a szerződéshez szükséges összes adat (az „a” csoport kötelező kérdései) ki van töltve.
+   Csak nyitott dealeknél; ugyanaz a szabály, mint a portál „Mehet a szerződés” gombjánál. $x['ok'] = 1 */
+function cp_crm_add_ready(&$out) {
+	if (!$out || !function_exists('cp_portal_get_many') || !function_exists('cp_portal_states_many') || !function_exists('cp_portal_required_total')) { return; }
+	$ids = array(); foreach ($out as $x) { if (($x['status'] ?? '') === 'Open') { $ids[] = (string) $x['id']; } }
+	if (!$ids) { return; }
+	$P = cp_portal_get_many($ids); if (!$P) { return; }
+	$S = cp_portal_states_many(array_map(function ($p) { return (int) $p->id; }, $P));
+	$ok = array(); $tot = array();
+	foreach ($P as $did => $p) {
+		$st = $S[(int) $p->id] ?? null; if (!$st) { continue; }
+		$f = cp_portal_flow($p); if (!isset($tot[$f])) { $tot[$f] = (int) cp_portal_required_total('a', $f); }
+		if ($tot[$f] > 0 && (int) $st->contract_done >= $tot[$f]) { $ok[(string) $did] = 1; }
+	}
+	foreach ($out as &$x) { if (isset($ok[(string) $x['id']])) { $x['ok'] = 1; } } unset($x);
 }
 
 /* ------------------------------------------------------------ tömeges műveletek a listában (kijelölés): mezőírás, törlés
