@@ -21,4 +21,14 @@ function cp_ipt_count() {
 	if (isset($o[$i]['ua'][$ua]) || count($o[$i]['ua']) < 8) { $o[$i]['ua'][$ua] = ($o[$i]['ua'][$ua] ?? 0) + 1; }
 	update_option('cp_ipt', $o, false);
 }
+/* 2026-12-01: ideiglenes (1 óra) – az iPhone-ról jövő panelkérések (a telepített app nem nyílik meg): idő, cím első 3 tagja, útvonal */
+function cp_ipt_iph() {
+	if (time() > 1796137200) { return; } /* 2026-12-01 11:00 UTC */
+	$ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''); $u = (string) ($_SERVER['REQUEST_URI'] ?? '');
+	if (stripos($ua, 'iPhone') === false || (strpos($u, 'crazy-panel') === false && strpos($u, 'admin-ajax') === false)) { return; }
+	$L = get_option('cp_ipt_iph', array()); if (!is_array($L)) { $L = array(); }
+	array_unshift($L, array(gmdate('H:i:s'), preg_replace('/\.\d+$/', '.x', (string) ($_SERVER['REMOTE_ADDR'] ?? '')), mb_substr(preg_replace('/([?&]t=)[^&]+/', '$1…', $u), 0, 90), strpos($ua, 'Safari/') === false ? 'app/webview' : 'safari'));
+	update_option('cp_ipt_iph', array_slice($L, 0, 60), false);
+}
+cp_ipt_iph();
 cp_ipt_count();
