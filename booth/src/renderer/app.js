@@ -19,7 +19,7 @@
   const evLive = () => { if (S.cfg && S.cfg.uiCanary) return false; /* a próbagép mindig a legújabb buildet kapja */ let t = 0; try { t = Number(localStorage.getItem('cb_lastshot')) || 0; } catch (e) { t = 0; } return Date.now() - t < 2 * 3600 * 1000; };
   setInterval(() => { if (S.uiNew) uiSwap(); }, 5 * 60 * 1000);
   function uiSwap(force) { if (S.busy || S.scr !== 'start' || !B.reloadUi) return; if (!force && evLive()) { if (!S.uiHoldLog) { S.uiHoldLog = 1; B.log('új felület letöltve – rendezvény alatt nem töltjük be'); } return; } S.uiNew = false; setTimeout(() => { if (!S.busy && S.scr === 'start') B.reloadUi(); else S.uiNew = true; }, 1500); }
-  if (B.onPrintStuck) B.onPrintStuck(d => err('A nyomtató nem nyomtatta ki ' + (d.n > 1 ? d.n + ' képet' : 'a képet') + ' – nézd meg a nyomtatót (bekapcsolva, papír, szalag), vagy nyomtasd újra a Galériából.'));   /* 0.20.4 */
+  if (B.onPrintStuck) B.onPrintStuck(d => (S.pst = { at: Math.round(Date.now() / 1000), n: d.n || 1 }, beat(), err('A nyomtató nem nyomtatta ki ' + (d.n > 1 ? d.n + ' képet' : 'a képet') + ' – nézd meg a nyomtatót (bekapcsolva, papír, szalag), vagy nyomtasd újra a Galériából.')));   /* 0.20.4; a panel is értesítést küld (Szelfigép-értesítések) */
   if (B.onUiReady) B.onUiReady(() => { S.uiNew = true; uiSwap(); });
   function err(m) { S.lastErr = { m: String(m), t: Date.now() }; if (/kamera|fényképez|digiCamControl|kamerakezel/i.test(String(m))) S.camBadAt = Date.now(); const e = $('[data-err]'); e.classList.remove('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; }, 6000); B.log('hiba: ' + m); diagSoon('hiba: ' + m); }
   /* v0.11: semleges (nem hiba) visszajelzés ugyanott */
@@ -1396,7 +1396,7 @@
     const pp = {}; if (!remote() || isStation()) printList().forEach(n => { pp[n || 'alapértelmezett'] = paperLeft(n); });
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
-      aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation() };
+      aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0 };
     try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   setInterval(beat, 60000); setTimeout(beat, 6000);

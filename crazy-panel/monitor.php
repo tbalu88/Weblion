@@ -11,7 +11,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 function cp_mon_to() { return function_exists('cp_blog_alert_to') ? cp_blog_alert_to() : array(); }
-function cp_mon_notify($kind, $txt, $hash) { if (!function_exists('cp_notify')) { return; } foreach (cp_mon_to() as $u) { cp_notify((int) $u, $kind, $txt, $hash, 'Crazy panel'); } }
+function cp_mon_notify($kind, $txt, $hash) { if ($kind === 'ai_low' && function_exists('cp_bn_send')) { cp_bn_send('ai_low', $txt, $hash, 'Crazy panel', false); return; } if (!function_exists('cp_notify')) { return; } foreach (cp_mon_to() as $u) { cp_notify((int) $u, $kind, $txt, $hash, 'Crazy panel'); } }
 function cp_mon_state() { $s = get_option('cp_mon_state', array()); return is_array($s) ? $s : array(); }
 function cp_mon_save($s) { update_option('cp_mon_state', $s, false); }
 

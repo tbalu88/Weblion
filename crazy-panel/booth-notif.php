@@ -1,0 +1,102 @@
+<?php
+/* v2.9.433 (2026-12-01): Szelfigép-értesítések – Beállítások → Szelfigép-értesítések.
+   Típusonként: be/ki, kinek (kollégák), hova (csengő / telefon / személyes Pumble + közös Pumble-csatorna),
+   csak rendezvény alatt; közös csendes órák (ilyenkor csak a csengő). A kolléga saját Értesítések-beállítása ezen felül érvényes. */
+if (!defined('ABSPATH')) { exit; }
+
+/* kulcs => (név, mikor jön, alapcímzett: 'akos+admin' | 'akos', csak rendezvény alatt alapból, alap Pumble-csatorna) */
+function cp_bn_kinds() {
+	return array(
+		'booth_miss'  => array('Gép nem jelentkezett', 'A rendezvény kezdése előtt 30, majd 15 perccel még egyetlen gép sem jelentkezett.', 'akos+admin', 1, ''),
+		'booth_down'  => array('Gép kiesett', 'Rendezvény közben a gép 3 perce nem jelentkezik.', 'akos+admin', 1, ''),
+		'booth_cam'   => array('Nincs fényképezőgép', 'Rendezvény közben 2 perce nincs fényképezőgép a gépen.', 'akos+admin', 1, ''),
+		'booth_ok'    => array('Gép újra rendben', 'A kiesés vagy a kamerahiba után a gép újra rendben van.', 'akos+admin', 1, ''),
+		'booth_print' => array('Beragadt nyomtatás', 'Egy kép a nyomtató sorában ragadt, és az újraindítás sem segített (Crazy Booth 0.20.4-től).', 'akos', 1, ''),
+		'booth_paper' => array('Fogy / elfogyott a papír', 'A nyomtatóban 30 lap alatt van, illetve elfogyott a papír (a gépen beállított számláló szerint).', 'akos', 1, ''),
+		'el_gm'       => array('Gépprobléma a kezelői adatlapon', 'A kezelő a rendezvény utáni adatlapon nem „Jó”-t jelölt a „Jól működött a gép?” kérdésnél.', 'akos', 0, 'setup'),
+		'ai_low'      => array('Kevés az AI-kredit', 'Az AI-egyenleg 10 $ alá esett.', 'akos+admin', 0, ''),
+	);
+}
+function cp_bn_def_to($who) {
+	$out = array();
+	if (function_exists('cp_pu_data')) { foreach ((array) cp_pu_data()['list'] as $uid => $u) { if (empty($u['a'])) { continue; } $ak = (bool) preg_match('/ákos/iu', (string) $u['n']); if ($ak || ($who === 'akos+admin' && ($u['r'] ?? '') === 'admin')) { $out[] = (int) $uid; } } }
+	return $out;
+}
+function cp_bn_cfg() {
+	$s = get_option('cp_bn', array()); if (!is_array($s)) { $s = array(); }
+	$old = get_option('cp_booth_alert_to', null); /* a régi közös címzettlista (Crazy Booth gépek oldal) az alap, amíg itt nem mentenek */
+	$k = array();
+	foreach (cp_bn_kinds() as $key => $x) {
+		$c = isset($s['k'][$key]) && is_array($s['k'][$key]) ? $s['k'][$key] : array();
+		$k[$key] = array(
+			'on' => isset($c['on']) ? (int) !empty($c['on']) : 1,
+			'to' => isset($c['to']) && is_array($c['to']) ? array_values(array_map('intval', $c['to'])) : (is_array($old) && $x[2] === 'akos+admin' ? array_map('intval', $old) : cp_bn_def_to($x[2])),
+			'b' => isset($c['b']) ? (int) !empty($c['b']) : 1, 'p' => isset($c['p']) ? (int) !empty($c['p']) : 1, 'u' => isset($c['u']) ? (int) !empty($c['u']) : 1,
+			'chan' => isset($c['chan']) && in_array($c['chan'], array('', 'setup', 'notif'), true) ? $c['chan'] : $x[4],
+			'ev' => isset($c['ev']) ? (int) !empty($c['ev']) : (int) $x[3],
+		);
+	}
+	$q = isset($s['quiet']) && is_array($s['quiet']) ? $s['quiet'] : array();
+	return array('k' => $k, 'quiet' => array('on' => !empty($q['on']) ? 1 : 0, 'from' => preg_match('/^\d{2}:\d{2}$/', $q['from'] ?? '') ? $q['from'] : '23:00', 'to' => preg_match('/^\d{2}:\d{2}$/', $q['to'] ?? '') ? $q['to'] : '07:00'));
+}
+function cp_bn_quiet_now($cfg) {
+	if (empty($cfg['quiet']['on'])) { return false; }
+	$n = wp_date('H:i'); $f = $cfg['quiet']['from']; $t = $cfg['quiet']['to'];
+	return $f <= $t ? ($n >= $f && $n < $t) : ($n >= $f || $n < $t);
+}
+/* küldés: $live = most rendezvény alatt van-e (a „csak rendezvény alatt” beállításhoz) */
+function cp_bn_send($kind, $txt, $hash, $by = 'Crazy Booth', $live = true) {
+	$cfg = cp_bn_cfg(); $c = $cfg['k'][$kind] ?? null;
+	if (!$c || !$c['on'] || ($c['ev'] && !$live)) { return; }
+	$quiet = cp_bn_quiet_now($cfg);
+	$mask = array('b' => $c['b'], 'p' => $quiet ? 0 : $c['p'], 'u' => $quiet ? 0 : $c['u']);
+	if (function_exists('cp_notify')) { foreach ($c['to'] as $uid) { cp_notify((int) $uid, $kind, $txt, $hash, $by, $mask); } }
+	if ($c['chan'] !== '' && !$quiet) {
+		$hook = '';
+		if ($c['chan'] === 'setup' && function_exists('cp_el_opts')) { $hook = trim((string) cp_el_opts()['pumble_url']); }
+		if ($c['chan'] === 'notif' && function_exists('cp_nt_hook_get')) { $hook = cp_nt_hook_get('notif_hook'); }
+		if ($hook !== '' && preg_match('#^https://api\.pumble\.com/#', $hook)) {
+			$url = function_exists('cp_pu_panel_url') && $hash !== '' ? "\n[Megnyitás a Crazy panelben](" . cp_pu_panel_url() . '#' . $hash . ')' : '';
+			wp_remote_post($hook, array('timeout' => 3, 'blocking' => false, 'headers' => array('Content-Type' => 'application/json'), 'body' => wp_json_encode(array('text' => '**' . cp_bn_kinds()[$kind][0] . '** – ' . $txt . $url))));
+		}
+	}
+	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', $kind, 'Szelfigép-értesítés', '', mb_substr($txt, 0, 250)); }
+}
+
+/* a gép állapotjelentéséből: beragadt nyomtatás (pstuck), papír (30 alatt / 0) */
+function cp_bn_beat($dev, $b, $j) {
+	$name = (string) $dev['name']; $deal = (int) ($b['deal'] ?? 0); $hash = $deal ? 'deals:' . $deal : 'naplo';
+	$what = mb_substr((string) ($b['title'] ?? ''), 0, 80);
+	$ps = (int) ($j['pstuck'] ?? 0);
+	if ($ps > 0) { $k = 'cp_bn_ps_' . md5($dev['id']); if ((int) get_transient($k) < $ps) { set_transient($k, $ps, 2 * DAY_IN_SECONDS); cp_bn_send('booth_print', '⚠ ' . $name . ': ' . max(1, (int) ($j['pstuck_n'] ?? 1)) . ' kép beragadt a nyomtatóban' . ($what !== '' ? ' – ' . $what : '') . '. Nézd meg a nyomtatót (papír, szalag), vagy nyomtassák újra a Galériából.', $hash, 'Crazy Booth', $deal > 0); } }
+	foreach ((array) ($b['paper'] ?? array()) as $pr => $left) {
+		if ($left === null || !$deal) { continue; }
+		$lvl = (int) $left <= 0 ? 0 : ((int) $left < 30 ? 30 : -1); if ($lvl < 0) { continue; }
+		$k = 'cp_bn_pp_' . md5($dev['id'] . '|' . $pr . '|' . $deal . '|' . $lvl);
+		if (get_transient($k)) { continue; }
+		set_transient($k, 1, 2 * DAY_IN_SECONDS);
+		cp_bn_send('booth_paper', ($lvl === 0 ? '⚠ ' . $name . ': elfogyott a papír' : $name . ': fogy a papír (' . (int) $left . ' lap)') . ' – ' . $pr . ($what !== '' ? ' · ' . $what : ''), $hash, 'Crazy Booth', true);
+	}
+}
+
+/* a Beállítások oldal adatai és mentése */
+function cp_bn_settings_out() {
+	$users = array(); if (function_exists('cp_pu_data')) { foreach ((array) cp_pu_data()['list'] as $id => $u) { if (!empty($u['a'])) { $users[] = array('id' => (int) $id, 'n' => (string) $u['n']); } } }
+	$kinds = array(); foreach (cp_bn_kinds() as $k => $x) { $kinds[] = array('k' => $k, 'l' => $x[0], 'd' => $x[1]); }
+	$hooks = array('setup' => function_exists('cp_el_opts') && trim((string) cp_el_opts()['pumble_url']) !== '', 'notif' => function_exists('cp_nt_hook_get') && cp_nt_hook_get('notif_hook') !== '');
+	return array('users' => $users, 'kinds' => $kinds, 'cfg' => cp_bn_cfg(), 'hooks' => $hooks);
+}
+function cp_bn_settings_save($in) {
+	$in = is_array($in) ? $in : array(); $uids = array(); foreach ((array) cp_pu_data()['list'] as $id => $u) { $uids[(int) $id] = 1; }
+	$out = array('k' => array());
+	foreach (cp_bn_kinds() as $k => $x) {
+		$c = isset($in['k'][$k]) && is_array($in['k'][$k]) ? $in['k'][$k] : array();
+		$out['k'][$k] = array('on' => (int) !empty($c['on']), 'to' => array_values(array_filter(array_map('intval', (array) ($c['to'] ?? array())), function ($u) use ($uids) { return isset($uids[$u]); })),
+			'b' => (int) !empty($c['b']), 'p' => (int) !empty($c['p']), 'u' => (int) !empty($c['u']), 'chan' => in_array($c['chan'] ?? '', array('', 'setup', 'notif'), true) ? (string) $c['chan'] : '', 'ev' => (int) !empty($c['ev']));
+	}
+	$q = isset($in['quiet']) && is_array($in['quiet']) ? $in['quiet'] : array();
+	$out['quiet'] = array('on' => (int) !empty($q['on']), 'from' => preg_match('/^\d{2}:\d{2}$/', $q['from'] ?? '') ? $q['from'] : '23:00', 'to' => preg_match('/^\d{2}:\d{2}$/', $q['to'] ?? '') ? $q['to'] : '07:00');
+	update_option('cp_bn', $out, false);
+	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'bn', 'Szelfigép-értesítések mentve', '', ''); }
+	return 'Szelfigép-értesítések mentve.';
+}

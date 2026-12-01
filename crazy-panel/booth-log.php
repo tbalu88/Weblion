@@ -140,7 +140,7 @@ function cp_blog_alerts() {
 		$sent[$key] = $stage; $ch = true;
 		$hh = sprintf('%02d:%02d', intdiv($e['min'], 60), $e['min'] % 60);
 		$txt = ($stage === 1 ? 'a szelfigép még nem jelentkezett – ' : 'MÉG MINDIG nincs jelentkező szelfigép – ') . mb_substr($e['title'], 0, 90) . ' (kezdés ' . $hh . ')';
-		foreach (cp_blog_alert_to() as $uid) { cp_notify($uid, 'booth_miss', $txt, 'deals:' . $e['deal'], 'Crazy Booth'); }
+		if (function_exists('cp_bn_send')) { cp_bn_send('booth_miss', $txt, 'deals:' . $e['deal'], 'Crazy Booth', true); } else { foreach (cp_blog_alert_to() as $uid) { cp_notify($uid, 'booth_miss', $txt, 'deals:' . $e['deal'], 'Crazy Booth'); } }
 	}
 	if ($ch) { update_option('cp_bl_alerted', $sent, false); }
 }
@@ -159,14 +159,14 @@ function cp_blog_live_alerts() {
 		$age = $now - (int) $b['t'];
 		/* csend */
 		if ($age > 180 && empty($cur['silent'])) { $cur['silent'] = $now - $age; $ch = true; if (!$seed) cp_blog_live_say('⚠ ' . $name . ' ' . floor($age / 60) . ' perce nem jelentkezik' . ($what !== '' ? ' – ' . $what : '') . '. Lefagyott, kikapcsolták vagy nincs netje.', $hash); }
-		elseif ($age <= 90 && !empty($cur['silent'])) { $min = max(1, round(($now - (int) $cur['silent']) / 60)); unset($cur['silent']); $ch = true; cp_blog_live_say('✓ ' . $name . ' újra jelentkezik (kb. ' . $min . ' perc kiesés)' . ($what !== '' ? ' – ' . $what : '') . '.', $hash); }
+		elseif ($age <= 90 && !empty($cur['silent'])) { $min = max(1, round(($now - (int) $cur['silent']) / 60)); unset($cur['silent']); $ch = true; cp_blog_live_say('✓ ' . $name . ' újra jelentkezik (kb. ' . $min . ' perc kiesés)' . ($what !== '' ? ' – ' . $what : '') . '.', $hash, 'booth_ok'); }
 		/* kamera */
 		if ($age <= 90) {
 			if (($b['cam'] ?? null) === false) {
 				if (empty($cur['nocam_since'])) { $cur['nocam_since'] = $now; $ch = true; }
-				elseif ($now - (int) $cur['nocam_since'] >= 120 && empty($cur['nocam'])) { $cur['nocam'] = 1; $ch = true; cp_blog_live_say('⚠ ' . $name . ': 2 perce nincs fényképezőgép' . ($what !== '' ? ' – ' . $what : '') . '. Kábel, kikapcsolt gép vagy más program (pl. LumaBooth) foghatja.', $hash); }
+				elseif ($now - (int) $cur['nocam_since'] >= 120 && empty($cur['nocam'])) { $cur['nocam'] = 1; $ch = true; cp_blog_live_say('⚠ ' . $name . ': 2 perce nincs fényképezőgép' . ($what !== '' ? ' – ' . $what : '') . '. Kábel, kikapcsolt gép vagy más program (pl. LumaBooth) foghatja.', $hash, 'booth_cam'); }
 			} elseif (!empty($cur['nocam_since'])) {
-				if (!empty($cur['nocam'])) { cp_blog_live_say('✓ ' . $name . ': a fényképezőgép újra csatlakozik.', $hash); }
+				if (!empty($cur['nocam'])) { cp_blog_live_say('✓ ' . $name . ': a fényképezőgép újra csatlakozik.', $hash, 'booth_ok'); }
 				unset($cur['nocam_since'], $cur['nocam']); $ch = true;
 			}
 		}
@@ -174,8 +174,9 @@ function cp_blog_live_alerts() {
 	}
 	if ($ch) { update_option('cp_bl_down', $st, false); }
 }
-function cp_blog_live_say($txt, $hash) {
-	foreach (cp_blog_alert_to() as $uid) { cp_notify($uid, 'booth_down', $txt, $hash, 'Crazy Booth'); }
+function cp_blog_live_say($txt, $hash, $kind = 'booth_down') {
+	if (function_exists('cp_bn_send')) { cp_bn_send($kind, $txt, $hash, 'Crazy Booth', true); } /* v2.9.433: Beállítások → Szelfigép-értesítések */
+	else { foreach (cp_blog_alert_to() as $uid) { cp_notify($uid, 'booth_down', $txt, $hash, 'Crazy Booth'); } }
 	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_down', 'Szelfigép-riasztás', '', mb_substr($txt, 0, 250)); }
 }
 

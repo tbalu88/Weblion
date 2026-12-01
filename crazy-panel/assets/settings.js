@@ -24,7 +24,7 @@
 		clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove('on'), bad ? 6000 : 3500);
 	}
 	/* v1.79: csoportosítva; az „x:” kezdetűek a WordPress-adminból áthozott oldalak (közös mezőleírásból, settings-x.php) */
-	const SECS = [['me', 'Saját beállításaim', 0], ['-', 'Csapat', 1], ['users', 'Felhasználók', 1], ['vis', 'Láthatóság', 1], ['notif', 'Értesítések', 1],
+	const SECS = [['me', 'Saját beállításaim', 0], ['-', 'Csapat', 1], ['users', 'Felhasználók', 1], ['vis', 'Láthatóság', 1], ['notif', 'Értesítések', 1], ['bn', 'Szelfigép-értesítések', 1],
 		['-', 'Kapcsolatok', 1], ['x:crm', 'Salesmate-kapcsolat', 1], ['panel', 'Salesmate-be írás, hátterek', 1], ['mail', 'Levelezés', 1], ['x:mailimp', 'Postafiók', 1], ['x:gcal', 'Google Naptár', 1], ['x:gdrive', 'Google Drive mentés', 1], ['ai', 'AI', 1], ['x:leadhook', 'Új deal értesítés (Pumble)', 1], ['x:aiuse', 'AI-használat (tokenek)', 1], ['x:bil_KFT', 'Számlázás – Kft.', 1], ['x:bil_EV', 'Számlázás – E.V.', 1],
 		['-', 'Működés', 1], ['x:core', 'Kapacitás, szakaszok', 1], ['x:dp', 'Dinamikus árazás', 1], ['rot', 'Rohadás', 1], ['x:el', 'Kezelői elszámolás', 1], ['x:wl', 'Munkanapló', 1], ['x:portal', 'Ügyfélportál', 1], ['ct', 'Szerződésmodulok', 1], ['cut', 'Átállás', 1],
 		['-', 'Statisztika', 1], ['x:stat', 'Statisztikák', 1], ['x:digest', 'Összesítők', 1], ['wp', 'Tartalék: WordPress', 1]];
@@ -45,7 +45,7 @@
 		S.main.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => { S.sec = b.dataset.sec; try { localStorage.setItem('cpx_set_sec', S.sec); } catch (e) { /* privát mód */ } draw(); }));
 		const box = S.main.querySelector('[data-body]');
 		if (S.sec.indexOf('x:') === 0) { secX(box, S.sec.slice(2)); return; }
-		({ me: secMe, rot: secRot, users: secUsers, vis: secVis, notif: secNotif, mail: secMail, ai: secAi, panel: secPanel, cut: secCut, ct: secCt, wp: secWp })[S.sec](box, d);
+		({ me: secMe, rot: secRot, users: secUsers, vis: secVis, notif: secNotif, bn: secBn, mail: secMail, ai: secAi, panel: secPanel, cut: secCut, ct: secCt, wp: secWp })[S.sec](box, d);
 	}
 	/* mentés: a válasz friss adataival újrarajzol; a meghívó-linket megmutatja */
 	async function save(btn, action, params, after) {
@@ -248,6 +248,26 @@
 			if (personal) { try { const r = await post('cp_set_admin', { sec: 'notif', common: val(box, 'common'), common_clear: val(box, 'common_clear'), users: JSON.stringify(us), test: val(box, 'test') }); if (r.msg) toast(r.msg); } catch (er) { toast(er.message, true); return; } }
 			S.ntpSrc = null;
 			save(btn, 'cp_set_admin', { sec: 'ntprefs', prefs: JSON.stringify(S.ntp), ch: JSON.stringify(S.ntc), hooks: JSON.stringify(hooks) });
+		});
+	}
+	/* ------------------------------------------------------------ v2.9.433: Szelfigép-értesítések – típusonként be/ki, kinek, hova, csak rendezvény alatt; csendes órák */
+	function secBn(box, d) {
+		const N = d.bn;
+		if (!N) { box.innerHTML = '<h2>Szelfigép-értesítések</h2><div class="cpx-empty">Nem érhető el.</div>'; return; }
+		const C = N.cfg, H = N.hooks, ck = (k, on, l) => '<label class="cs-chk"><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + '> ' + l + '</label>';
+		const chanOpt = (k, v) => '<select data-k="bn_' + k + '_chan"><option value="">nincs</option><option value="setup"' + (v === 'setup' ? ' selected' : '') + '>Kitelepülés csatorna' + (H.setup ? '' : ' (nincs webhook)') + '</option><option value="notif"' + (v === 'notif' ? ' selected' : '') + '>Közös értesítési csatorna' + (H.notif ? '' : ' (nincs webhook)') + '</option></select>';
+		box.innerHTML = '<h2>Szelfigép-értesítések</h2><p class="cs-note">Mi, kinek és hova menjen a Crazy Booth gépekről. A kolléga a saját Értesítések-beállításában ezen felül is kikapcsolhatja magának.</p>' +
+			'<div class="cs-card"><h3>Csendes órák</h3>' + sw('bn_q_on', C.quiet.on, 'Csendes órák – ilyenkor csak a panel csengője jelez (telefon és Pumble nem)') +
+			'<div class="cs-row"><span>Ettől</span><input type="time" data-k="bn_q_from" value="' + esc(C.quiet.from) + '"><span>eddig</span><input type="time" data-k="bn_q_to" value="' + esc(C.quiet.to) + '"></div></div>' +
+			N.kinds.map(k => { const c = C.k[k.k]; return '<div class="cs-card cs-bn" data-bn="' + k.k + '">' + sw('bn_' + k.k + '_on', c.on, '<b>' + esc(k.l) + '</b>') + '<p class="cs-muted">' + esc(k.d) + '</p>' +
+				'<label class="cs-lbl">Kinek</label><div class="cs-users">' + N.users.map(u => '<label class="cs-chk"><input type="checkbox" data-bnu="' + k.k + '" value="' + u.id + '"' + (c.to.includes(u.id) ? ' checked' : '') + '> ' + esc(u.n) + '</label>').join('') + '</div>' +
+				'<label class="cs-lbl">Hova</label><div class="cs-row">' + ck('bn_' + k.k + '_b', c.b, 'Csengő a panelben') + ck('bn_' + k.k + '_p', c.p, 'Telefon (push)') + ck('bn_' + k.k + '_u', c.u, 'Személyes Pumble') + '</div>' +
+				'<div class="cs-row"><span>Pumble-csatorna</span>' + chanOpt(k.k, c.chan) + '</div>' + ck('bn_' + k.k + '_ev', c.ev, 'Csak rendezvény alatt (a próbagépek, tesztek nem riasztanak)') + '</div>'; }).join('') +
+			'<div class="cs-bar"><button type="button" class="cpx-btn" data-save>Mentés</button></div>';
+		box.querySelector('[data-save]').addEventListener('click', e => {
+			const o = { quiet: { on: val(box, 'bn_q_on') ? 1 : 0, from: val(box, 'bn_q_from'), to: val(box, 'bn_q_to') }, k: {} };
+			N.kinds.forEach(k => { const g = f => val(box, 'bn_' + k.k + '_' + f); o.k[k.k] = { on: g('on') ? 1 : 0, b: g('b') ? 1 : 0, p: g('p') ? 1 : 0, u: g('u') ? 1 : 0, ev: g('ev') ? 1 : 0, chan: g('chan'), to: [...box.querySelectorAll('[data-bnu="' + k.k + '"]:checked')].map(x => Number(x.value)) }; });
+			save(e.currentTarget, 'cp_set_admin', { sec: 'bn', cfg: JSON.stringify(o) });
 		});
 	}
 	/* ------------------------------------------------------------ levelezés */

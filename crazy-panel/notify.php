@@ -43,7 +43,7 @@ function cp_nt_hook_set($k, $v) { if (function_exists('cp_st_secret_set')) { cp_
 function cp_nt_hook_ok($u) { return (bool) preg_match('#^https://api\.pumble\.com/[A-Za-z0-9/_.\-]+$#', (string) $u); }
 
 /* értesítés egy kollégának. $hash: a panelen belüli cél (pl. „feladatok:12”, „mail:3”). Saját magunknak nem megy. */
-function cp_notify($uid, $kind, $text, $hash, $by_name = null) {
+function cp_notify($uid, $kind, $text, $hash, $by_name = null, $mask = null) {
 	global $wpdb;
 	$uid = (int) $uid;
 	$me = function_exists('cp_pu_current_id') ? (int) cp_pu_current_id() : 0;
@@ -52,6 +52,7 @@ function cp_notify($uid, $kind, $text, $hash, $by_name = null) {
 	if (!$u || empty($u['a'])) { return; }
 	/* v2.9.50: Beállítások → Értesítések – csatornánként (csengő / telefon / Pumble) kapcsolható */
 	$on_b = !function_exists('cp_nt_on') || cp_nt_on($uid, $kind, 'b'); $on_p = !function_exists('cp_nt_on') || cp_nt_on($uid, $kind, 'p'); $on_u = !function_exists('cp_nt_on') || cp_nt_on($uid, $kind, 'u');
+	if (is_array($mask)) { $on_b = $on_b && !empty($mask['b']); $on_p = $on_p && !empty($mask['p']); $on_u = $on_u && !empty($mask['u']); } /* v2.9.433: a Szelfigép-értesítések csatornái */
 	if (!$on_b && !$on_p && !$on_u) { return; }
 	/* v1.86: háttérfolyamatból (pl. beérkező levél) a feladó neve adható meg; különben a bejelentkezett kolléga */
 	$by = $by_name !== null ? (string) $by_name : (function_exists('cp_panel_who') ? cp_panel_who() : '');

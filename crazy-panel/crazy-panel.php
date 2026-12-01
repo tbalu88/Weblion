@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.432');
+define('CP_PANEL_VER', '2.9.433');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -2969,6 +2969,7 @@ function cp_el_gm_alert_run($id, $i) {
 	$inf = cp_el_pumble_info($id, $row);
 	$head = 'Gépprobléma: ' . $inf['who'] . ($inf['when'] !== '' ? ' · ' . $inf['when'] : '');
 	$txt = $head . ' – „' . $gm . '”' . ($gmn !== '' ? ': ' . mb_substr($gmn, 0, 300) : '') . ($inf['meta'] ? ' (' . implode(', ', $inf['meta']) . ')' : '');
+	if (function_exists('cp_bn_send')) { cp_bn_send('el_gm', $txt . ' · Kezelői adatlap: ' . cp_el_link($id), 'elszamolas', 'Kezelői adatlap', true); return; } /* v2.9.433: Beállítások → Szelfigép-értesítések */
 	if (function_exists('cp_notify') && function_exists('cp_wl_owners')) { foreach (cp_wl_owners() as $u) { cp_notify((int) $u['id'], 'el_gm', $txt, 'elszamolas', 'Kezelői adatlap'); } }
 	$o = cp_el_opts();
 	if (trim((string) $o['pumble_url']) !== '') {
@@ -3884,6 +3885,7 @@ function cp_el_img_route() {
 require_once __DIR__ . '/bg-window.php'; /* v2.9.232: háttér 2 órás időablak-szabály */
 require_once __DIR__ . '/booth.php'; /* v2.9.238: Crazy Booth szelfigépek */
 require_once __DIR__ . '/booth-log.php'; /* v2.9.256: gépnapló + riasztás */
+require_once __DIR__ . '/booth-notif.php'; /* v2.9.433: Szelfigép-értesítések (kinek, hova) */
 require_once __DIR__ . '/booth-diag.php';
 require_once __DIR__ . '/iptrace.php'; /* v2.9.420: IDEIGLENES 48 órás kérésszámláló 4 IP-re (tárhely-jelzés) */
 require_once __DIR__ . '/ads-watch.php'; /* v2.9.392: hirdetésfiókok figyelése */
