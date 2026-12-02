@@ -85,6 +85,10 @@
     S.byHevy = new Map(); S.lib.forEach((e) => (e.hevy || []).forEach((h) => S.byHevy.set(hkey(h), e.id)));
   }
   const hkey = (s) => String(s).toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+  /* gyakorlatkép / animáció (saját használat, a felhasználó döntése 2026-12-02): közvetlenül a forrásrepóból töltve, nem a mi szerverünkről */
+  const GIF_BASE = 'https://raw.githubusercontent.com/Rippy1911/anatome/main/api/public/gifs/';
+  const exImg = (id) => { const e = S.byId.get(id); return e && e.img ? GIF_BASE + encodeURIComponent(e.img) + '.gif' : ''; };
+  const thumb = (id, cls = 'thumb') => { const u = exImg(id); return u ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async">` : `<span class="${cls} none">${I.lift}</span>`; };
   const exName = (id) => (S.byId.get(id) || {}).name || id;
   const exTrack = (id) => (S.byId.get(id) || {}).tracking || 'sulyism';
 
@@ -288,7 +292,7 @@
       const fields = t === 'tavido' ? f('d', num(s.d), 1, p ? num(p.d) : '') + f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : t === 'ido' ? f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : f('w', num(s.w), 1, p ? num(p.w) : '0') + f('r', s.r == null ? '' : s.r, 0, repsPh(s) || (p && p.r != null ? String(p.r) : ''));
       return `<div class="sr ${one ? 'one' : ''} ${s.done ? 'done' : ''}"><button class="no ${s.k !== 'normal' ? 'k ' + s.k : ''}" data-act="kind" data-i="${i}" aria-label="Sorozat ${label}, típus">${label}</button><span class="prev">${esc(p ? setText(p, t) : '–')}</span>${fields}<button class="chk" data-act="done" data-i="${i}" aria-label="${s.done ? 'Kész' : 'Megjelölés készként'}">${I.chk}</button></div>`;
     }).join('');
-    return `<section class="ex"><div class="ex-h"><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-key="${esc(key)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
+    return `<section class="ex"><div class="ex-h"><button class="tbtn" data-act="exgif" data-ex="${esc(ex)}" aria-label="${esc(exName(ex))} – mozgás">${thumb(ex)}</button><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-key="${esc(key)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
       <div class="ex-tools"><button class="pill" data-act="exrest" data-key="${esc(key)}">${I.timer}<span>Pihenő: ${esc(restLabel(rest))}</span></button><button class="pill" data-act="exnote" data-key="${esc(key)}">${I.note}<span>${note ? 'Jegyzet' : 'Jegyzet +'}</span></button></div>
       ${note ? `<p class="ex-note" data-act="exnote" data-key="${esc(key)}">${esc(note)}</p>` : ''}
       <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c}</span>`).join('')}<span class="hc">${I.chk}</span></div>${rows}</div>
@@ -369,7 +373,7 @@
     function draw() {
       const s = fold(q.value);
       const l = S.lib.filter((e) => (!muscle || e.primary === muscle || (e.secondary || []).includes(muscle)) && (!s || fold(e.name).includes(s) || (e.hevy || []).some((h) => fold(h).includes(s))));
-      $('[data-res]', m).innerHTML = l.length ? l.map((e) => `<button class="row" data-ex="${esc(e.id)}"><div class="grow"><div>${esc(e.name)}</div><div class="s" style="font-size:14px">${esc((MUSCLE[e.primary] || '') + ' · ' + (EQUIP[e.equipment] || ''))}</div></div></button>`).join('') : '<p class="note" style="padding:16px">Nincs találat.</p>';
+      $('[data-res]', m).innerHTML = l.length ? l.map((e) => `<button class="row" data-ex="${esc(e.id)}">${thumb(e.id, 'thumb sm')}<div class="grow"><div>${esc(e.name)}</div><div class="s" style="font-size:14px">${esc((MUSCLE[e.primary] || '') + ' · ' + (EQUIP[e.equipment] || ''))}</div></div></button>`).join('') : '<p class="note" style="padding:16px">Nincs találat.</p>';
     }
     q.addEventListener('input', draw); draw();
   }
@@ -389,6 +393,8 @@
       case 'del-workout': actionSheet('Törlöd ezt az edzést?', [{ label: 'Edzés törlése', danger: true, run: () => { const d = S.docs.get(t.dataset.id); d.deleted = true; save(d); S.view = null; render(); } }]); break;
       case 'import': $('[data-file]').click(); break;
       case 'pick': picker(); break;
+      case 'exgif': { const ex = t.dataset.ex, e = S.byId.get(ex) || {}, u = exImg(ex);
+        sheet(exName(ex), `<div class="pane-b"><div class="gifbig">${u ? `<img src="${esc(u)}" alt="${esc(exName(ex))} – mozgás">` : `<p class="note">Ehhez a gyakorlathoz nincs kép.</p>`}</div><p class="note">${esc([MUSCLE[e.primary], ...(e.secondary || []).map((m) => MUSCLE[m])].filter(Boolean).join(' · '))}${e.equipment ? ' · ' + esc(EQUIP[e.equipment]) : ''}</p></div>`); break; }
       case 'timer': actionSheet('Pihenőidő indítása', [60, 90, 120, 150, 180, 240].map((v) => ({ label: restLabel(v), run: () => startRest(v) })).concat(S.rest ? [{ label: 'Pihenő leállítása', danger: true, run: stopRest }] : [])); break;
       case 'exrest': { const key = t.dataset.key; const s0 = w.sets.find((s) => bkey(s) === key); const ex = s0.ex; const cur = restOf(w, s0);
         /* a beállítás a gyakorlaté (a következő edzéseken is), és erre az edzésre a blokké */

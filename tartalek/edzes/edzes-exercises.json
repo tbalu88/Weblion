@@ -8,7 +8,8 @@
 "primary": "vadli",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Calf_Press"
 },
 {
 "id": "ferde_nyomas_kezi",
@@ -22,7 +23,8 @@
 "tricepsz"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Incline_Dumbbell_Press"
 },
 {
 "id": "oldalemeles_gep",
@@ -33,7 +35,8 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Side_Lateral_Raise"
 },
 {
 "id": "ulo_evezes_rud",
@@ -46,7 +49,8 @@
 "bicepsz"
 ],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Seated_Cable_Rows"
 },
 {
 "id": "mellrepules_gep",
@@ -61,7 +65,8 @@
 "vall"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Butterfly"
 },
 {
 "id": "arnold_nyomas",
@@ -74,7 +79,8 @@
 "tricepsz"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Arnold_Dumbbell_Press"
 },
 {
 "id": "labnyujtas_gep",
@@ -85,7 +91,8 @@
 "primary": "comb_elso",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Leg_Extensions"
 },
 {
 "id": "tricepsz_letolas",
@@ -96,7 +103,8 @@
 "primary": "tricepsz",
 "secondary": [],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Triceps_Pushdown"
 },
 {
 "id": "mellnyomas_gep",
@@ -110,7 +118,8 @@
 "vall"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Leverage_Chest_Press"
 },
 {
 "id": "huzodzkodas",
@@ -123,7 +132,8 @@
 "bicepsz"
 ],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Pullups"
 },
 {
 "id": "vallnyomas_gep",
@@ -136,7 +146,8 @@
 "tricepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Machine_Shoulder_Military_Press"
 },
 {
 "id": "hatso_vall_gep",
@@ -149,7 +160,8 @@
 "hat"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Reverse_Machine_Flyes"
 },
 {
 "id": "ulo_evezes_v",
@@ -162,7 +174,8 @@
 "bicepsz"
 ],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Seated_Cable_Rows"
 },
 {
 "id": "lehuzas_csiga",
@@ -175,7 +188,8 @@
 "bicepsz"
 ],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Wide-Grip_Lat_Pulldown"
 },
 {
 "id": "tolodzkodas",
@@ -189,7 +203,8 @@
 "vall"
 ],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Dips_-_Chest_Version"
 },
 {
 "id": "eloreemeles_kezi",
@@ -200,7 +215,8 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Front_Dumbbell_Raise"
 },
 {
 "id": "tricepsz_kotel",
@@ -211,7 +227,8 @@
 "primary": "tricepsz",
 "secondary": [],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Triceps_Pushdown_-_Rope_Attachment"
 },
 {
 "id": "scott_gep",
@@ -222,7 +239,8 @@
 "primary": "bicepsz",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Machine_Preacher_Curls"
 },
 {
 "id": "hatnyujtas_sulyos",
@@ -236,7 +254,8 @@
 "comb_hatso"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Hyperextensions_Back_Extensions"
 },
 {
 "id": "huzodzkodas_segitett",
@@ -249,7 +268,8 @@
 "bicepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Band_Assisted_Pull-Up"
 },
 {
 "id": "vallnyomas_kezi",
@@ -262,7 +282,8 @@
 "tricepsz"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dumbbell_Shoulder_Press"
 },
 {
 "id": "oldalemeles_csiga_egykar",
@@ -273,7 +294,8 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Cable_Seated_Lateral_Raise"
 },
 {
 "id": "fekvenyomas",
@@ -287,7 +309,8 @@
 "vall"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Barbell_Bench_Press_-_Medium_Grip"
 },
 {
 "id": "hack_guggolas",
@@ -300,7 +323,8 @@
 "farizom"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Hack_Squat"
 },
 {
 "id": "kalapacs_kezi",
@@ -313,7 +337,8 @@
 "alkar"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Hammer_Curls"
 },
 {
 "id": "kerekpar",
@@ -324,7 +349,8 @@
 "primary": "kardio",
 "secondary": [],
 "equipment": "gep",
-"tracking": "tavido"
+"tracking": "tavido",
+"img": "Bicycling_Stationary"
 },
 {
 "id": "hatnyujtas",
@@ -337,7 +363,8 @@
 "farizom"
 ],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Hyperextensions_Back_Extensions"
 },
 {
 "id": "ferde_bicepsz_kezi",
@@ -348,7 +375,8 @@
 "primary": "bicepsz",
 "secondary": [],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Incline_Dumbbell_Curl"
 },
 {
 "id": "tolodzkodas_sulyos",
@@ -362,7 +390,8 @@
 "vall"
 ],
 "equipment": "sajat_testsuly",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dips_-_Chest_Version"
 },
 {
 "id": "oldalemeles_ulo_kezi",
@@ -373,7 +402,8 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Seated_Side_Lateral_Raise"
 },
 {
 "id": "oldalemeles_kezi",
@@ -384,7 +414,8 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Side_Lateral_Raise"
 },
 {
 "id": "ez_bicepsz",
@@ -395,7 +426,8 @@
 "primary": "bicepsz",
 "secondary": [],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "EZ-Bar_Curl"
 },
 {
 "id": "futopad",
@@ -406,7 +438,8 @@
 "primary": "kardio",
 "secondary": [],
 "equipment": "gep",
-"tracking": "tavido"
+"tracking": "tavido",
+"img": "Running_Treadmill"
 },
 {
 "id": "fej_mogotti_tricepsz_csiga",
@@ -417,7 +450,8 @@
 "primary": "tricepsz",
 "secondary": [],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Cable_Rope_Overhead_Triceps_Extension"
 },
 {
 "id": "lehuzas_szuk",
@@ -430,7 +464,8 @@
 "bicepsz"
 ],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Close-Grip_Front_Lat_Pulldown"
 },
 {
 "id": "plank",
@@ -441,7 +476,8 @@
 "primary": "has",
 "secondary": [],
 "equipment": "sajat_testsuly",
-"tracking": "ido"
+"tracking": "ido",
+"img": "Plank"
 },
 {
 "id": "eloreemeles_tarcsa",
@@ -452,7 +488,8 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Front_Plate_Raise"
 },
 {
 "id": "ferde_nyomas_rud",
@@ -466,7 +503,8 @@
 "tricepsz"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Barbell_Incline_Bench_Press_-_Medium_Grip"
 },
 {
 "id": "allo_vallnyomas_rud",
@@ -479,7 +517,8 @@
 "tricepsz"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Standing_Military_Press"
 },
 {
 "id": "pullover_kezi",
@@ -492,7 +531,8 @@
 "mell"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Bent-Arm_Dumbbell_Pullover"
 },
 {
 "id": "evezogep",
@@ -505,7 +545,8 @@
 "hat"
 ],
 "equipment": "gep",
-"tracking": "tavido"
+"tracking": "tavido",
+"img": "Rowing_Stationary"
 },
 {
 "id": "fekvo_combhajlitas",
@@ -516,7 +557,8 @@
 "primary": "comb_hatso",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Lying_Leg_Curls"
 },
 {
 "id": "labemeles_korlat",
@@ -527,7 +569,8 @@
 "primary": "has",
 "secondary": [],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Knee_Hip_Raise_On_Parallel_Bars"
 },
 {
 "id": "lehuzas_gep",
@@ -540,7 +583,8 @@
 "bicepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Full_Range-Of-Motion_Lat_Pulldown"
 },
 {
 "id": "tolodzkodo_gep",
@@ -553,7 +597,8 @@
 "mell"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dip_Machine"
 },
 {
 "id": "keresztbehuzas_csiga",
@@ -564,7 +609,8 @@
 "primary": "mell",
 "secondary": [],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Cable_Crossover"
 },
 {
 "id": "bicepsz_gep",
@@ -575,7 +621,8 @@
 "primary": "bicepsz",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Machine_Bicep_Curl"
 },
 {
 "id": "fekvenyomas_kezi",
@@ -589,7 +636,8 @@
 "vall"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dumbbell_Bench_Press"
 },
 {
 "id": "mellrepules_kezi",
@@ -600,7 +648,8 @@
 "primary": "mell",
 "secondary": [],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dumbbell_Flyes"
 },
 {
 "id": "egykezes_evezes",
@@ -613,7 +662,8 @@
 "bicepsz"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "One-Arm_Dumbbell_Row"
 },
 {
 "id": "labtolas_vizszintes",
@@ -626,7 +676,8 @@
 "farizom"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Leg_Press"
 },
 {
 "id": "labtolas_fuggoleges",
@@ -639,7 +690,8 @@
 "farizom"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Leg_Press"
 },
 {
 "id": "egykezes_tricepsz_kezi",
@@ -650,7 +702,8 @@
 "primary": "tricepsz",
 "secondary": [],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dumbbell_One-Arm_Triceps_Extension"
 },
 {
 "id": "tolodzkodas_segitett",
@@ -663,7 +716,8 @@
 "mell"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dip_Machine"
 },
 {
 "id": "labtolas",
@@ -676,7 +730,8 @@
 "farizom"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Leg_Press"
 },
 {
 "id": "kalapacs_csiga",
@@ -689,7 +744,8 @@
 "alkar"
 ],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Cable_Hammer_Curls_-_Rope_Attachment"
 },
 {
 "id": "around_the_world",
@@ -702,7 +758,8 @@
 "vall"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Around_The_Worlds"
 },
 {
 "id": "iso_mellnyomas_gep",
@@ -715,7 +772,8 @@
 "tricepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Leverage_Chest_Press"
 },
 {
 "id": "ferde_nyomas_smith",
@@ -729,7 +787,8 @@
 "tricepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Smith_Machine_Incline_Bench_Press"
 },
 {
 "id": "fekvenyomas_smith",
@@ -742,7 +801,8 @@
 "tricepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Smith_Machine_Bench_Press"
 },
 {
 "id": "bicepsz_kotel",
@@ -755,7 +815,8 @@
 "alkar"
 ],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Cable_Hammer_Curls_-_Rope_Attachment"
 },
 {
 "id": "bicepsz_kezi",
@@ -766,7 +827,8 @@
 "primary": "bicepsz",
 "secondary": [],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dumbbell_Bicep_Curl"
 },
 {
 "id": "ulo_evezes_gep",
@@ -779,7 +841,8 @@
 "bicepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Seated_Cable_Rows"
 },
 {
 "id": "csipo_tavolitas",
@@ -790,7 +853,8 @@
 "primary": "farizom",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Thigh_Abductor"
 },
 {
 "id": "ulo_combhajlitas",
@@ -801,7 +865,8 @@
 "primary": "comb_hatso",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Seated_Leg_Curl"
 },
 {
 "id": "csuklo_nyujtas",
@@ -812,7 +877,8 @@
 "primary": "alkar",
 "secondary": [],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Palms-Down_Wrist_Curl_Over_A_Bench"
 },
 {
 "id": "fuggeszkedes",
@@ -838,7 +904,8 @@
 "vall"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dumbbell_Incline_Row"
 },
 {
 "id": "face_pull",
@@ -851,7 +918,8 @@
 "hat"
 ],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Face_Pull"
 },
 {
 "id": "terdemeles_korlat",
@@ -862,7 +930,8 @@
 "primary": "has",
 "secondary": [],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Knee_Hip_Raise_On_Parallel_Bars"
 },
 {
 "id": "haspres_gep",
@@ -873,7 +942,8 @@
 "primary": "has",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Ab_Crunch_Machine"
 },
 {
 "id": "bicepsz_csiga",
@@ -884,7 +954,8 @@
 "primary": "bicepsz",
 "secondary": [],
 "equipment": "csiga",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Standing_Biceps_Cable_Curl"
 },
 {
 "id": "ferde_kalapacs_kezi",
@@ -897,7 +968,8 @@
 "alkar"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Incline_Hammer_Curls"
 },
 {
 "id": "huzodzkodas_sulyos",
@@ -910,7 +982,8 @@
 "bicepsz"
 ],
 "equipment": "sajat_testsuly",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Weighted_Pull_Ups"
 },
 {
 "id": "dontott_evezes_kezi",
@@ -923,7 +996,8 @@
 "bicepsz"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Bent_Over_Two-Dumbbell_Row"
 },
 {
 "id": "scott_rud",
@@ -934,7 +1008,8 @@
 "primary": "bicepsz",
 "secondary": [],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Preacher_Curl"
 },
 {
 "id": "homlokra_engedes",
@@ -945,7 +1020,8 @@
 "primary": "tricepsz",
 "secondary": [],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "EZ-Bar_Skullcrusher"
 },
 {
 "id": "kubai_nyomas",
@@ -956,7 +1032,8 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Cuban_Press"
 },
 {
 "id": "allo_evezes_rud",
@@ -969,7 +1046,8 @@
 "hat"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Upright_Barbell_Row"
 },
 {
 "id": "forditott_bicepsz_rud",
@@ -982,7 +1060,8 @@
 "bicepsz"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Reverse_Barbell_Curl"
 },
 {
 "id": "keresztbe_kalapacs",
@@ -995,7 +1074,8 @@
 "alkar"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Cross_Body_Hammer_Curl"
 },
 {
 "id": "bemelegites",
@@ -1019,7 +1099,8 @@
 "bicepsz"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Bent_Over_Barbell_Row"
 },
 {
 "id": "fuggo_labemeles",
@@ -1030,7 +1111,8 @@
 "primary": "has",
 "secondary": [],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Hanging_Leg_Raise"
 },
 {
 "id": "nyujtas",
@@ -1055,7 +1137,8 @@
 "comb_hatso"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Barbell_Squat"
 },
 {
 "id": "felhuzas_rud",
@@ -1069,7 +1152,8 @@
 "farizom"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Barbell_Deadlift"
 },
 {
 "id": "roman_felhuzas",
@@ -1083,7 +1167,8 @@
 "hat"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Romanian_Deadlift"
 },
 {
 "id": "kitores_kezi",
@@ -1096,7 +1181,8 @@
 "farizom"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Dumbbell_Lunges"
 },
 {
 "id": "bolgar_guggolas",
@@ -1109,7 +1195,8 @@
 "farizom"
 ],
 "equipment": "kezisulyzo",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Split_Squats"
 },
 {
 "id": "csipoemeles_rud",
@@ -1122,7 +1209,8 @@
 "comb_hatso"
 ],
 "equipment": "rud",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Barbell_Hip_Thrust"
 },
 {
 "id": "vadli_allo_gep",
@@ -1133,7 +1221,8 @@
 "primary": "vadli",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "Standing_Calf_Raises"
 },
 {
 "id": "fekvotamasz",
@@ -1146,7 +1235,8 @@
 "tricepsz"
 ],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Pushups"
 },
 {
 "id": "haspres",
@@ -1157,7 +1247,8 @@
 "primary": "has",
 "secondary": [],
 "equipment": "sajat_testsuly",
-"tracking": "ism"
+"tracking": "ism",
+"img": "Crunches"
 },
 {
 "id": "kettlebell_lendites",
@@ -1170,6 +1261,7 @@
 "comb_hatso"
 ],
 "equipment": "kettlebell",
-"tracking": "sulyism"
+"tracking": "sulyism",
+"img": "One-Arm_Kettlebell_Swings"
 }
 ]

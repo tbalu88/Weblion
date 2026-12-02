@@ -8,11 +8,16 @@ self.addEventListener('install', (e) => {
 });
 
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('edzes-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('edzes-') && k !== CACHE && k !== 'edzes-gif').map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
+  /* gyakorlatanimációk (másik címről): egyszer letöltve a telefonon maradnak, offline is */
+  if (e.request.method === 'GET' && u.hostname === 'raw.githubusercontent.com' && u.pathname.endsWith('.gif')) {
+    e.respondWith(caches.open('edzes-gif').then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; }))));
+    return;
+  }
   if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith('/edzes/') || u.pathname === '/edzes/nonce' || u.pathname === '/edzes/sw') return;
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then((r) => {

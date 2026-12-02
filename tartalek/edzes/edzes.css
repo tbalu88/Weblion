@@ -159,3 +159,12 @@ button.row:active, .row[role="button"]:active { background: var(--fill); }
 .sync i { width: 7px; height: 7px; border-radius: 50%; background: var(--text3); display: inline-block; }
 .sync.ok i { background: var(--accent); }
 .sync.err i { background: var(--danger); }
+
+/* gyakorlatképek */
+.tbtn { flex: none; border-radius: 50%; }
+.thumb { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: #fff; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.thumb.sm { width: 40px; height: 40px; }
+.thumb.none { background: var(--fill); color: var(--text3); }
+.thumb.none svg { width: 22px; height: 22px; }
+.gifbig { background: #fff; border-radius: 14px; overflow: hidden; display: flex; justify-content: center; }
+.gifbig img { width: 100%; max-width: 520px; height: auto; display: block; }
