@@ -191,7 +191,16 @@
       lvDetach($('[data-lvimg]'));
       B.log('exponálási hiba – ' + (isBusy ? 'a kamera foglalt, újrapróbálás' : 'kamera újracsatlakoztatása') + ': ' + e.message); pose('Egy pillanat, a kamera újracsatlakozik…');
       const lvBad = /invalid status/i.test(e.message);   /* élőkép-exponálás elutasítva – nem kell újracsatlakozás */
-      try { if (!isBusy && !lvBad) await call(B.camReset); await wait(isBusy ? 3000 : 2500); r = await call(B.capture); B.log((isBusy ? 'várakozás' : 'újracsatlakozás') + ' után az exponálás sikerült'); }
+      try {
+        if (!isBusy && !lvBad) await call(B.camReset); await wait(isBusy ? 3000 : 2500);
+        try { r = await call(B.capture); }
+        catch (e3) {
+          /* 2026-12-02: a kamera másodszor is foglalt (Nikon: sikertelen élességállítás után) → újracsatlakozás és egy utolsó próba */
+          if (!isBusy || !/busy|foglalt|még tart/i.test(e3.message)) throw e3;
+          B.log('a kamera másodszor is foglalt – újracsatlakozás'); await call(B.camReset); await wait(2500); r = await call(B.capture);
+        }
+        B.log((isBusy ? 'várakozás' : 'újracsatlakozás') + ' után az exponálás sikerült');
+      }
       catch (e2) {
         S.camBadAt = Date.now();
         const pr = B.procs ? await call(B.procs).catch(() => null) : null;
@@ -312,7 +321,8 @@
       S.pool = pool; S.pick = take > n; S.shots = S.pick ? [pool[0]] : pool.slice();
       review();
     } catch (e) {
-      await liveOff().catch(() => {});
+      /* 2026-12-02: a foglalt kamera az élőkép-leállításra nem felelt → a képernyő az élőképen ragadt („kifagyott”); legfeljebb 3 mp-et várunk */
+      await Promise.race([liveOff().catch(() => {}), sleep(3000)]);
       $('[data-cd]').textContent = ''; $('[data-shotno]').textContent = ''; pose('');
       show('start'); S.guestPre = null;
       if (!(e instanceof Cancel)) err(e.message);
@@ -327,7 +337,7 @@
       const img = await shoot(S.mode); await liveOff();
       S.pool[i] = img; S.shots[i] = img; S.retakes = (S.retakes || 0) + 1;
       review(true);
-    } catch (e) { await liveOff().catch(() => {}); pose(''); show('review'); if (!(e instanceof Cancel)) err(e.message); idle(); }
+    } catch (e) { await Promise.race([liveOff().catch(() => {}), sleep(3000)]); pose(''); show('review'); if (!(e instanceof Cancel)) err(e.message); idle(); }
     finally { S.busy = false; S.cancel = false; $('[data-shotno]').textContent = ''; }
   }
   function thumbs() {

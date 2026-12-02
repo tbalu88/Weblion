@@ -178,6 +178,8 @@ function make(o) {
       const f = path.join(tdir, deal + '.png');
       try {
         const j = await api('/template?deal=' + encodeURIComponent(deal));
+        /* 0.20.6: csonka / hibás válasz (gyenge net) ≠ „nincs sablon” – ilyenkor a helyi másolat marad (eddig törlődött) */
+        if (!j || j.ok !== true || !('template' in j)) throw new Error('A panel válasza hiányos (gyenge net?)');
         if (j.template && j.template.png) { fs.writeFileSync(f, Buffer.from(j.template.png.split(',')[1], 'base64')); return { png: j.template.png, name: j.template.name, cached: false }; }
         if (fs.existsSync(f)) fs.unlinkSync(f);
         return null;
