@@ -452,7 +452,12 @@ function cp_gcal_diff_run($from, $to, $force) {
 		$no = function ($v) { return (bool) preg_match('/^(nincs|nem|nem kell|-|–)$/u', cp_gcal_norm($v) === '' ? '-' : mb_strtolower(trim((string) $v))); };
 		$unk = function ($v) { $t = trim((string) $v); return $t === '' || (bool) preg_match('/^\?+$/', $t) || cp_gcal_norm($t) === 'meg nem tudom'; };
 		if (!empty($P['album']) && !$same($P['album'], (string) $d['album']) && !($no($P['album']) && $no((string) $d['album']))) { $add('other', trim((string) $d['album']) === '' ? 'Album csak a naptárban' : 'Album eltér', $P['album'], (string) $d['album']); }
-		if (!empty($P['bg']) && !$unk($P['bg']) && !$same($P['bg'], (string) $d['background'])) { $add('other', trim((string) $d['background']) === '' ? 'Háttér csak a naptárban' : 'Háttér eltér', $P['bg'], (string) $d['background']); }
+		/* v2.9.438: a háttér a deal mezőjéből, ha üres, az ügyfél portálon választott hátteréből; ha a naptárban nincs háttér, az is eltérés */
+		$pb = ''; if (trim((string) $d['background']) === '' && function_exists('cp_portal_get_by_deal') && ($pp = cp_portal_get_by_deal((string) $d['id']))) { $aa = cp_portal_answers($pp->id); $pb = isset($aa['background']) && is_string($aa['background']) ? trim($aa['background']) : ''; }
+		$pbg = trim((string) $d['background']) !== '' ? trim((string) $d['background']) : $pb; $pbl = $pb !== '' ? $pb . ' (az ügyfél választása a portálon)' : $pbg; if ($unk($pbg)) { $pbg = ''; }
+		$cbg = !empty($P['bg']) && !$unk($P['bg']) ? (string) $P['bg'] : '';
+		if ($cbg !== '' && !$same($cbg, $pbg)) { $add('other', $pbg === '' ? 'Háttér csak a naptárban' : 'Háttér eltér', $cbg, $pbg === '' ? '' : $pbl); }
+		elseif ($cbg === '' && $pbg !== '') { $add('other', 'Háttér nincs a naptárban', '–', $pbl); }
 		/* Rendezvényinfó a kezelőnek (új mezők) – átvehető */
 		$FL = function_exists('cp_dinfo_fields') ? cp_dinfo_fields() : array();
 		foreach ($FL as $fk => $fx) { if (!empty($P[$fk]) && trim((string) ($di[$fk] ?? '')) !== trim((string) $P[$fk])) { $add('info', $fx[0] . (trim((string) ($di[$fk] ?? '')) === '' ? ' – csak a naptárban' : ' – eltér'), $P[$fk], (string) ($di[$fk] ?? ''), $fk); } }
