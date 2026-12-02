@@ -300,12 +300,12 @@ function cg_page($kind, $ev, $data) {
 		if (!empty($data['bad'])) { echo '<p class="mu" style="color:#C2392F">Hibás jelszó – próbáld újra.</p>'; }
 		echo '<button class="btn" style="width:100%;border:0;cursor:pointer">Megnyitás</button></form>';
 	} elseif ($kind === 'photo') {
-		echo '<a class="back" href="' . esc_url(home_url('/galeria/' . $ev . '/')) . '">← Vissza a galériába</a>'; /* 2026-11-28 */
+		/* 2026-12-02: a QR-kódos fotóoldal csak az adott képet mutatja – nincs link a rendezvény többi fotójára (a felhasználó kérése) */
 		if (preg_match('/\.(mp4|webm)$/', $data->file)) { echo '<video class="big" src="' . esc_url($u . $data->file) . '"' . (is_file(cg_dir() . '/' . $ev . '/' . $data->photo . '.jpg') ? ' poster="' . esc_url($u . $data->photo . '.jpg') . '"' : '') . ' controls autoplay muted playsinline id="v1"></video>'
 			. '<button type="button" class="btn ghost rp" id="rp" hidden onclick="var v=document.getElementById(\'v1\');v.currentTime=0;v.play();this.hidden=true">↻ Újrajátszás</button>'
 			. '<script>(function(){var v=document.getElementById("v1"),b=document.getElementById("rp");if(v&&b){v.addEventListener("ended",function(){b.hidden=false});v.addEventListener("play",function(){b.hidden=true})}})();</script>'; } /* 2026-11-28: egyszeri lejátszás + újrajátszás gomb */
 		else { echo '<img class="big" src="' . esc_url($u . $data->file) . '" alt="A fotód">'; }
-		echo '<a class="btn" href="?dl=1">Letöltés</a><a class="btn ghost" href="' . esc_url(home_url('/galeria/' . $ev . '/')) . '">A rendezvény összes fotója</a>';
+		echo '<a class="btn" href="?dl=1">Letöltés</a>';
 		echo '<p class="mu">Tipp: telefonon a képet hosszan nyomva is elmentheted.</p>';
 	} elseif ($kind === 'wait') {
 		echo '<h1>A fotód úton van…</h1><p class="mu">A kép feltöltése folyamatban – ez az oldal magától frissül. Ha a helyszínen gyenge a net, pár perc is lehet.</p>';
