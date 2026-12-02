@@ -224,3 +224,11 @@ button.row:active, .row[role="button"]:active { background: var(--fill); }
 }
 .kgi { display: inline-flex; vertical-align: -3px; margin-right: 4px; }
 .kgi svg { width: 16px; height: 16px; }
+
+/* ===== App-héj (2026-12-02): az oldal maga nem görög – iOS-en kezdőképernyőről indítva a billentyűzet bezárása után
+   a görgetett oldal feltolva maradt (alul üres sáv, a felső gombok koppintása elcsúszott). Csak a középső rész görög. ===== */
+html, body { height: 100%; overflow: hidden; }
+#app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+#app > .top { position: relative; flex: none; top: auto; }
+#app > main.view { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: 24px; }
+#app > .tabs { position: relative; flex: none; }

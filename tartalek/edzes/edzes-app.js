@@ -505,14 +505,14 @@
   /* ---------- események */
   app.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab],[data-act]'); if (!t || t.disabled) return;
-    if (t.dataset.tab) { S.tab = t.dataset.tab; S.view = null; render(); window.scrollTo(0, 0); return; }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; S.view = null; render();  return; }
     const a = t.dataset.act, w = S.open ? S.docs.get(S.open) : null, i = t.dataset.i != null ? +t.dataset.i : -1;
     switch (a) {
       case 'new': newWorkout(null); break;
       case 'resume': S.open = active().id; render(); break;
       case 'repeat': newWorkout(S.docs.get(t.dataset.id)); break;
       case 'routine': startRoutine(S.docs.get(t.dataset.id)); break;
-      case 'detail': S.view = t.dataset.id; render(); window.scrollTo(0, 0); break;
+      case 'detail': S.view = t.dataset.id; render();  break;
       case 'back': S.view = null; render(); break;
       case 'del-workout': actionSheet('Törlöd ezt az edzést?', [{ label: 'Edzés törlése', danger: true, run: () => { const d = S.docs.get(t.dataset.id); d.deleted = true; save(d); S.view = null; render(); } }]); break;
       case 'import': $('[data-file]').click(); break;
@@ -565,6 +565,8 @@
     if (e.key !== 'Enter' || !e.target.matches('input')) return;
     e.preventDefault(); const all = [...app.querySelectorAll('input')]; const n = all[all.indexOf(e.target) + 1]; if (n) n.focus(); else e.target.blur();
   });
+  /* iOS (kezdőképernyőről): a billentyűzet bezárása után a nézet visszaállítása */
+  document.addEventListener('focusout', () => setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) window.scrollTo(0, 0); }, 80));
   window.addEventListener('online', () => sync());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
   setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
