@@ -257,19 +257,18 @@
   /* ---------- futó edzés */
   function renderWorkout() {
     const w = S.docs.get(S.open); if (!w) { S.open = null; render(); return; }
-    const exs = blocks(w); const keep = ($('.sheet') || {}).scrollTop || 0;
+    const exs = blocks(w); const keep = ($('.sheet-b') || {}).scrollTop || 0;
     app.innerHTML = `<div class="sheet">
       <header class="top wtop"><button class="round" data-act="wmenu" aria-label="Lehetőségek">${I.down}</button>
         <div class="wtitle">Rögzítés</div>
-        <button class="round" data-act="timer" aria-label="Pihenőidő indítása">${I.timer}</button><button class="btn solid finish" data-act="finish" ${w.sets.some((s) => s.done) ? '' : 'disabled'}>Befejezés</button></header>
+        <button class="round" data-act="timer" aria-label="Pihenőidő indítása">${I.timer}</button><button class="btn solid finish" data-act="finish">Befejezés</button></header><div class="sheet-b">
       <div class="sum" data-sum>${sumHtml(w)}</div>
       <main class="view" style="padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))">
-        <input class="title-in" value="${esc(w.title)}" data-title aria-label="Edzés neve" enterkeyhint="done">
         ${exs.map((k) => exBlock(w, k)).join('')}
         <div class="group"><div class="list"><button class="row primary-row" data-act="pick">${I.plus}<span>Gyakorlat hozzáadása</span></button></div></div>
-      </main></div>`;
+      </main></div></div>`;
     if (!$('.rest') && S.rest) document.body.insertAdjacentHTML('beforeend', restBar());
-    $('.sheet').scrollTop = keep;
+    $('.sheet-b').scrollTop = keep;
   }
 
   function sumHtml(w) {
@@ -293,7 +292,7 @@
       return `<div class="sr ${one ? 'one' : ''} ${s.done ? 'done' : ''}"><button class="no ${s.k !== 'normal' ? 'k ' + s.k : ''}" data-act="kind" data-i="${i}" aria-label="Sorozat ${label}, típus">${label}</button><span class="prev">${esc(p ? setText(p, t) : '–')}</span>${fields}<button class="chk" data-act="done" data-i="${i}" aria-label="${s.done ? 'Kész' : 'Megjelölés készként'}">${I.chk}</button></div>`;
     }).join('');
     return `<section class="ex"><div class="ex-h"><button class="tbtn" data-act="exgif" data-ex="${esc(ex)}" aria-label="${esc(exName(ex))} – mozgás">${thumb(ex)}</button><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-key="${esc(key)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
-      <div class="ex-tools"><button class="pill" data-act="exrest" data-key="${esc(key)}">${I.timer}<span>Pihenő: ${esc(restLabel(rest))}</span></button><button class="pill" data-act="exnote" data-key="${esc(key)}">${I.note}<span>${note ? 'Jegyzet' : 'Jegyzet +'}</span></button></div>
+      <div class="ex-tools"><button class="pill" data-act="exrest" data-key="${esc(key)}">${I.timer}<span>Pihenő: ${esc(restLabel(rest))}</span></button><button class="pill" data-act="exnote" data-key="${esc(key)}">${I.note}<span>Jegyzet</span></button></div>
       ${note ? `<p class="ex-note" data-act="exnote" data-key="${esc(key)}">${esc(note)}</p>` : ''}
       <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c}</span>`).join('')}<span class="hc">${I.chk}</span></div>${rows}</div>
       <button class="add-set" data-act="addset" data-key="${esc(key)}">${I.plus}<span>Sorozat hozzáadása</span></button></section>`;
@@ -413,7 +412,8 @@
       case 'kind': actionSheet('Sorozat típusa', [['normal', 'Normál'], ['warmup', 'Bemelegítő'], ['dropset', 'Drop'], ['failure', 'Bukásig']].map(([k, l]) => ({ label: l, run: () => { w.sets[i].k = k; save(w); renderWorkout(); } })).concat([{ label: 'Sorozat törlése', danger: true, run: () => { w.sets.splice(i, 1); save(w); renderWorkout(); } }])); break;
       case 'exmenu': { const key = t.dataset.key; actionSheet(exName(w.sets.find((s) => bkey(s) === key).ex), [{ label: 'Gyakorlat törlése az edzésből', danger: true, run: () => { w.sets = w.sets.filter((s) => bkey(s) !== key); save(w); renderWorkout(); } }]); break; }
       case 'wmenu': actionSheet('Edzés', [{ label: 'Bezárás (folytatom később)', run: () => { S.open = null; stopRest(); render(); } }, { label: 'Edzés elvetése', danger: true, run: () => { w.deleted = true; save(w); S.open = null; stopRest(); render(); } }]); break;
-      case 'finish': actionSheet('Befejezed az edzést? A kipipálatlan sorozatok nem kerülnek mentésre.', [{ label: 'Befejezés és mentés', run: () => { w.sets = w.sets.filter((s) => s.done); w.end = now(); save(w); S.open = null; stopRest(); S.tab = 'elozmeny'; S.view = w.id; render(); sync(); } }]); break;
+      case 'finish': if (!w.sets.some((x) => x.done)) { actionSheet('Még nincs kipipált sorozat – nincs mit menteni.', [{ label: 'Folytatom', run: () => {} }, { label: 'Edzés elvetése', danger: true, run: () => { w.deleted = true; save(w); S.open = null; stopRest(); render(); } }]); break; }
+        actionSheet('Befejezed az edzést? A kipipálatlan sorozatok nem kerülnek mentésre.', [{ label: 'Befejezés és mentés', run: () => { w.sets = w.sets.filter((s) => s.done); w.end = now(); save(w); S.open = null; stopRest(); S.tab = 'elozmeny'; S.view = w.id; render(); sync(); } }]); break;
     }
   });
   document.body.addEventListener('click', (e) => {
