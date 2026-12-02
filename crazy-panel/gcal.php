@@ -338,7 +338,7 @@ function cp_gcal_ajax_import() {
 	$L = json_decode((string) wp_unslash($_POST['items'] ?? ''), true);
 	if (!is_array($L) || !$L || count($L) > 200) { cp_el_err('Hibás kérés.'); }
 	$F = function_exists('cp_dinfo_fields') ? cp_dinfo_fields() : array();
-	$by = array(); foreach ($L as $x) { $id = (int) ($x['deal'] ?? 0); $f = (string) ($x['f'] ?? ''); $v = (string) ($x['v'] ?? ''); if ($id > 0 && (in_array($f, array('start', 'pay', 'guests', 'hours', 'value'), true) || isset($F[$f]))) { $by[$id][$f] = $v; } }
+	$by = array(); foreach ($L as $x) { $id = (int) ($x['deal'] ?? 0); $f = (string) ($x['f'] ?? ''); $v = (string) ($x['v'] ?? ''); if ($id > 0 && (in_array($f, array('start', 'pay', 'guests', 'hours', 'value', 'bg'), true) || isset($F[$f]))) { $by[$id][$f] = $v; } }
 	$ok = 0; $err = array();
 	foreach ($by as $id => $vals) {
 		if (isset($vals['start'])) {
@@ -352,6 +352,8 @@ function cp_gcal_ajax_import() {
 		if (isset($vals['pay'])) { $pv = mb_substr(trim(sanitize_text_field($vals['pay'])), 0, 40); if ($pv !== '') { $sm['pay_method'] = $pv; } unset($vals['pay']); }
 		if (isset($vals['guests'])) { $gv = (int) $vals['guests']; if ($gv >= 1 && $gv <= 100000) { $sm['guests'] = $gv; } unset($vals['guests']); }
 		if (isset($vals['hours'])) { $hv = (int) $vals['hours']; if ($hv >= 1 && $hv <= 48) { $sm['hours'] = $hv; } unset($vals['hours']); }
+		/* v2.9.439: háttér a naptárból – csak üres háttérmezőjű dealre (a felhasználó kérése, 2026-12-02) */
+		if (isset($vals['bg'])) { $bv = mb_substr(trim(sanitize_text_field($vals['bg'])), 0, 100); $curb = trim((string) $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare('SELECT background FROM ' . cp_crm_t('deals') . ' WHERE id = %d', $id))); if ($bv !== '' && $curb === '') { $sm['background'] = $bv; } elseif ($curb !== '') { $err[] = '#' . $id . ': a dealen közben már van háttér (' . $curb . ')'; } unset($vals['bg']); }
 		if (isset($vals['value'])) { $vv = (int) $vals['value']; $cur = (float) $GLOBALS['wpdb']->get_var($GLOBALS['wpdb']->prepare('SELECT value FROM ' . cp_crm_t('deals') . ' WHERE id = %d', $id)); if ($vv >= 1000 && $vv <= 100000000 && $cur <= 0) { $sm['value'] = $vv; } elseif ($cur > 0) { $err[] = '#' . $id . ': a deal értéke közben kitöltődött – nem írtam felül'; } unset($vals['value']); }
 		if ($sm) { $r = cp_crm_save_data($id, $sm, array()); if (is_wp_error($r)) { $err[] = '#' . $id . ': ' . $r->get_error_message(); } else { $ok += count($sm); } }
 		if ($vals && function_exists('cp_dinfo_set')) { cp_dinfo_set($id, $vals); $ok += count($vals); }
@@ -390,6 +392,7 @@ function cp_gcal_diff_run($from, $to, $force) {
 	$booked = array_map('mb_strtolower', cp_panel_lines(cp_panel_opts()['booked_stages']));
 	$norm = function ($x) { return cp_gcal_norm($x); };
 	$names = function ($txt) use ($kz, $norm) { $t = ' ' . $norm($txt) . ' '; $o = array(); foreach ($kz as $n) { $k = $norm($n); $p = explode(' ', $k); $last = end($p); if (strpos($t, ' ' . $k . ' ') !== false || (count($p) > 1 && strpos($t, ' ' . $p[0] . ' ') !== false && strpos($t, ' ' . $last . ' ') !== false)) { $o[] = $n; } } return array_values(array_unique($o)); };
+	$bgcat = function_exists('cp_panel_bg_list') ? array_column(cp_panel_bg_list(true), 'name') : array();
 	$rows = array(); $seen = array();
 	foreach ($ev as $e) {
 		$day = substr($e['s'], 0, 10); if ($day < $from) { continue; }
@@ -456,7 +459,13 @@ function cp_gcal_diff_run($from, $to, $force) {
 		$pb = ''; if (trim((string) $d['background']) === '' && function_exists('cp_portal_get_by_deal') && ($pp = cp_portal_get_by_deal((string) $d['id']))) { $aa = cp_portal_answers($pp->id); $pb = isset($aa['background']) && is_string($aa['background']) ? trim($aa['background']) : ''; }
 		$pbg = trim((string) $d['background']) !== '' ? trim((string) $d['background']) : $pb; $pbl = $pb !== '' ? $pb . ' (az ügyfél választása a portálon)' : $pbg; if ($unk($pbg)) { $pbg = ''; }
 		$cbg = !empty($P['bg']) && !$unk($P['bg']) ? (string) $P['bg'] : '';
-		if ($cbg !== '' && !$same($cbg, $pbg)) { $add('other', $pbg === '' ? 'Háttér csak a naptárban' : 'Háttér eltér', $cbg, $pbg === '' ? '' : $pbl); }
+		if ($cbg !== '' && $pbg === '') {
+			/* v2.9.439: átvehető a dealre (a felhasználó kérése) – a katalógus nevével, ha benne van; hosszú szabad szöveg nem */
+			$bv = ''; foreach ($bgcat as $bn) { if (cp_panel_lc($bn) === cp_panel_lc(trim($cbg))) { $bv = $bn; break; } }
+			if ($bv === '' && mb_strlen(trim($cbg)) <= 40) { $bv = trim($cbg); }
+			$add('other', 'Háttér csak a naptárban', $cbg, '', $bv !== '' ? 'bg' : '', $bv);
+		}
+		elseif ($cbg !== '' && !$same($cbg, $pbg)) { $add('other', 'Háttér eltér', $cbg, $pbl); }
 		elseif ($cbg === '' && $pbg !== '') { $add('other', 'Háttér nincs a naptárban', '–', $pbl); }
 		/* Rendezvényinfó a kezelőnek (új mezők) – átvehető */
 		$FL = function_exists('cp_dinfo_fields') ? cp_dinfo_fields() : array();
