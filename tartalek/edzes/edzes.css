@@ -185,3 +185,42 @@ button.row:active, .row[role="button"]:active { background: var(--fill); }
 .modal .pane-h, .modal .search, .modal .chips { flex: none; }
 .chips { align-items: center; }
 .btn svg { width: 20px; height: 20px; flex: none; }
+
+/* ===== Rögzítőképernyő a felhasználó Hevy-képernyőképe alapján pontra mérve (390 pt széles iPhone; 2026-12-02) ===== */
+.wtop { min-height: 0; padding: calc(env(safe-area-inset-top, 0px) + 6px) 16px 10px; gap: 12px; border-bottom: .5px solid var(--line); }
+.round { width: 42px; height: 42px; }
+.round svg { width: 22px; height: 22px; }
+.wtitle { font-size: 17px; font-weight: 500; }
+.finish { min-height: 42px; height: 42px; border-radius: 21px; padding: 0 16px; font-size: 17px; font-weight: 500; }
+.sum { padding: 12px 16px 14px; gap: 0; border-bottom: .5px solid var(--line); }
+.sum small { font-size: 13px; color: var(--text2); margin-bottom: 2px; }
+.sum b { font-size: 18px; font-weight: 400; }
+.sheet-b .view { padding-top: 0; }
+.ex { margin-top: 26px; }
+.ex-h { margin: 0 0 10px; gap: 11px; min-height: 40px; }
+.ex-h h3 { font-size: 19px; font-weight: 500; line-height: 1.25; letter-spacing: -.01em; }
+.ex-h .icon-btn { width: 36px; height: 40px; color: var(--text); }
+.thumb { width: 40px; height: 40px; }
+.ex-tools { gap: 8px; margin-bottom: 8px; }
+.pill { min-height: 35px; height: 35px; padding: 0 12px; gap: 7px; border-radius: 12px; font-size: 16px; font-weight: 400; }
+.pill svg { width: 19px; height: 19px; }
+.ex-note { font-size: 16px; margin: 6px 0 4px; }
+.sr { grid-template-columns: 36px minmax(0, 1fr) 75px 75px 36px; column-gap: 8.5px; padding: 0; min-height: 46.5px; border-radius: 0; }
+.sr > .prev { padding-left: 15px; }
+.sr.one { grid-template-columns: 36px minmax(0, 1fr) 75px 36px; }
+.sr.head { min-height: 30px; margin-top: 12px; font-size: 13px; font-weight: 400; letter-spacing: .04em; color: var(--text2); }
+.sr.head span:nth-child(2) { padding-left: 15px; }
+.sr .no { width: 36px; height: 35.5px; border-radius: 8px; font-size: 17px; font-weight: 600; }
+.sr .prev { font-size: 16px; }
+.sr input { height: 35.5px; border-radius: 8px; border-width: 1px; font-size: 17px; font-weight: 400; padding: 0 2px; }
+.chk { width: 36px; height: 35.5px; border-radius: 8px; }
+.chk svg { width: 20px; height: 20px; }
+.sr.done { background: var(--done-soft); margin: 0 -16px; padding: 0 16px; }
+.add-set { min-height: 40px; height: 40px; margin-top: 8px; border-radius: 10px; font-size: 17px; font-weight: 500; gap: 8px; }
+.add-set svg { width: 19px; height: 19px; }
+@media (prefers-color-scheme: dark) {
+  .sheet { --fill: #1f1f22; --fill2: #3a3a3d; }
+  .sr input { border-color: #3a3a3d; background: #000; }
+}
+.kgi { display: inline-flex; vertical-align: -3px; margin-right: 4px; }
+.kgi svg { width: 16px; height: 16px; }

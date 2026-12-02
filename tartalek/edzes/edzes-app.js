@@ -100,8 +100,8 @@
   const setText = (s, t) => {
     if (t === 'tavido') return [s.d != null ? num(s.d) + ' km' : '', s.t != null ? dur(s.t) : ''].filter(Boolean).join(' ');
     if (t === 'ido') return s.t != null ? dur(s.t) : '';
-    if (t === 'ism') return (s.w ? '+' + num(s.w) + ' kg × ' : '') + (s.r || 0) + (s.w ? '' : ' ism.');
-    return `${num(s.w) || 0} kg × ${s.r || 0}`;
+    if (t === 'ism') return (s.w ? '+' + num(s.w) + 'kg x ' : '') + (s.r || 0) + (s.w ? '' : ' ism.');
+    return `${num(s.w) || 0}kg x ${s.r || 0}`;
   };
   const volume = (w) => w.sets.reduce((a, s) => a + (s.done && s.k !== 'warmup' ? (s.w || 0) * (s.r || 0) : 0), 0);
   const order = (w) => [...new Set(w.sets.map((s) => s.ex))];
@@ -404,7 +404,7 @@
     return `<section class="ex"><div class="ex-h"><button class="tbtn" data-act="exgif" data-ex="${esc(ex)}" aria-label="${esc(exName(ex))} – mozgás">${thumb(ex)}</button><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-key="${esc(key)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
       <div class="ex-tools"><button class="pill" data-act="exrest" data-key="${esc(key)}">${I.timer}<span>Pihenő: ${esc(restLabel(rest))}</span></button><button class="pill" data-act="exnote" data-key="${esc(key)}">${I.note}<span>Jegyzet</span></button></div>
       ${note ? `<p class="ex-note" data-act="exnote" data-key="${esc(key)}">${esc(note)}</p>` : ''}
-      <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c}</span>`).join('')}<span class="hc">${I.chk}</span></div>${rows}</div>
+      <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c === 'kg' || c === '+kg' ? '<i class="kgi">' + I.lift + '</i>' : ''}${c}</span>`).join('')}<span class="hc">${I.chk}</span></div>${rows}</div>
       <button class="add-set" data-act="addset" data-key="${esc(key)}">${I.plus}<span>Sorozat hozzáadása</span></button></section>`;
   }
 
