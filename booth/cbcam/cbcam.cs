@@ -202,14 +202,7 @@ class CbCam
                     {
                         d.IsBusy = true;
                         try { d.CaptureInSdRam = d.GetCapability(CapabilityEnum.CaptureInRam); } catch { }
-                        try { d.CapturePhoto(); }
-                        catch (Exception fx)
-                        {
-                            /* 0.20.6: a gép nem talált élességet (sötét, egyszínű háttér) – exponálás élességállítás nélkül (a fókusz a legutóbbi marad) */
-                            if (fx.Message.IndexOf("focus", StringComparison.OrdinalIgnoreCase) < 0) throw;
-                            Log("élességállítás nem sikerült (" + fx.Message + ") – exponálás élességállítás nélkül");
-                            d.CapturePhotoNoAf();
-                        }
+                        d.CapturePhoto();
                     });
                 }
                 Log("exponálás elindítva");
