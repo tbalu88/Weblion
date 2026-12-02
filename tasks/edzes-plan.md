@@ -31,8 +31,10 @@ Csak a telefonon fut. Nincs fiók és nincs szerver. TestFlightról telepíted. 
 
 ### 1. fázis – Alap
 - [ ] **T1 Projektváz és zöld CI.** `ios-edzes/` XcodeGen-projekt, SwiftData-modell (Gyakorlat, Edzés, Sorozat, Gép, HetiTerv), külön CI-munkafolyamat (build + unit tesztek macOS-futtatón). *Elfogadás:* a CI zöld, az app üres listával indul a szimulátorban. (M)
-- [ ] **T2 Gyakorlatkönyvtár.** Beépített gyakorlatlista, keresés, szűrés izomcsoportra és eszközre, saját gyakorlat felvétele. *Elfogadás:* unit teszt a betöltésre és a szűrésre. (S)
+- [ ] **T2 Gyakorlatkönyvtár.** A felhasználó Hevy-exportjában szereplő 87 gyakorlat (angol Hevy-név → magyar név, fő- és másodlagos izom, eszköz) + a gyakori továbbiak; a Hevy-név az importhoz kulcs. Beépített gyakorlatlista, keresés, szűrés izomcsoportra és eszközre, saját gyakorlat felvétele. *Elfogadás:* unit teszt a betöltésre és a szűrésre. (S)
 - [ ] **T3 Edzés rögzítése.** Edzés indítása, gyakorlat hozzáadása, sorozat (súly, ismétlés, kész pipa), pihenőidő-mérő, mentés. *Elfogadás:* UI-teszt: 1 edzés 2 gyakorlattal és 3 sorozattal elmentve az előzményekbe kerül. (M)
+
+- [ ] **T3b Hevy-import.** A Hevy CSV-exportja (Fájlok appból): edzések, sorozatok (bemelegítő / normál / drop / bukás), kardió (táv, idő), RPE. Ismeretlen gyakorlat → saját gyakorlatként jön létre. Újraimportnál nincs duplikáció (kezdés + cím kulcs). *Elfogadás:* unit teszt egy kis, mesterséges mintafájllal (a valódi export nem kerül a repóba). (M)
 
 ### Ellenőrzőpont A
 Saját magad TestFlightról kipróbálod a rögzítést, és visszajelzel.
@@ -60,6 +62,11 @@ Teremben próbálod ki a felismerést (fény, szög) és a pótló edzést. A k�
 | Az iOS-buildhez Mac kell | Alacsony | A meglévő macOS-os GitHub-futtatón fordul, mint a 360-as app |
 | AI-válasz ismeretlen gyakorlatnévvel | Alacsony | A modell csak a könyvtár azonosítóiból választhat (strukturált válasz) |
 | TestFlighthoz Apple fejlesztői fiók | Közepes | Ugyanaz a fiók és kulcsok, mint a Crazy360-nál (I7 lépései) |
+
+## A felhasználó edzései (Hevy-export, 2024-12 → 2026-12, 230 edzés)
+- Átlag 2,5 edzés/hét; az utóbbi hetekben Push / Pull / Legs felosztás, minden edzés evezőgéppel kezdődik.
+- A Legs-nap a legritkább (6 hét alatt 2×) – a pótló edzés első valódi esete.
+- A heti terv alapjavaslata ebből: Push, Pull, Legs (heti 3), a jellemző gyakorlatokkal és sorozatszámokkal.
 
 ## Nyitott kérdések
 - Az app neve (munkacím: „Edzés”).
