@@ -65,6 +65,8 @@ add_action('init', function () {
 		exit;
 	}
 	/* friss REST-nonce (az offline gyorsítótárazott oldalé lejárhat) */
+	/* webes értesítés (pihenő vége): feliratkozás, időzítés, a szolgáltatás-munkás (sw) innen kéri le a szöveget */
+	if (in_array($f, array('push-sub', 'push-at', 'push-cancel', 'push-msg'), true)) { edz_push_route($f); exit; }
 	if ($f === 'nonce') {
 		nocache_headers(); header('Content-Type: application/json; charset=utf-8');
 		echo wp_json_encode(edz_can() ? array('ok' => 1, 'nonce' => wp_create_nonce('wp_rest')) : array('ok' => 0, 'login' => wp_login_url('/edzes/'))); exit;
@@ -95,7 +97,7 @@ add_action('init', function () {
 </head>
 <body>
 <div id="app"></div>
-<script>window.EDZ = <?php echo wp_json_encode(array('nonce' => wp_create_nonce('wp_rest'), 'api' => esc_url_raw(rest_url('edzes/v1/')), 'ver' => EDZ_VER, 'login' => wp_login_url(home_url('/edzes/')))); ?>;</script>
+<script>window.EDZ = <?php echo wp_json_encode(array('nonce' => wp_create_nonce('wp_rest'), 'api' => esc_url_raw(rest_url('edzes/v1/')), 'ver' => EDZ_VER, 'login' => wp_login_url(home_url('/edzes/')), 'vapid' => edz_vapid()['pub'])); ?>;</script>
 <script src="/edzes/app-js?v=<?php echo $v; ?>"></script>
 </body>
 </html><?php
@@ -142,3 +144,66 @@ add_action('rest_api_init', function () {
 		return array('ok' => true, 'saved' => $saved, 'docs' => $out, 'cursor' => $cursor, 'more' => count((array) $rows) >= 3000);
 	}));
 });
+
+
+/* ---------------------------------------------------------------- webes értesítés (Web Push, VAPID, tartalom nélkül)
+ * A telefon a pihenő indításakor kéri: „ekkor küldj értesítést”. A kérés azonnal választ kap, a PHP-folyamat pedig
+ * a megadott időpontig vár, majd – ha közben nem jött újabb időzítés vagy lemondás – egy üres push-üzenetet küld.
+ * A szolgáltatás-munkás (sw) erre a /edzes/push-msg címről kéri le a szöveget, és megjeleníti az értesítést. */
+function edz_b64u($s) { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+function edz_vapid() {
+	$v = get_option('edz_vapid');
+	if (!is_array($v) || empty($v['pem'])) {
+		$k = openssl_pkey_new(array('curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC));
+		if (!$k) { return array('pub' => '', 'pem' => ''); }
+		openssl_pkey_export($k, $pem); $d = openssl_pkey_get_details($k);
+		$pub = "\x04" . str_pad($d['ec']['x'], 32, "\0", STR_PAD_LEFT) . str_pad($d['ec']['y'], 32, "\0", STR_PAD_LEFT);
+		$v = array('pem' => $pem, 'pub' => edz_b64u($pub)); update_option('edz_vapid', $v, false);
+	}
+	return $v;
+}
+/* ES256 aláírás: az OpenSSL DER-formátumát nyers r||s-re alakítjuk */
+function edz_es256($data, $pem) {
+	if (!openssl_sign($data, $der, $pem, OPENSSL_ALGO_SHA256)) { return ''; }
+	$o = 2 + ((ord($der[1]) & 0x80) ? (ord($der[1]) & 0x7f) : 0);
+	$rl = ord($der[$o + 1]); $r = substr($der, $o + 2, $rl); $o2 = $o + 2 + $rl; $sl = ord($der[$o2 + 1]); $sv = substr($der, $o2 + 2, $sl);
+	$fix = function ($x) { $x = ltrim($x, "\0"); return str_pad($x, 32, "\0", STR_PAD_LEFT); };
+	return $fix($r) . $fix($sv);
+}
+function edz_push_send() {
+	$sub = get_option('edz_push_sub'); if (!is_array($sub) || empty($sub['endpoint'])) { return 'nincs feliratkozás'; }
+	$ep = (string) $sub['endpoint']; $u = wp_parse_url($ep); if (empty($u['host'])) { return 'hibás végpont'; }
+	$v = edz_vapid();
+	$h = edz_b64u(wp_json_encode(array('typ' => 'JWT', 'alg' => 'ES256')));
+	$c = edz_b64u(wp_json_encode(array('aud' => 'https://' . $u['host'], 'exp' => time() + 12 * 3600, 'sub' => 'https://tartalek.eventcrazy.hu/edzes/')));
+	$sig = edz_es256($h . '.' . $c, $v['pem']); if ($sig === '') { return 'aláírási hiba'; }
+	$r = wp_remote_post($ep, array('timeout' => 15, 'headers' => array('TTL' => '120', 'Urgency' => 'high', 'Content-Length' => '0', 'Authorization' => 'vapid t=' . $h . '.' . $c . '.' . edz_b64u($sig) . ', k=' . $v['pub']), 'body' => ''));
+	$code = is_wp_error($r) ? $r->get_error_message() : wp_remote_retrieve_response_code($r);
+	if (in_array($code, array(404, 410), true)) { delete_option('edz_push_sub'); }
+	update_option('edz_push_last', array('t' => time(), 'code' => $code), false);
+	return $code;
+}
+function edz_push_route($f) {
+	nocache_headers(); header('Content-Type: application/json; charset=utf-8');
+	if (!edz_can()) { status_header(401); echo '{"ok":0}'; return; }
+	if ($f === 'push-msg') { $m = get_option('edz_push_msg'); echo wp_json_encode(is_array($m) ? $m : array('title' => 'Lejárt a pihenő')); return; }
+	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !wp_verify_nonce((string) ($_SERVER['HTTP_X_WP_NONCE'] ?? ''), 'wp_rest')) { status_header(403); echo '{"ok":0}'; return; }
+	$j = json_decode((string) file_get_contents('php://input'), true); $j = is_array($j) ? $j : array();
+	if ($f === 'push-sub') {
+		$ep = (string) ($j['endpoint'] ?? '');
+		if (!preg_match('#^https://[a-z0-9.\-]+/#i', $ep)) { echo '{"ok":0}'; return; }
+		update_option('edz_push_sub', array('endpoint' => $ep, 't' => time()), false); echo '{"ok":1}'; return;
+	}
+	$tok = wp_generate_password(12, false); update_option('edz_push_tok', $tok, false); /* minden új kérés érvényteleníti az előző időzítést */
+	if ($f === 'push-cancel') { echo '{"ok":1}'; return; }
+	$at = (int) floor(((int) ($j['at'] ?? 0)) / 1000); $wait = $at - time();
+	if ($wait < 0 || $wait > 900) { echo '{"ok":0,"msg":"időpont"}'; return; }
+	update_option('edz_push_msg', array('title' => mb_substr(sanitize_text_field((string) ($j['title'] ?? 'Lejárt a pihenő')), 0, 80), 'body' => mb_substr(sanitize_text_field((string) ($j['body'] ?? '')), 0, 160)), false);
+	echo '{"ok":1}';
+	/* a válasz elmegy, a folyamat vár, és küld */
+	ignore_user_abort(true); @set_time_limit($wait + 60);
+	if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); } else { @ob_end_flush(); flush(); }
+	while (time() < $at) { sleep(min(5, max(1, $at - time()))); wp_cache_delete('edz_push_tok', 'options'); if (get_option('edz_push_tok') !== $tok) { return; } }
+	wp_cache_delete('edz_push_tok', 'options'); wp_cache_delete('alloptions', 'options');
+	if (get_option('edz_push_tok') === $tok) { edz_push_send(); }
+}

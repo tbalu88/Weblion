@@ -414,15 +414,56 @@
     return `<div class="rest"><div class="bar" style="width:${(left / S.rest.len * 100).toFixed(1)}%"></div><button class="btn" data-act="rest" data-d="-15">−15</button><div class="c"><small>Pihenő</small><b data-rest>${dur(Math.ceil(left))}</b></div><button class="btn" data-act="rest" data-d="15">+15</button><button class="btn" data-act="rest" data-d="0">Kihagy</button></div>`;
   }
 
-  function startRest(len) { if (!len) return; S.rest = { end: now() + len * 1000, len }; const old = $('.rest'); if (old) old.remove(); document.body.insertAdjacentHTML('beforeend', restBar()); }
-  function stopRest() { S.rest = null; const r = $('.rest'); if (r) r.remove(); }
+  /* ---------- értesítés a pihenő végén (webes push a tartalék szerverről; zárolt képernyőn is) */
+  const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && CFG.vapid;
+  let pushReady = false, pushT = null;
+  const b64uBytes = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); const b = atob(s + '='.repeat((4 - s.length % 4) % 4)); return Uint8Array.from(b, (c) => c.charCodeAt(0)); };
+  async function pushPost(path, body) {
+    const go = () => fetch('/edzes/' + path, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce }, body: JSON.stringify(body || {}) });
+    let r = await go(); if (r.status === 401 || r.status === 403) { await freshNonce(); r = await go(); } return r.ok;
+  }
+  async function pushSubscribe() {
+    if (pushReady || !canPush() || Notification.permission !== 'granted') return pushReady;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(CFG.vapid) }));
+      pushReady = await pushPost('push-sub', { endpoint: sub.endpoint });
+    } catch (e) { pushReady = false; }
+    return pushReady;
+  }
+  /* az engedélykérés csak koppintásból indulhat (iOS) – ezért a pipa koppintásakor hívjuk */
+  function askPush() {
+    if (!canPush() || Notification.permission !== 'default' || S.pushAsked) return;
+    S.pushAsked = true; Notification.requestPermission().then((p) => { if (p === 'granted') { pushSubscribe().then(() => schedPush()); toast('Értesítés bekapcsolva: szól, ha lejár a pihenő.'); } });
+  }
+  function nextText() {
+    const w = S.open ? S.docs.get(S.open) : null; if (!w) return '';
+    const i = w.sets.findIndex((x) => !x.done); if (i < 0) return 'Minden sorozat kész – befejezheted az edzést.';
+    const s = w.sets[i], t = exTrack(s.ex), reps = s.r != null ? String(s.r) : repsPh(s);
+    const n = w.sets.slice(0, i + 1).filter((x) => bkey(x) === bkey(s) && x.k === 'normal').length;
+    const val = t === 'sulyism' || t === 'ism' ? [s.w != null ? num(s.w) + ' kg' : '', reps ? reps + ' ism.' : ''].filter(Boolean).join(' × ') : '';
+    return `Következik: ${exName(s.ex)} – ${s.k === 'warmup' ? 'bemelegítő' : n + '. sorozat'}${val ? ', ' + val : ''}`;
+  }
+  /* időzítés (a ±15 mp gombok miatt kicsit késleltetve, hogy ne menjen ki minden koppintásra külön kérés) */
+  function schedPush() {
+    clearTimeout(pushT);
+    pushT = setTimeout(async () => {
+      if (!(await pushSubscribe())) return;
+      if (S.rest) pushPost('push-at', { at: S.rest.end, title: 'Lejárt a pihenő', body: nextText() }).catch(() => {});
+      else pushPost('push-cancel').catch(() => {});
+    }, 500);
+  }
+
+  function startRest(len) { if (!len) return; S.rest = { end: now() + len * 1000, len }; schedPush(); const old = $('.rest'); if (old) old.remove(); document.body.insertAdjacentHTML('beforeend', restBar()); }
+  function stopRest(keepPush) { const had = !!S.rest; S.rest = null; const r = $('.rest'); if (r) r.remove(); if (had && !keepPush) schedPush(); }
 
   /* másodpercenként: eltelt idő, pihenő */
   setInterval(() => {
     document.querySelectorAll('[data-elapsed]').forEach((el) => { el.textContent = dur((now() - +el.dataset.elapsed) / 1000); });
     if (S.rest) {
       const left = (S.rest.end - now()) / 1000;
-      if (left <= 0) { stopRest(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast('Lejárt a pihenő'); return; }
+      if (left <= 2.5 && !S.rest.vis && document.visibilityState === 'visible' && pushReady) { S.rest.vis = 1; pushPost('push-cancel').catch(() => {}); } /* nyitott appnál nem kell a push is */
+      if (left <= 0) { stopRest(true); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast('Lejárt a pihenő'); return; }
       const b = $('[data-rest]'); if (b) b.textContent = dur(Math.ceil(left));
       const bar = $('.rest .bar'); if (bar) bar.style.width = (left / S.rest.len * 100).toFixed(1) + '%';
     }
@@ -531,7 +572,7 @@
           (e2, mm) => { if (e2.target.closest('[data-save]')) { d.note = $('[data-note]', mm).value.trim(); save(d); mm.remove(); renderWorkout(); } });
         setTimeout(() => $('[data-note]', m).focus(), 50); break; }
       case 'addset': { const key = t.dataset.key; const l = w.sets.filter((s) => bkey(s) === key).slice(-1)[0]; const at = w.sets.map(bkey).lastIndexOf(key) + 1; w.sets.splice(at, 0, { ex: l.ex, b: l.b, k: 'normal', w: l.w ?? null, r: l.r ?? null, rmin: l.rmin ?? null, rmax: l.rmax ?? null, d: l.d ?? null, t: l.t ?? null, rpe: null, done: false }); save(w); renderWorkout(); break; }
-      case 'done': { const s = w.sets[i]; s.done = !s.done;
+      case 'done': { const s = w.sets[i]; s.done = !s.done; if (s.done) askPush();
         if (s.done) { /* üres mező → a javasolt érték (múltkori, ennek híján a tartomány alja / a rutin súlya) */
           const key = bkey(s), kk = (x) => (x.k === 'warmup' ? 'w' : 'n'); const nth = w.sets.slice(0, i + 1).filter((x) => bkey(x) === key && kk(x) === kk(s)).length;
           const p = lastSets(s.ex, w.start).filter((x) => kk(x) === kk(s))[nth - 1] || {};
@@ -547,7 +588,7 @@
   document.body.addEventListener('click', (e) => {
     const t = e.target.closest('.rest [data-act="rest"]'); if (!t) return;
     const d = +t.dataset.d; if (!d) { stopRest(); return; }
-    S.rest.end = Math.max(now() + 1000, S.rest.end + d * 1000); S.rest.len = Math.max(S.rest.len, (S.rest.end - now()) / 1000);
+    S.rest.end = Math.max(now() + 1000, S.rest.end + d * 1000); S.rest.len = Math.max(S.rest.len, (S.rest.end - now()) / 1000); schedPush();
   });
   app.addEventListener('input', (e) => {
     const el = e.target; const w = S.open ? S.docs.get(S.open) : null; if (!w) return;

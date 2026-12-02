@@ -31,3 +31,13 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(caches.open(CACHE).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; })
     .catch(() => c.match(e.request, { ignoreSearch: true })))));
 });
+
+/* pihenő vége: tartalom nélküli push → a szöveg a szerverről */
+self.addEventListener('push', (e) => {
+  e.waitUntil(fetch('/edzes/push-msg', { credentials: 'include', cache: 'no-store' }).then((r) => r.json()).catch(() => ({}))
+    .then((m) => self.registration.showNotification(m.title || 'Lejárt a pihenő', { body: m.body || '', tag: 'edzes-rest', renotify: true, icon: '/edzes/icon-192', badge: '/edzes/icon-192' })));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => { const c = l.find((x) => x.url.includes('/edzes/')); return c ? c.focus() : self.clients.openWindow('/edzes/'); }));
+});
