@@ -13,7 +13,8 @@ import Testing
     """#
 
     @Test func importsOnceAndKeepsLastWeights() throws {
-        let ctx = try Store.container(inMemory: true).mainContext
+        let container = try Store.container(inMemory: true)   // a tárolót meg kell tartani, különben a környezete felszabadul
+        let ctx = container.mainContext
         let a = try Store.importHevy(sample, into: ctx)
         #expect(a.added == 2 && a.skipped == 0 && a.newExercises == 1)
         let b = try Store.importHevy(sample, into: ctx)
