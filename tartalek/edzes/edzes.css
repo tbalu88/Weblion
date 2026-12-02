@@ -184,3 +184,4 @@ button.row:active, .row[role="button"]:active { background: var(--fill); }
 /* a felcsúszó lap fejléce, keresője és szűrősora nem nyomódhat össze (a lista rácsúszott) */
 .modal .pane-h, .modal .search, .modal .chips { flex: none; }
 .chips { align-items: center; }
+.btn svg { width: 20px; height: 20px; flex: none; }

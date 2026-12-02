@@ -583,5 +583,5 @@
     render();
     sync();
   })();
-  window.EDZ_TEST = { S, importHevy, parseCSV, hevyDate, lastSets, sync };
+  window.EDZ_TEST = { S, importHevy, parseCSV, hevyDate, lastSets, sync, embed, match, fileImg };
 })();

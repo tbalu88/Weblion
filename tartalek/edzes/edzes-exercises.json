@@ -35,8 +35,7 @@
 "primary": "vall",
 "secondary": [],
 "equipment": "gep",
-"tracking": "sulyism",
-"img": "Side_Lateral_Raise"
+"tracking": "sulyism"
 },
 {
 "id": "ulo_evezes_rud",
@@ -268,8 +267,7 @@
 "bicepsz"
 ],
 "equipment": "gep",
-"tracking": "sulyism",
-"img": "Band_Assisted_Pull-Up"
+"tracking": "sulyism"
 },
 {
 "id": "vallnyomas_kezi",
@@ -1031,7 +1029,7 @@
 ],
 "primary": "vall",
 "secondary": [],
-"equipment": "rud",
+"equipment": "kezisulyzo",
 "tracking": "sulyism",
 "img": "Cuban_Press"
 },
