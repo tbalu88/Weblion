@@ -1,0 +1,27 @@
+/* Edzés webapp – offline működés. Az oldal hálózatról jön, ha van net (belépés, friss változat), különben a mentett példány;
+   a fájlok (app.js, app.css, gyakorlatlista, ikonok) a gyorsítótárból azonnal, a háttérben frissítve. A szinkron (wp-json) soha nem gyorsítótárazott. */
+const CACHE = 'edzes-__VER__';
+const SHELL = ['/edzes/', '/edzes/app-js', '/edzes/app-css', '/edzes/exercises.json', '/edzes/icon-192', '/edzes/manifest.webmanifest'];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => Promise.all(SHELL.map((u) => fetch(u, { credentials: 'include' }).then((r) => r.ok && !r.redirected ? c.put(u, r) : null).catch(() => null)))).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('edzes-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin || !u.pathname.startsWith('/edzes/') || u.pathname === '/edzes/nonce' || u.pathname === '/edzes/sw') return;
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then((r) => {
+      if (r.ok && !r.redirected) { const c = r.clone(); caches.open(CACHE).then((x) => x.put('/edzes/', c)); }
+      return r;
+    }).catch(() => caches.match('/edzes/')));
+    return;
+  }
+  /* a ?v= a változat: új változatnál a hálózatról jön; offline a bármely mentett változat */
+  e.respondWith(caches.open(CACHE).then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; })
+    .catch(() => c.match(e.request, { ignoreSearch: true })))));
+});

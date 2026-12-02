@@ -1,0 +1,386 @@
+/* Edzés webapp (2026-12-02) – saját edzésnapló. Adatok: IndexedDB a telefonon + szinkron a tartalék szerverre (/wp-json/edzes/v1/sync).
+   Dokumentumok: workout {title, start, end, note, importKey, sets[{ex,k,w,r,d,t,rpe,done}]}, exercise {ex: Exercise}. Utolsó módosítás nyer. */
+(() => {
+  'use strict';
+  const CFG = window.EDZ || {};
+  const $ = (s, r = document) => r.querySelector(s);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const now = () => Date.now();
+  const uid = () => (crypto.randomUUID ? crypto.randomUUID() : now().toString(36) + Math.random().toString(36).slice(2));
+
+  /* ---------- ikonok (egy vonalvastagság, SF-szerű) */
+  const I = {
+    lift: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg>',
+    hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 4.5V8H7"/><path d="M12 7.5V12l3 2"/></svg>',
+    cam: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+    chk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
+    imp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>',
+    chev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  };
+
+  /* ---------- formázás */
+  const num = (v) => (v == null || v === '' || isNaN(v) ? '' : (Math.round(v * 100) / 100).toString().replace('.', ','));
+  const parseNum = (s) => { s = String(s).trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return isFinite(n) ? n : null; };
+  const dur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
+  const dateFmt = new Intl.DateTimeFormat('hu-HU', { month: 'short', day: 'numeric', weekday: 'short' });
+  const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+  const MUSCLE = { mell: 'Mell', hat: 'Hát', vall: 'Váll', bicepsz: 'Bicepsz', tricepsz: 'Tricepsz', alkar: 'Alkar', has: 'Has', comb_elso: 'Comb (elülső)', comb_hatso: 'Comb (hátsó)', farizom: 'Farizom', vadli: 'Vádli', kardio: 'Kardió' };
+  const EQUIP = { gep: 'Gép', csiga: 'Csiga', rud: 'Rúd', kezisulyzo: 'Kézisúlyzó', kettlebell: 'Kettlebell', sajat_testsuly: 'Saját testsúly' };
+  const KIND = { normal: '', warmup: 'B', dropset: 'D', failure: 'F' };
+
+  /* ---------- helyi adatbázis (IndexedDB) */
+  const DB = {
+    db: null,
+    open() {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open('edzes', 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore('docs', { keyPath: 'id' }); r.result.createObjectStore('meta'); };
+        r.onsuccess = () => { this.db = r.result; res(); };
+        r.onerror = () => rej(r.error);
+      });
+    },
+    tx(store, mode, fn) {
+      return new Promise((res, rej) => { const t = this.db.transaction(store, mode); const out = fn(t.objectStore(store)); t.oncomplete = () => res(out instanceof IDBRequest ? out.result : undefined); t.onerror = () => rej(t.error); });
+    },
+    all() { return this.tx('docs', 'readonly', (s) => s.getAll()); },
+    putMany(list) { return this.tx('docs', 'readwrite', (s) => { list.forEach((d) => s.put(d)); }); },
+    getMeta(k) { return this.tx('meta', 'readonly', (s) => s.get(k)); },
+    setMeta(k, v) { return this.tx('meta', 'readwrite', (s) => { s.put(v, k); }); },
+  };
+
+  /* ---------- állapot */
+  const S = { docs: new Map(), lib: [], byId: new Map(), byHevy: new Map(), tab: 'edzes', open: null, rest: null, sync: 'idle', dirty: new Set(), view: null };
+  const workouts = () => [...S.docs.values()].filter((d) => d.kind === 'workout' && !d.deleted);
+  const done = () => workouts().filter((w) => w.end).sort((a, b) => b.start - a.start);
+  const active = () => workouts().find((w) => !w.end);
+
+  function save(doc) {
+    doc.updated = now();
+    S.docs.set(doc.id, doc); S.dirty.add(doc.id);
+    DB.putMany([doc]).then(() => DB.setMeta('dirty', [...S.dirty]));
+    schedSync();
+  }
+
+  /* ---------- gyakorlatkönyvtár */
+  function setLib(builtIn) {
+    const custom = [...S.docs.values()].filter((d) => d.kind === 'exercise' && !d.deleted).map((d) => d.ex);
+    S.lib = [...builtIn, ...custom.filter((c) => !builtIn.some((b) => b.id === c.id))].sort((a, b) => a.name.localeCompare(b.name, 'hu'));
+    S.byId = new Map(S.lib.map((e) => [e.id, e]));
+    S.byHevy = new Map(); S.lib.forEach((e) => (e.hevy || []).forEach((h) => S.byHevy.set(hkey(h), e.id)));
+  }
+  const hkey = (s) => String(s).toLowerCase().split(/\s+/).filter(Boolean).join(' ');
+  const exName = (id) => (S.byId.get(id) || {}).name || id;
+  const exTrack = (id) => (S.byId.get(id) || {}).tracking || 'sulyism';
+
+  /* a gyakorlat legutóbbi befejezett edzésbeli sorozatai */
+  function lastSets(ex, before) {
+    for (const w of done()) { if (w.start >= before) continue; const l = w.sets.filter((s) => s.ex === ex); if (l.length) return l; }
+    return [];
+  }
+  const setText = (s, t) => {
+    if (t === 'tavido') return [s.d != null ? num(s.d) + ' km' : '', s.t != null ? dur(s.t) : ''].filter(Boolean).join(' · ');
+    if (t === 'ido') return s.t != null ? dur(s.t) : '';
+    if (t === 'ism') return (s.w ? '+' + num(s.w) + ' kg × ' : '') + (s.r || 0) + (s.w ? '' : ' ism.');
+    return `${num(s.w) || 0} kg × ${s.r || 0}`;
+  };
+  const volume = (w) => w.sets.reduce((a, s) => a + (s.done && s.k !== 'warmup' ? (s.w || 0) * (s.r || 0) : 0), 0);
+  const order = (w) => [...new Set(w.sets.map((s) => s.ex))];
+
+  /* ---------- szinkron */
+  let syncT = null;
+  const schedSync = (ms = 2500) => { clearTimeout(syncT); syncT = setTimeout(sync, ms); };
+  let nonce = CFG.nonce;
+  async function freshNonce() {
+    const r = await fetch('/edzes/nonce', { credentials: 'include', cache: 'no-store' }); const j = await r.json();
+    if (!j.ok) { location.href = j.login || CFG.login; throw new Error('login'); }
+    nonce = j.nonce;
+  }
+  let syncing = false;
+  async function sync() {
+    if (syncing || !navigator.onLine) { setSync(navigator.onLine ? S.sync : 'off'); return; }
+    syncing = true; setSync('busy');
+    try {
+      let since = (await DB.getMeta('cursor')) || 0;
+      let push = [...S.dirty].map((id) => S.docs.get(id)).filter(Boolean);
+      for (let guard = 0; guard < 20; guard++) {
+        const body = JSON.stringify({ since, docs: push.slice(0, 400) });
+        let r = await fetch(CFG.api + 'sync', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce }, body });
+        if (r.status === 401 || r.status === 403) { await freshNonce(); r = await fetch(CFG.api + 'sync', { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': nonce }, body }); }
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const j = await r.json();
+        const sent = push.slice(0, 400); push = push.slice(400);
+        sent.forEach((d) => { if ((S.docs.get(d.id) || {}).updated === d.updated) S.dirty.delete(d.id); });
+        const take = (j.docs || []).filter((d) => d && d.id && (!S.docs.has(d.id) || (S.docs.get(d.id).updated || 0) < d.updated));
+        take.forEach((d) => S.docs.set(d.id, d));
+        if (take.length) await DB.putMany(take);
+        since = j.cursor || since;
+        await DB.setMeta('cursor', since); await DB.setMeta('dirty', [...S.dirty]);
+        if (take.length) { setLib(BUILTIN); if (!S.open) render(); }
+        if (!push.length && !j.more) break;
+      }
+      setSync(S.dirty.size ? 'err' : 'ok');
+    } catch (e) {
+      setSync('err');
+    } finally { syncing = false; }
+  }
+  function setSync(st) { S.sync = st; const el = $('[data-sync]'); if (el) { el.className = 'sync ' + (st === 'ok' ? 'ok' : st === 'err' ? 'err' : ''); el.lastChild.textContent = { ok: 'Mentve', err: S.dirty.size + ' mentetlen', busy: 'Mentés…', off: 'Offline', idle: '' }[st] || ''; } }
+
+  /* ---------- Hevy-import (a Hevy CSV-exportja) */
+  function parseCSV(text) {
+    const rows = []; let row = []; let f = ''; let q = false; text = text.replace(/\r\n/g, '\n');
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+      else f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+  const MON = { Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5, Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11 };
+  const hevyDate = (s) => { const m = /^(\d{1,2}) (\w{3}) (\d{4}), (\d{1,2}):(\d{2})$/.exec(String(s).trim()); return m && MON[m[2]] != null ? new Date(+m[3], MON[m[2]], +m[1], +m[4], +m[5]).getTime() : null; };
+  function importHevy(text) {
+    const rows = parseCSV(text);
+    const head = rows[0] || [];
+    if (!head.includes('exercise_title') || !head.includes('start_time')) throw new Error('notHevy');
+    const c = Object.fromEntries(head.map((h, i) => [h, i]));
+    const v = (r, k) => (c[k] != null && r[c[k]] != null ? String(r[c[k]]).trim() : '');
+    const byKey = new Map(); const newEx = new Map();
+    for (const r of rows.slice(1)) {
+      if (r.length === 1 && r[0] === '') continue;
+      const start = hevyDate(v(r, 'start_time')); const name = v(r, 'exercise_title'); if (!start || !name) continue;
+      let id = S.byHevy.get(hkey(name));
+      if (!id) {
+        id = 'hevy_' + fold(name).replace(/[^a-z0-9]+/g, '_');
+        if (!S.byId.has(id) && !newEx.has(id)) newEx.set(id, { id, name, hevy: [name], primary: 'has', secondary: [], equipment: 'gep', tracking: v(r, 'distance_km') || v(r, 'duration_seconds') ? 'tavido' : 'sulyism' });
+      }
+      const title = v(r, 'title') || 'Edzés'; const key = Math.round(start / 1000) + '|' + title;
+      if (!byKey.has(key)) byKey.set(key, { id: 'h' + Math.round(start / 1000) + '-' + fold(title).replace(/[^a-z0-9]+/g, '').slice(0, 24), kind: 'workout', importKey: key, title, start, end: hevyDate(v(r, 'end_time')) || start, note: v(r, 'description'), sets: [] });
+      const n = (k) => (v(r, k) === '' ? null : Number(v(r, k)));
+      byKey.get(key).sets.push({ ex: id, k: ['warmup', 'dropset', 'failure'].includes(v(r, 'set_type')) ? v(r, 'set_type') : 'normal', w: n('weight_kg'), r: n('reps'), d: n('distance_km'), t: n('duration_seconds'), rpe: n('rpe'), done: true });
+    }
+    const have = new Set(workouts().map((w) => w.importKey).filter(Boolean));
+    let added = 0;
+    newEx.forEach((e) => save({ id: 'ex:' + e.id, kind: 'exercise', ex: e }));
+    byKey.forEach((w) => { if (!have.has(w.importKey)) { save(w); added++; } });
+    setLib(BUILTIN);
+    return { added, skipped: byKey.size - added, newEx: newEx.size };
+  }
+
+  /* ---------- megjelenítés */
+  const app = $('#app');
+  function toast(t) { const el = document.createElement('div'); el.className = 'toast'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 3200); }
+
+  function render() {
+    if (S.open) { renderWorkout(); return; }
+    const tabs = [['edzes', 'Edzés', I.lift], ['elozmeny', 'Előzmények', I.hist], ['gepek', 'Gépek', I.cam], ['terv', 'Terv', I.cal]];
+    app.innerHTML = (S.tab === 'edzes' ? homeView() : S.tab === 'elozmeny' ? (S.view ? detailView(S.view) : historyView()) : placeholder(S.tab)) +
+      `<nav class="tabs">${tabs.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('')}</nav>`;
+    setSync(S.sync);
+  }
+
+  function top(title, right = '') { return `<header class="top"><h1>${esc(title)}</h1>${right}</header>`; }
+  const syncBadge = '<span class="sync" data-sync><i></i><span></span></span>';
+
+  function homeView() {
+    const a = active(); const seen = new Set();
+    const tpl = done().slice(0, 80).filter((w) => !seen.has(w.title) && seen.add(w.title)).slice(0, 6);
+    return top('Edzés', `${syncBadge}<button class="icon-btn" data-act="import" aria-label="Hevy-import">${I.imp}</button>`) + `<main class="view">
+      ${a ? `<div class="group"><div class="list"><button class="row" data-act="resume"><div class="grow"><div class="t">Folyamatban: ${esc(a.title)}</div><div class="s" data-elapsed="${a.start}">${dur((now() - a.start) / 1000)}</div></div><span class="chev">${I.chev}</span></button></div></div>` : ''}
+      <div class="group"><div class="list"><button class="row primary-row" data-act="new" ${a ? 'disabled' : ''}>${I.plus}<span>Üres edzés indítása</span></button></div></div>
+      ${tpl.length ? `<div class="group"><h2>Ismétlés a múltkori súlyokkal</h2><div class="list">${tpl.map((w) => `<button class="row" data-act="repeat" data-id="${esc(w.id)}" ${a ? 'disabled' : ''}><div class="grow"><div class="t">${esc(w.title)}</div><div class="s">${esc(order(w).map(exName).join(', '))}</div></div></button>`).join('')}</div></div>`
+        : `<p class="note">Korábbi edzéseidet a jobb felső gombbal hozhatod át a Hevyből (Hevy: Profil → Beállítások → Adatok exportálása).</p>`}
+    </main><input type="file" accept=".csv,text/csv,text/plain" hidden data-file>`;
+  }
+
+  function historyView() {
+    const l = done();
+    if (!l.length) return top('Előzmények') + `<main class="view"><div class="empty">${I.hist}<h3>Nincs előzmény</h3><p>Az elmentett edzéseid itt jelennek meg. Korábbi edzéseidet az Edzés fülön, a Hevy-importtal hozhatod át.</p></div></main>`;
+    let html = '', month = '';
+    for (const w of l.slice(0, 400)) {
+      const m = new Date(w.start).toLocaleDateString('hu-HU', { year: 'numeric', month: 'long' });
+      if (m !== month) { html += (month ? '</div></div>' : '') + `<div class="group"><h2>${esc(m)}</h2><div class="list">`; month = m; }
+      const vol = volume(w);
+      html += `<button class="row" data-act="detail" data-id="${esc(w.id)}"><div class="grow"><div class="t">${esc(w.title)} <span style="color:var(--text3);font-weight:500">· ${esc(dateFmt.format(w.start))}</span></div><div class="s">${esc(order(w).map(exName).join(', '))}</div><div class="m"><span>${dur((w.end - w.start) / 1000)}</span>${vol ? `<span>${Math.round(vol).toLocaleString('hu-HU')} kg</span>` : ''}</div></div><span class="chev">${I.chev}</span></button>`;
+    }
+    return top('Előzmények') + `<main class="view">${html}</div></div></main>`;
+  }
+
+  function detailView(id) {
+    const w = S.docs.get(id); if (!w) { S.view = null; return historyView(); }
+    const body = order(w).map((ex) => {
+      const t = exTrack(ex); let n = 0;
+      return `<div class="group"><h2 style="color:var(--accent);text-transform:none;font-size:15px">${esc(exName(ex))}</h2><div class="list">${w.sets.filter((s) => s.ex === ex).map((s) => `<div class="row"><b style="width:28px;color:${s.k === 'normal' ? 'var(--text2)' : 'var(--accent)'}">${KIND[s.k] || ++n}</b><span class="grow">${esc(setText(s, t))}</span>${s.rpe ? `<span style="color:var(--text3);font-size:13px">RPE ${num(s.rpe)}</span>` : ''}</div>`).join('')}</div></div>`;
+    }).join('');
+    return `<header class="top"><div class="side"><button class="btn" data-act="back" style="padding:0 4px">‹ Vissza</button></div><div class="mid">${esc(w.title)}</div><div class="side r"><button class="btn danger" data-act="del-workout" data-id="${esc(w.id)}">Törlés</button></div></header>
+      <main class="view"><p class="note" style="margin-top:0">${esc(new Date(w.start).toLocaleString('hu-HU', { dateStyle: 'full', timeStyle: 'short' }))} · ${dur((w.end - w.start) / 1000)}</p>${body}</main>`;
+  }
+
+  function placeholder(tab) {
+    const t = tab === 'gepek' ? ['Gépek', 'Itt veszed fel és ismered fel a terem gépeit (a következő változatban).', I.cam] : ['Heti terv', 'Itt állítod össze a heti tervet, és innen kérhetsz pótló edzést (a következő változatban).', I.cal];
+    return top(t[0]) + `<main class="view"><div class="empty">${t[2]}<h3>Hamarosan</h3><p>${esc(t[1])}</p></div></main>`;
+  }
+
+  /* ---------- futó edzés */
+  function renderWorkout() {
+    const w = S.docs.get(S.open); if (!w) { S.open = null; render(); return; }
+    const exs = order(w); const keep = ($('.sheet') || {}).scrollTop || 0;
+    app.innerHTML = `<div class="sheet">
+      <header class="top"><div class="side"><button class="icon-btn" data-act="wmenu" aria-label="Lehetőségek">${I.down}</button></div>
+        <div class="mid" data-elapsed="${w.start}">${dur((now() - w.start) / 1000)}</div>
+        <div class="side r"><button class="btn solid" data-act="finish" ${w.sets.some((s) => s.done) ? '' : 'disabled'}>Befejezés</button></div></header>
+      <main class="view" style="padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))">
+        <input class="title-in" value="${esc(w.title)}" data-title aria-label="Edzés neve" enterkeyhint="done">
+        ${exs.map((ex) => exBlock(w, ex)).join('')}
+        <div class="group"><div class="list"><button class="row primary-row" data-act="pick">${I.plus}<span>Gyakorlat hozzáadása</span></button></div></div>
+      </main></div>`;
+    if (!$('.rest') && S.rest) document.body.insertAdjacentHTML('beforeend', restBar());
+    $('.sheet').scrollTop = keep;
+  }
+
+  function exBlock(w, ex) {
+    const t = exTrack(ex), last = lastSets(ex, w.start); let n = 0;
+    const one = t === 'ido';
+    const cols = { sulyism: ['kg', 'Ism.'], ism: ['+kg', 'Ism.'], tavido: ['km', 'Perc'], ido: ['Perc'] }[t];
+    const rows = w.sets.map((s, i) => [s, i]).filter(([s]) => s.ex === ex).map(([s, i], j) => {
+      const label = KIND[s.k] || String(++n);
+      const f = (key, val, dec) => `<input inputmode="${dec ? 'decimal' : 'numeric'}" enterkeyhint="next" data-i="${i}" data-f="${key}" value="${esc(val)}" placeholder="${esc(key === 'w' ? '0' : '')}" aria-label="${esc({ w: 'Súly', r: 'Ismétlés', d: 'Táv', t: 'Idő' }[key])}">`;
+      const tmin = s.t != null ? num(Math.round(s.t / 6) / 10) : '';
+      const fields = t === 'tavido' ? f('d', num(s.d), 1) + f('t', tmin, 1) : t === 'ido' ? f('t', tmin, 1) : f('w', num(s.w), 1) + f('r', s.r == null ? '' : s.r, 0);
+      return `<div class="sr ${one ? 'one' : ''} ${s.done ? 'done' : ''}"><button class="no ${s.k !== 'normal' ? 'k' : ''}" data-act="kind" data-i="${i}" aria-label="Sorozat ${label}, típus">${label}</button><span class="prev">${esc(last[j] ? setText(last[j], t) : '–')}</span>${fields}<button class="chk" data-act="done" data-i="${i}" aria-label="${s.done ? 'Kész' : 'Megjelölés készként'}">${I.chk}</button></div>`;
+    }).join('');
+    return `<section class="ex"><div class="ex-h"><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-ex="${esc(ex)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
+      <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c}</span>`).join('')}<span></span></div>${rows}<button class="add-set" data-act="addset" data-ex="${esc(ex)}">+ Sorozat</button></div></section>`;
+  }
+
+  function restBar() {
+    if (!S.rest) return '';
+    const left = Math.max(0, (S.rest.end - now()) / 1000);
+    return `<div class="rest"><div class="bar" style="width:${(left / S.rest.len * 100).toFixed(1)}%"></div><button class="btn" data-act="rest" data-d="-15">−15</button><div class="c"><small>Pihenő</small><b data-rest>${dur(Math.ceil(left))}</b></div><button class="btn" data-act="rest" data-d="15">+15</button><button class="btn" data-act="rest" data-d="0">Kihagy</button></div>`;
+  }
+
+  function startRest() { const len = 90; S.rest = { end: now() + len * 1000, len }; const old = $('.rest'); if (old) old.remove(); document.body.insertAdjacentHTML('beforeend', restBar()); }
+  function stopRest() { S.rest = null; const r = $('.rest'); if (r) r.remove(); }
+
+  /* másodpercenként: eltelt idő, pihenő */
+  setInterval(() => {
+    document.querySelectorAll('[data-elapsed]').forEach((el) => { el.textContent = dur((now() - +el.dataset.elapsed) / 1000); });
+    if (S.rest) {
+      const left = (S.rest.end - now()) / 1000;
+      if (left <= 0) { stopRest(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast('Lejárt a pihenő'); return; }
+      const b = $('[data-rest]'); if (b) b.textContent = dur(Math.ceil(left));
+      const bar = $('.rest .bar'); if (bar) bar.style.width = (left / S.rest.len * 100).toFixed(1) + '%';
+    }
+  }, 500);
+
+  function newWorkout(from) {
+    const w = { id: uid(), kind: 'workout', title: from ? from.title : 'Edzés', start: now(), end: null, note: '', sets: [] };
+    if (from) w.sets = from.sets.map((s) => ({ ex: s.ex, k: s.k === 'warmup' ? 'warmup' : 'normal', w: s.w, r: s.r, d: s.d, t: s.t, rpe: null, done: false }));
+    save(w); S.open = w.id; render();
+  }
+
+  function addExercise(ex) {
+    const w = S.docs.get(S.open); const last = lastSets(ex, w.start).filter((s) => s.k !== 'warmup');
+    const n = Math.max(1, Math.min(last.length, 5));
+    for (let i = 0; i < n; i++) { const p = last[i] || {}; w.sets.push({ ex, k: 'normal', w: p.w ?? null, r: p.r ?? null, d: p.d ?? null, t: p.t ?? null, rpe: null, done: false }); }
+    save(w); renderWorkout();
+  }
+
+  /* ---------- lapok (alulról felcsúszó) */
+  function sheet(title, inner, onClick) {
+    const m = document.createElement('div'); m.className = 'modal';
+    m.innerHTML = `<div class="pane" role="dialog" aria-label="${esc(title)}"><div class="pane-h"><button class="btn" data-close>Mégse</button><b>${esc(title)}</b><span style="width:72px"></span></div>${inner}</div>`;
+    m.addEventListener('click', (e) => { if (e.target === m || e.target.closest('[data-close]')) { m.remove(); return; } if (onClick) onClick(e, m); });
+    document.body.appendChild(m); return m;
+  }
+  function actionSheet(title, items) {
+    sheet(title, `<div class="pane-b"><div class="list">${items.map((x, i) => `<button class="row ${x.danger ? '' : 'primary-row'}" data-k="${i}" style="${x.danger ? 'color:var(--danger);font-weight:600' : ''}">${esc(x.label)}</button>`).join('')}</div></div>`,
+      (e, m) => { const b = e.target.closest('[data-k]'); if (b) { m.remove(); items[+b.dataset.k].run(); } });
+  }
+
+  function picker() {
+    let muscle = '';
+    const m = sheet('Gyakorlat', `<div class="search"><input type="search" placeholder="Keresés" data-q autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+      <div class="chips"><button class="chip" data-m="" aria-pressed="true">Mind</button>${Object.entries(MUSCLE).map(([k, l]) => `<button class="chip" data-m="${k}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>
+      <div class="pane-b"><div class="list" data-res></div></div>`, (e, mm) => {
+      const c = e.target.closest('[data-m]'); if (c) { muscle = c.dataset.m; mm.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); draw(); return; }
+      const r = e.target.closest('[data-ex]'); if (r) { mm.remove(); addExercise(r.dataset.ex); }
+    });
+    const q = $('[data-q]', m);
+    function draw() {
+      const s = fold(q.value);
+      const l = S.lib.filter((e) => (!muscle || e.primary === muscle || (e.secondary || []).includes(muscle)) && (!s || fold(e.name).includes(s) || (e.hevy || []).some((h) => fold(h).includes(s))));
+      $('[data-res]', m).innerHTML = l.length ? l.map((e) => `<button class="row" data-ex="${esc(e.id)}"><div class="grow"><div>${esc(e.name)}</div><div class="s" style="font-size:14px">${esc((MUSCLE[e.primary] || '') + ' · ' + (EQUIP[e.equipment] || ''))}</div></div></button>`).join('') : '<p class="note" style="padding:16px">Nincs találat.</p>';
+    }
+    q.addEventListener('input', draw); draw();
+  }
+
+  /* ---------- események */
+  app.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-tab],[data-act]'); if (!t || t.disabled) return;
+    if (t.dataset.tab) { S.tab = t.dataset.tab; S.view = null; render(); window.scrollTo(0, 0); return; }
+    const a = t.dataset.act, w = S.open ? S.docs.get(S.open) : null, i = t.dataset.i != null ? +t.dataset.i : -1;
+    switch (a) {
+      case 'new': newWorkout(null); break;
+      case 'resume': S.open = active().id; render(); break;
+      case 'repeat': newWorkout(S.docs.get(t.dataset.id)); break;
+      case 'detail': S.view = t.dataset.id; render(); window.scrollTo(0, 0); break;
+      case 'back': S.view = null; render(); break;
+      case 'del-workout': actionSheet('Törlöd ezt az edzést?', [{ label: 'Edzés törlése', danger: true, run: () => { const d = S.docs.get(t.dataset.id); d.deleted = true; save(d); S.view = null; render(); } }]); break;
+      case 'import': $('[data-file]').click(); break;
+      case 'pick': picker(); break;
+      case 'addset': { const l = w.sets.filter((s) => s.ex === t.dataset.ex).slice(-1)[0] || {}; const at = w.sets.map((s) => s.ex).lastIndexOf(t.dataset.ex) + 1; w.sets.splice(at, 0, { ex: t.dataset.ex, k: 'normal', w: l.w ?? null, r: l.r ?? null, d: l.d ?? null, t: l.t ?? null, rpe: null, done: false }); save(w); renderWorkout(); break; }
+      case 'done': { const s = w.sets[i]; s.done = !s.done; save(w); renderWorkout(); if (s.done) startRest(); if (navigator.vibrate) navigator.vibrate(10); break; }
+      case 'kind': actionSheet('Sorozat típusa', [['normal', 'Normál'], ['warmup', 'Bemelegítő'], ['dropset', 'Drop'], ['failure', 'Bukásig']].map(([k, l]) => ({ label: l, run: () => { w.sets[i].k = k; save(w); renderWorkout(); } })).concat([{ label: 'Sorozat törlése', danger: true, run: () => { w.sets.splice(i, 1); save(w); renderWorkout(); } }])); break;
+      case 'exmenu': actionSheet(exName(t.dataset.ex), [{ label: 'Gyakorlat törlése az edzésből', danger: true, run: () => { w.sets = w.sets.filter((s) => s.ex !== t.dataset.ex); save(w); renderWorkout(); } }]); break;
+      case 'wmenu': actionSheet('Edzés', [{ label: 'Bezárás (folytatom később)', run: () => { S.open = null; stopRest(); render(); } }, { label: 'Edzés elvetése', danger: true, run: () => { w.deleted = true; save(w); S.open = null; stopRest(); render(); } }]); break;
+      case 'finish': actionSheet('Befejezed az edzést? A kipipálatlan sorozatok nem kerülnek mentésre.', [{ label: 'Befejezés és mentés', run: () => { w.sets = w.sets.filter((s) => s.done); w.end = now(); save(w); S.open = null; stopRest(); S.tab = 'elozmeny'; S.view = w.id; render(); sync(); } }]); break;
+    }
+  });
+  document.body.addEventListener('click', (e) => {
+    const t = e.target.closest('.rest [data-act="rest"]'); if (!t) return;
+    const d = +t.dataset.d; if (!d) { stopRest(); return; }
+    S.rest.end = Math.max(now() + 1000, S.rest.end + d * 1000); S.rest.len = Math.max(S.rest.len, (S.rest.end - now()) / 1000);
+  });
+  app.addEventListener('input', (e) => {
+    const el = e.target; const w = S.open ? S.docs.get(S.open) : null; if (!w) return;
+    if (el.matches('[data-title]')) { w.title = el.value.trim() || 'Edzés'; save(w); return; }
+    if (el.dataset.f) { const s = w.sets[+el.dataset.i]; const v = parseNum(el.value); const f = el.dataset.f; s[f] = f === 't' ? (v == null ? null : Math.round(v * 60)) : f === 'r' ? (v == null ? null : Math.round(v)) : v; save(w); }
+  });
+  app.addEventListener('change', async (e) => {
+    if (!e.target.matches('[data-file]')) return;
+    const file = e.target.files[0]; e.target.value = ''; if (!file) return;
+    try { const r = importHevy(await file.text()); render(); toast(`${r.added} edzés betöltve` + (r.skipped ? `, ${r.skipped} már megvolt` : '') + (r.newEx ? `, ${r.newEx} új gyakorlat` : '') + '.'); sync(); }
+    catch (err) { toast(err.message === 'notHevy' ? 'Ez nem Hevy-export (Hevy: Profil → Beállítások → Adatok exportálása → CSV).' : 'A fájl nem olvasható.'); }
+  });
+  /* Enter a számmezőben: következő mező */
+  app.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || !e.target.matches('input')) return;
+    e.preventDefault(); const all = [...app.querySelectorAll('input')]; const n = all[all.indexOf(e.target) + 1]; if (n) n.focus(); else e.target.blur();
+  });
+  window.addEventListener('online', () => sync());
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') sync(); });
+  setInterval(() => { if (document.visibilityState === 'visible') sync(); }, 60000);
+
+  /* ---------- indulás */
+  let BUILTIN = [];
+  (async () => {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/edzes/sw', { scope: '/edzes/' }).catch(() => {});
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    await DB.open();
+    (await DB.all()).forEach((d) => S.docs.set(d.id, d));
+    S.dirty = new Set((await DB.getMeta('dirty')) || []);
+    try { BUILTIN = await (await fetch('/edzes/exercises.json')).json(); } catch (e) { BUILTIN = []; }
+    setLib(BUILTIN);
+    const a = active(); if (a) S.open = a.id;
+    render();
+    sync();
+  })();
+  window.EDZ_TEST = { S, importHevy, parseCSV, hevyDate, lastSets, sync };
+})();

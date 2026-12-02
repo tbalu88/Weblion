@@ -41,7 +41,7 @@ add_filter('wp_robots', function ($r) { $r['noindex'] = true; $r['nofollow'] = t
 		echo "User-agent: *\nDisallow: /\n";
 		exit;
 	}
-	$allow = array('/galeria', '/wp-json', '/wp-admin', '/wp-login.php', '/wp-cron.php', '/wp-content/uploads/crazy-galeria');
+	$allow = array('/galeria', '/edzes', '/wp-json', '/wp-admin', '/wp-login.php', '/wp-cron.php', '/wp-content/uploads/crazy-galeria');
 	foreach ($allow as $a) { if ($path === $a || strpos($path, $a . '/') === 0 || strpos($path, $a . '?') === 0) { return; } }
 	if (strpos($path, '/wp-admin/') === 0 || isset($_GET['rest_route'])) { return; }
 	/* minden más: az éles oldalra */

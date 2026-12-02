@@ -1,4 +1,11 @@
-# Terv: saját edzésnapló iPhone-app (munkacím: „Edzés”)
+# Terv: saját edzésnapló webapp („Edzés”)
+
+> 2026-12-02: a felhasználó döntése szerint **webapp**, nem natív iPhone-app és nem TestFlight. Cím: https://tartalek.eventcrazy.hu/edzes/
+> (kezdőképernyőre tehető, offline is megy; adatok a telefonon (IndexedDB) + szinkron a tartalék szerverre). Belépés: a tartalék WordPress
+> adminfiókja. Kód: `tartalek/edzes/` → `mu-plugins/edzes*.{php,js,css,json}` (`tools/tartalek-deploy.sh`), a `tartalek-guard.php` engedi az `/edzes` címet.
+> Kész (0.1.0): T2 gyakorlatkönyvtár, T3 edzés rögzítése, T3b Hevy-import (a valódi exporttal kipróbálva: 230 edzés, minden gyakorlat felismerve), szinkron.
+> A natív iOS-változat (ios-edzes/) törölve, a git-előzményben megvan. Gépfelismerés webes megfelelője: TensorFlow.js képjellemzők (offline) + AI a szerveren át.
+
 
 ## Áttekintés
 Saját használatú iPhone-app a Hevy-féle edzésnaplók műfajában: gyakorlatok, sorozatok (súly × ismétlés), pihenőidő-mérő, előzmények, rekordok.
