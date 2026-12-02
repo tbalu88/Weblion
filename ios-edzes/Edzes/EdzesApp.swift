@@ -3,9 +3,10 @@ import SwiftUI
 
 @main
 struct EdzesApp: App {
-    /// UI-teszteknél üres, memóriában tartott adatbázis.
+    /// Teszteknél (UI és unit) üres, memóriában tartott adatbázis.
     let container: ModelContainer = {
-        let test = ProcessInfo.processInfo.arguments.contains("-uitest")
+        let p = ProcessInfo.processInfo
+        let test = p.arguments.contains("-uitest") || p.environment["XCTestConfigurationFilePath"] != nil
         do { return try Store.container(inMemory: test) } catch { fatalError("Az adatbázis nem nyitható meg: \(error)") }
     }()
 

@@ -76,6 +76,10 @@ jobs:
             xcrun xcresulttool get test-results summary --path TestResults.xcresult --compact | head -c 6000 || true
             echo
           fi
+          if [ -d TestResults.xcresult ]; then
+            mkdir -p diag && xcrun xcresulttool export diagnostics --path TestResults.xcresult --output-path diag >/dev/null 2>&1 || true
+            find diag -name '*.ips' -o -name '*.crash' | head -3 | while read c; do echo "== összeomlás: $c"; grep -E '"(exception|termination|crashed|symbol|sourceFile|sourceLine)"' "$c" | head -40; done
+          fi
           for f in kit.log xcodebuild.log; do
             [ -f "$f" ] || continue
             echo "== $f: $(grep -c ' warning: ' "$f" || true) figyelmeztetés, $(grep -c ' error: ' "$f" || true) hiba"
