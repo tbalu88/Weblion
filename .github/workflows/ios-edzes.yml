@@ -1,0 +1,99 @@
+# Edzés (saját edzésnapló iPhone-app) – fordítás és tesztek a GitHub macOS-gépén (szimulátor, aláírás nélkül).
+# A projektet az XcodeGen generálja (ios-edzes/project.yml); a logika (ios-edzes/EdzesKit) `swift test`-tel is fut.
+name: iOS – Edzés
+
+on:
+  push:
+    paths:
+      - 'ios-edzes/**'
+      - '.github/workflows/ios-edzes.yml'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-edzes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Build + tesztek
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+      HOMEBREW_NO_INSTALL_CLEANUP: '1'
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Xcode kiválasztása (a legújabb 26/27-es, béta nélkül)
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "::error::Nincs Xcode 26/27 a gépen"; exit 1; fi
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          echo "SIM_SDK=$(xcrun --sdk iphonesimulator --show-sdk-version)" >> "$GITHUB_ENV"
+
+      - name: EdzesKit – tesztek
+        working-directory: ios-edzes/EdzesKit
+        run: |
+          set +e
+          swift test > ../../kit.log 2>&1
+          rc=$?
+          grep -Ev '^\[[0-9]+/[0-9]+\]' ../../kit.log | tail -120
+          exit $rc
+
+      - name: Projekt generálása (XcodeGen)
+        working-directory: ios-edzes
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Szimulátor kiválasztása
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 ios/ci/pick_sim.py "$SIM_SDK")
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: App – build + tesztek
+        working-directory: ios-edzes
+        run: |
+          set +e
+          xcodebuild test -quiet \
+            -project Edzes.xcodeproj -scheme Edzes \
+            -destination "id=$SIM_UDID" \
+            -resultBundlePath ../TestResults.xcresult \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600 \
+            CODE_SIGNING_ALLOWED=NO > ../xcodebuild.log 2>&1
+          rc=$?
+          tail -250 ../xcodebuild.log
+          exit $rc
+
+      - name: Összegzés (figyelmeztetések, hibák, tesztek)
+        if: always()
+        run: |
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool get test-results summary --path TestResults.xcresult --compact | head -c 6000 || true
+            echo
+          fi
+          for f in kit.log xcodebuild.log; do
+            [ -f "$f" ] || continue
+            echo "== $f: $(grep -c ' warning: ' "$f" || true) figyelmeztetés, $(grep -c ' error: ' "$f" || true) hiba"
+            grep -E ' (error|warning): ' "$f" | sed -E 's#^.*/ios-edzes/##' | sort -u | head -150 || true
+          done
+
+      - name: Képernyőképek a felülettesztből
+        if: always()
+        run: |
+          if [ -d TestResults.xcresult ]; then
+            xcrun xcresulttool export attachments --path TestResults.xcresult --output-path attachments || true
+            python3 ios/ci/export_shots.py attachments kepernyokepek || true
+          fi
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: edzes-kepernyokepek
+          path: kepernyokepek/
+          if-no-files-found: ignore
+          retention-days: 14
