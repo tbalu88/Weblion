@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ExerciseTests {
     @Test func codableRoundTrip() throws {
-        let e = Exercise(id: "fekvenyomas", name: "Fekvenyomás", primary: .mell, secondary: [.tricepsz, .vall], equipment: .rud)
+        let e = Exercise(id: "fekvenyomas", name: "Fekvenyomás", hevy: ["Bench Press (Barbell)"], primary: .mell, secondary: [.tricepsz, .vall], equipment: .rud)
         let back = try JSONDecoder().decode(Exercise.self, from: JSONEncoder().encode(e))
         #expect(back == e)
     }

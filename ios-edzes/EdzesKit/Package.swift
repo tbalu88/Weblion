@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "EdzesKit", targets: ["EdzesKit"])],
     targets: [
-        .target(name: "EdzesKit"),
+        .target(name: "EdzesKit", resources: [.process("Resources")]),
         .testTarget(name: "EdzesKitTests", dependencies: ["EdzesKit"]),
     ]
 )

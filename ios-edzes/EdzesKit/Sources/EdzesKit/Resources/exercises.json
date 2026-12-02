@@ -1,0 +1,1175 @@
+[
+{
+"id": "vadli_gep",
+"name": "Vádliemelés gépen",
+"hevy": [
+"Calf Press (Machine)"
+],
+"primary": "vadli",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "ferde_nyomas_kezi",
+"name": "Ferde pados nyomás kézisúlyzóval",
+"hevy": [
+"Incline Bench Press (Dumbbell)"
+],
+"primary": "mell",
+"secondary": [
+"vall",
+"tricepsz"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "oldalemeles_gep",
+"name": "Oldalemelés gépen",
+"hevy": [
+"Lateral Raise (Machine)"
+],
+"primary": "vall",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "ulo_evezes_rud",
+"name": "Ülő evezés csigán (egyenes fogás)",
+"hevy": [
+"Seated Cable Row - Bar Grip"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "mellrepules_gep",
+"name": "Mellrepülés gépen",
+"hevy": [
+"Chest Fly (Machine)",
+"chest fly bench machine",
+"Butterfly (Pec Deck)"
+],
+"primary": "mell",
+"secondary": [
+"vall"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "arnold_nyomas",
+"name": "Arnold-nyomás",
+"hevy": [
+"Arnold Press (Dumbbell)"
+],
+"primary": "vall",
+"secondary": [
+"tricepsz"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "labnyujtas_gep",
+"name": "Lábnyújtás gépen",
+"hevy": [
+"Leg Extension (Machine)"
+],
+"primary": "comb_elso",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "tricepsz_letolas",
+"name": "Tricepsz letolás csigán",
+"hevy": [
+"Triceps Pushdown"
+],
+"primary": "tricepsz",
+"secondary": [],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "mellnyomas_gep",
+"name": "Mellnyomás gépen",
+"hevy": [
+"Chest Press (Machine)"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz",
+"vall"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "huzodzkodas",
+"name": "Húzódzkodás",
+"hevy": [
+"Pull Up"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "vallnyomas_gep",
+"name": "Vállnyomás gépen",
+"hevy": [
+"Seated Shoulder Press (Machine)"
+],
+"primary": "vall",
+"secondary": [
+"tricepsz"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "hatso_vall_gep",
+"name": "Hátsó váll repülés gépen",
+"hevy": [
+"Rear Delt Reverse Fly (Machine)"
+],
+"primary": "vall",
+"secondary": [
+"hat"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "ulo_evezes_v",
+"name": "Ülő evezés csigán (V-fogás)",
+"hevy": [
+"Seated Cable Row - V Grip (Cable)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "lehuzas_csiga",
+"name": "Lehúzás csigán",
+"hevy": [
+"Lat Pulldown (Cable)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "tolodzkodas",
+"name": "Tolódzkodás",
+"hevy": [
+"Chest Dip"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz",
+"vall"
+],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "eloreemeles_kezi",
+"name": "Előreemelés kézisúlyzóval",
+"hevy": [
+"Front Raise (Dumbbell)"
+],
+"primary": "vall",
+"secondary": [],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "tricepsz_kotel",
+"name": "Tricepsz letolás kötéllel",
+"hevy": [
+"Triceps Rope Pushdown"
+],
+"primary": "tricepsz",
+"secondary": [],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "scott_gep",
+"name": "Scott-pados bicepsz gépen",
+"hevy": [
+"Preacher Curl (Machine)"
+],
+"primary": "bicepsz",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "hatnyujtas_sulyos",
+"name": "Hátnyújtás súllyal",
+"hevy": [
+"Back Extension (Weighted Hyperextension)"
+],
+"primary": "hat",
+"secondary": [
+"farizom",
+"comb_hatso"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "huzodzkodas_segitett",
+"name": "Segített húzódzkodás",
+"hevy": [
+"Pull Up (Assisted)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "vallnyomas_kezi",
+"name": "Vállnyomás kézisúlyzóval",
+"hevy": [
+"Shoulder Press (Dumbbell)"
+],
+"primary": "vall",
+"secondary": [
+"tricepsz"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "oldalemeles_csiga_egykar",
+"name": "Egykezes oldalemelés csigán",
+"hevy": [
+"Single Arm Lateral Raise (Cable)"
+],
+"primary": "vall",
+"secondary": [],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "fekvenyomas",
+"name": "Fekvenyomás rúddal",
+"hevy": [
+"Bench Press (Barbell)"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz",
+"vall"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "hack_guggolas",
+"name": "Hack guggolás gépen",
+"hevy": [
+"Hack Squat (Machine)"
+],
+"primary": "comb_elso",
+"secondary": [
+"farizom"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "kalapacs_kezi",
+"name": "Kalapács bicepsz kézisúlyzóval",
+"hevy": [
+"Hammer Curl (Dumbbell)"
+],
+"primary": "bicepsz",
+"secondary": [
+"alkar"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "kerekpar",
+"name": "Kerékpár",
+"hevy": [
+"Cycling"
+],
+"primary": "kardio",
+"secondary": [],
+"equipment": "gep",
+"tracking": "tavido"
+},
+{
+"id": "hatnyujtas",
+"name": "Hátnyújtás",
+"hevy": [
+"Back Extension (Hyperextension)"
+],
+"primary": "hat",
+"secondary": [
+"farizom"
+],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "ferde_bicepsz_kezi",
+"name": "Ferde pados bicepsz kézisúlyzóval",
+"hevy": [
+"Seated Incline Curl (Dumbbell)"
+],
+"primary": "bicepsz",
+"secondary": [],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "tolodzkodas_sulyos",
+"name": "Tolódzkodás súllyal",
+"hevy": [
+"Chest Dip (Weighted)"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz",
+"vall"
+],
+"equipment": "sajat_testsuly",
+"tracking": "sulyism"
+},
+{
+"id": "oldalemeles_ulo_kezi",
+"name": "Ülő oldalemelés kézisúlyzóval",
+"hevy": [
+"Seated Lateral Raise (Dumbbell)"
+],
+"primary": "vall",
+"secondary": [],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "oldalemeles_kezi",
+"name": "Oldalemelés kézisúlyzóval",
+"hevy": [
+"Lateral Raise (Dumbbell)"
+],
+"primary": "vall",
+"secondary": [],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "ez_bicepsz",
+"name": "Bicepsz EZ-rúddal",
+"hevy": [
+"EZ Bar Biceps Curl"
+],
+"primary": "bicepsz",
+"secondary": [],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "futopad",
+"name": "Futópad",
+"hevy": [
+"Treadmill"
+],
+"primary": "kardio",
+"secondary": [],
+"equipment": "gep",
+"tracking": "tavido"
+},
+{
+"id": "fej_mogotti_tricepsz_csiga",
+"name": "Fej feletti tricepsznyújtás csigán",
+"hevy": [
+"Overhead Triceps Extension (Cable)"
+],
+"primary": "tricepsz",
+"secondary": [],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "lehuzas_szuk",
+"name": "Lehúzás csigán (szűk fogás)",
+"hevy": [
+"Lat Pulldown - Close Grip (Cable)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "plank",
+"name": "Plank",
+"hevy": [
+"Plank"
+],
+"primary": "has",
+"secondary": [],
+"equipment": "sajat_testsuly",
+"tracking": "ido"
+},
+{
+"id": "eloreemeles_tarcsa",
+"name": "Előreemelés súlytárcsával",
+"hevy": [
+"Plate Front Raise"
+],
+"primary": "vall",
+"secondary": [],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "ferde_nyomas_rud",
+"name": "Ferde pados nyomás rúddal",
+"hevy": [
+"Incline Bench Press (Barbell)"
+],
+"primary": "mell",
+"secondary": [
+"vall",
+"tricepsz"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "allo_vallnyomas_rud",
+"name": "Álló vállnyomás rúddal",
+"hevy": [
+"Overhead Press (Barbell)"
+],
+"primary": "vall",
+"secondary": [
+"tricepsz"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "pullover_kezi",
+"name": "Pullover kézisúlyzóval",
+"hevy": [
+"Pullover (Dumbbell)"
+],
+"primary": "hat",
+"secondary": [
+"mell"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "evezogep",
+"name": "Evezőgép",
+"hevy": [
+"Rowing Machine"
+],
+"primary": "kardio",
+"secondary": [
+"hat"
+],
+"equipment": "gep",
+"tracking": "tavido"
+},
+{
+"id": "fekvo_combhajlitas",
+"name": "Fekvő combhajlítás gépen",
+"hevy": [
+"Lying Leg Curl (Machine)"
+],
+"primary": "comb_hatso",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "labemeles_korlat",
+"name": "Lábemelés korláton",
+"hevy": [
+"Leg Raise Parallel Bars"
+],
+"primary": "has",
+"secondary": [],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "lehuzas_gep",
+"name": "Lehúzás gépen",
+"hevy": [
+"Lat Pulldown (Machine)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "tolodzkodo_gep",
+"name": "Tolódzkodó gép",
+"hevy": [
+"Seated Dip Machine"
+],
+"primary": "tricepsz",
+"secondary": [
+"mell"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "keresztbehuzas_csiga",
+"name": "Keresztbehúzás csigán",
+"hevy": [
+"Cable Fly Crossovers"
+],
+"primary": "mell",
+"secondary": [],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "bicepsz_gep",
+"name": "Bicepsz gépen",
+"hevy": [
+"Bicep Curl (Machine)"
+],
+"primary": "bicepsz",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "fekvenyomas_kezi",
+"name": "Fekvenyomás kézisúlyzóval",
+"hevy": [
+"Bench Press (Dumbbell)"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz",
+"vall"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "mellrepules_kezi",
+"name": "Mellrepülés kézisúlyzóval",
+"hevy": [
+"Chest Fly (Dumbbell)"
+],
+"primary": "mell",
+"secondary": [],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "egykezes_evezes",
+"name": "Egykezes evezés kézisúlyzóval",
+"hevy": [
+"Dumbbell Row"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "labtolas_vizszintes",
+"name": "Lábtolás gépen (vízszintes)",
+"hevy": [
+"Leg Press Horizontal (Machine)"
+],
+"primary": "comb_elso",
+"secondary": [
+"farizom"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "labtolas_fuggoleges",
+"name": "Lábtolás gépen (függőleges)",
+"hevy": [
+"Vertical leg Press"
+],
+"primary": "comb_elso",
+"secondary": [
+"farizom"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "egykezes_tricepsz_kezi",
+"name": "Egykezes tricepsznyújtás kézisúlyzóval",
+"hevy": [
+"Single Arm Tricep Extension (Dumbbell)"
+],
+"primary": "tricepsz",
+"secondary": [],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "tolodzkodas_segitett",
+"name": "Segített tolódzkodás",
+"hevy": [
+"Triceps Dip (Assisted)"
+],
+"primary": "tricepsz",
+"secondary": [
+"mell"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "labtolas",
+"name": "Lábtolás gépen (45°)",
+"hevy": [
+"Leg Press (Machine)"
+],
+"primary": "comb_elso",
+"secondary": [
+"farizom"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "kalapacs_csiga",
+"name": "Kalapács bicepsz csigán",
+"hevy": [
+"Hammer Curl (Cable)"
+],
+"primary": "bicepsz",
+"secondary": [
+"alkar"
+],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "around_the_world",
+"name": "„Around the world” kézisúlyzóval",
+"hevy": [
+"Around The World"
+],
+"primary": "mell",
+"secondary": [
+"vall"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "iso_mellnyomas_gep",
+"name": "Egyoldalas mellnyomás gépen",
+"hevy": [
+"Iso-Lateral Chest Press (Machine)"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "ferde_nyomas_smith",
+"name": "Ferde pados nyomás Smith-gépen",
+"hevy": [
+"Incline Bench Press (Smith Machine)"
+],
+"primary": "mell",
+"secondary": [
+"vall",
+"tricepsz"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "fekvenyomas_smith",
+"name": "Fekvenyomás Smith-gépen",
+"hevy": [
+"Bench Press (Smith Machine)"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "bicepsz_kotel",
+"name": "Bicepsz kötéllel csigán",
+"hevy": [
+"Rope Cable Curl"
+],
+"primary": "bicepsz",
+"secondary": [
+"alkar"
+],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "bicepsz_kezi",
+"name": "Bicepsz kézisúlyzóval",
+"hevy": [
+"Bicep Curl (Dumbbell)"
+],
+"primary": "bicepsz",
+"secondary": [],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "ulo_evezes_gep",
+"name": "Ülő evezés gépen",
+"hevy": [
+"Seated Row (Machine)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "csipo_tavolitas",
+"name": "Csípőtávolítás gépen",
+"hevy": [
+"Hip Abduction (Machine)"
+],
+"primary": "farizom",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "ulo_combhajlitas",
+"name": "Ülő combhajlítás gépen",
+"hevy": [
+"Seated Leg Curl (Machine)"
+],
+"primary": "comb_hatso",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "csuklo_nyujtas",
+"name": "Csuklónyújtás rúddal",
+"hevy": [
+"Seated Wrist Extension (Barbell)"
+],
+"primary": "alkar",
+"secondary": [],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "fuggeszkedes",
+"name": "Függeszkedés",
+"hevy": [
+"Dead Hang"
+],
+"primary": "alkar",
+"secondary": [
+"hat"
+],
+"equipment": "sajat_testsuly",
+"tracking": "ido"
+},
+{
+"id": "ferde_evezes_kezi",
+"name": "Mellkastámaszos evezés kézisúlyzóval",
+"hevy": [
+"Chest Supported Incline Row (Dumbbell)"
+],
+"primary": "hat",
+"secondary": [
+"vall"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "face_pull",
+"name": "Face pull",
+"hevy": [
+"Face Pull"
+],
+"primary": "vall",
+"secondary": [
+"hat"
+],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "terdemeles_korlat",
+"name": "Térdemelés korláton",
+"hevy": [
+"Knee Raise Parallel Bars"
+],
+"primary": "has",
+"secondary": [],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "haspres_gep",
+"name": "Hasprés gépen",
+"hevy": [
+"Crunch (Machine)"
+],
+"primary": "has",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "bicepsz_csiga",
+"name": "Bicepsz csigán",
+"hevy": [
+"Bicep Curl (Cable)"
+],
+"primary": "bicepsz",
+"secondary": [],
+"equipment": "csiga",
+"tracking": "sulyism"
+},
+{
+"id": "ferde_kalapacs_kezi",
+"name": "Ferde pados kalapács bicepsz",
+"hevy": [
+"Seated Incline Hammer Curl (Dumbbell)"
+],
+"primary": "bicepsz",
+"secondary": [
+"alkar"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "huzodzkodas_sulyos",
+"name": "Húzódzkodás súllyal",
+"hevy": [
+"Pull Up (Weighted)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "sajat_testsuly",
+"tracking": "sulyism"
+},
+{
+"id": "dontott_evezes_kezi",
+"name": "Döntött törzsű evezés kézisúlyzóval",
+"hevy": [
+"Bent Over Row (Dumbbell)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "scott_rud",
+"name": "Scott-pados bicepsz rúddal",
+"hevy": [
+"Preacher Curl (Barbell)"
+],
+"primary": "bicepsz",
+"secondary": [],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "homlokra_engedes",
+"name": "Homlokra engedés rúddal",
+"hevy": [
+"Skullcrusher (Barbell)"
+],
+"primary": "tricepsz",
+"secondary": [],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "kubai_nyomas",
+"name": "Kubai nyomás",
+"hevy": [
+"Cuban Press"
+],
+"primary": "vall",
+"secondary": [],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "allo_evezes_rud",
+"name": "Álló evezés rúddal",
+"hevy": [
+"Upright Row (Barbell)"
+],
+"primary": "vall",
+"secondary": [
+"hat"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "forditott_bicepsz_rud",
+"name": "Fordított fogású bicepsz rúddal",
+"hevy": [
+"Reverse Curl (Barbell)"
+],
+"primary": "alkar",
+"secondary": [
+"bicepsz"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "keresztbe_kalapacs",
+"name": "Keresztbe húzott kalapács bicepsz",
+"hevy": [
+"Pinwheel Curl (Dumbbell)"
+],
+"primary": "bicepsz",
+"secondary": [
+"alkar"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "bemelegites",
+"name": "Bemelegítés",
+"hevy": [
+"Warm Up"
+],
+"primary": "kardio",
+"secondary": [],
+"equipment": "sajat_testsuly",
+"tracking": "ido"
+},
+{
+"id": "dontott_evezes_rud",
+"name": "Döntött törzsű evezés rúddal",
+"hevy": [
+"Bent Over Row (Barbell)"
+],
+"primary": "hat",
+"secondary": [
+"bicepsz"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "fuggo_labemeles",
+"name": "Függő lábemelés",
+"hevy": [
+"Hanging Leg Raise"
+],
+"primary": "has",
+"secondary": [],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "nyujtas",
+"name": "Nyújtás",
+"hevy": [
+"Stretching"
+],
+"primary": "kardio",
+"secondary": [],
+"equipment": "sajat_testsuly",
+"tracking": "ido"
+},
+{
+"id": "guggolas_rud",
+"name": "Guggolás rúddal",
+"hevy": [
+"Squat (Barbell)"
+],
+"primary": "comb_elso",
+"secondary": [
+"farizom",
+"comb_hatso"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "felhuzas_rud",
+"name": "Felhúzás rúddal",
+"hevy": [
+"Deadlift (Barbell)"
+],
+"primary": "hat",
+"secondary": [
+"comb_hatso",
+"farizom"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "roman_felhuzas",
+"name": "Román felhúzás",
+"hevy": [
+"Romanian Deadlift (Barbell)"
+],
+"primary": "comb_hatso",
+"secondary": [
+"farizom",
+"hat"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "kitores_kezi",
+"name": "Kitörés kézisúlyzóval",
+"hevy": [
+"Lunge (Dumbbell)"
+],
+"primary": "comb_elso",
+"secondary": [
+"farizom"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "bolgar_guggolas",
+"name": "Bolgár guggolás",
+"hevy": [
+"Bulgarian Split Squat"
+],
+"primary": "comb_elso",
+"secondary": [
+"farizom"
+],
+"equipment": "kezisulyzo",
+"tracking": "sulyism"
+},
+{
+"id": "csipoemeles_rud",
+"name": "Csípőemelés rúddal",
+"hevy": [
+"Hip Thrust (Barbell)"
+],
+"primary": "farizom",
+"secondary": [
+"comb_hatso"
+],
+"equipment": "rud",
+"tracking": "sulyism"
+},
+{
+"id": "vadli_allo_gep",
+"name": "Álló vádliemelés gépen",
+"hevy": [
+"Standing Calf Raise (Machine)"
+],
+"primary": "vadli",
+"secondary": [],
+"equipment": "gep",
+"tracking": "sulyism"
+},
+{
+"id": "fekvotamasz",
+"name": "Fekvőtámasz",
+"hevy": [
+"Push Up"
+],
+"primary": "mell",
+"secondary": [
+"tricepsz"
+],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "haspres",
+"name": "Hasprés",
+"hevy": [
+"Crunch"
+],
+"primary": "has",
+"secondary": [],
+"equipment": "sajat_testsuly",
+"tracking": "ism"
+},
+{
+"id": "kettlebell_lendites",
+"name": "Kettlebell-lendítés",
+"hevy": [
+"Kettlebell Swing"
+],
+"primary": "farizom",
+"secondary": [
+"comb_hatso"
+],
+"equipment": "kettlebell",
+"tracking": "sulyism"
+}
+]
