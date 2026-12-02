@@ -35,7 +35,7 @@ self.addEventListener('fetch', (e) => {
 /* pihenő vége: tartalom nélküli push → a szöveg a szerverről */
 self.addEventListener('push', (e) => {
   e.waitUntil(fetch('/edzes/push-msg', { credentials: 'include', cache: 'no-store' }).then((r) => r.json()).catch(() => ({}))
-    .then((m) => self.registration.showNotification(m.title || 'Lejárt a pihenő', { body: m.body || '', tag: 'edzes-rest', renotify: true, icon: '/edzes/icon-192', badge: '/edzes/icon-192' })));
+    .then((m) => self.registration.showNotification(m.title || 'Lejárt a pihenő', { body: m.body || '', tag: 'edzes-rest', renotify: true, silent: false, requireInteraction: false, icon: '/edzes/icon-192', badge: '/edzes/icon-192' })));
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();

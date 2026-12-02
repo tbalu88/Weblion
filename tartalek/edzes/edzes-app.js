@@ -454,6 +454,14 @@
     }, 500);
   }
 
+  /* hang a pihenő végén (nyitott appnál). Az iOS csak koppintás után engedi a hangot, ezért az első koppintáskor „élesítjük”. */
+  let actx = null;
+  function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); const o = actx.createOscillator(), g = actx.createGain(); g.gain.value = 0; o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.01); } catch (e) { /* */ } }
+  function beep() {
+    if (!actx) return;
+    try { if (actx.state === 'suspended') actx.resume(); [0, 0.28, 0.56].forEach((d, i) => { const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + d; o.type = 'sine'; o.frequency.value = i === 2 ? 1320 : 880; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.6, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22); o.connect(g).connect(actx.destination); o.start(t); o.stop(t + 0.24); }); } catch (e) { /* */ }
+  }
+
   function startRest(len) { if (!len) return; S.rest = { end: now() + len * 1000, len }; schedPush(); const old = $('.rest'); if (old) old.remove(); document.body.insertAdjacentHTML('beforeend', restBar()); }
   function stopRest(keepPush) { const had = !!S.rest; S.rest = null; const r = $('.rest'); if (r) r.remove(); if (had && !keepPush) schedPush(); }
 
@@ -463,7 +471,7 @@
     if (S.rest) {
       const left = (S.rest.end - now()) / 1000;
       if (left <= 2.5 && !S.rest.vis && document.visibilityState === 'visible' && pushReady) { S.rest.vis = 1; pushPost('push-cancel').catch(() => {}); } /* nyitott appnál nem kell a push is */
-      if (left <= 0) { stopRest(true); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast('Lejárt a pihenő'); return; }
+      if (left <= 0) { stopRest(true); beep(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); toast('Lejárt a pihenő'); return; }
       const b = $('[data-rest]'); if (b) b.textContent = dur(Math.ceil(left));
       const bar = $('.rest .bar'); if (bar) bar.style.width = (left / S.rest.len * 100).toFixed(1) + '%';
     }
@@ -563,7 +571,7 @@
       case 'm-edit': machineSheet(S.docs.get(t.dataset.id)); break;
       case 'exgif': { const ex = t.dataset.ex, e = S.byId.get(ex) || {}, u = exImg(ex);
         sheet(exName(ex), `<div class="pane-b"><div class="gifbig">${u ? `<img src="${esc(u)}" alt="${esc(exName(ex))} – mozgás">` : `<p class="note">Ehhez a gyakorlathoz nincs kép.</p>`}</div><p class="note">${esc([MUSCLE[e.primary], ...(e.secondary || []).map((m) => MUSCLE[m])].filter(Boolean).join(' · '))}${e.equipment ? ' · ' + esc(EQUIP[e.equipment]) : ''}</p></div>`); break; }
-      case 'timer': actionSheet('Pihenőidő indítása', [60, 90, 120, 150, 180, 240].map((v) => ({ label: restLabel(v), run: () => startRest(v) })).concat(S.rest ? [{ label: 'Pihenő leállítása', danger: true, run: stopRest }] : [])); break;
+      case 'timer': unlockAudio(); actionSheet('Pihenőidő indítása', [60, 90, 120, 150, 180, 240].map((v) => ({ label: restLabel(v), run: () => startRest(v) })).concat(S.rest ? [{ label: 'Pihenő leállítása', danger: true, run: stopRest }] : [])); break;
       case 'exrest': { const key = t.dataset.key; const s0 = w.sets.find((s) => bkey(s) === key); const ex = s0.ex; const cur = restOf(w, s0);
         /* a beállítás a gyakorlaté (a következő edzéseken is), és erre az edzésre a blokké */
         actionSheet('Pihenőidő – ' + exName(ex), [0, 30, 60, 90, 105, 120, 135, 150, 180, 240, 300].map((v) => ({ label: restLabel(v) + (v === cur ? ' ✓' : ''), run: () => { const d = exSet(ex); d.rest = v; save(d); w.bm = w.bm || {}; w.bm[key] = Object.assign({}, w.bm[key], { rest: v }); save(w); renderWorkout(); } }))); break; }
@@ -572,7 +580,7 @@
           (e2, mm) => { if (e2.target.closest('[data-save]')) { d.note = $('[data-note]', mm).value.trim(); save(d); mm.remove(); renderWorkout(); } });
         setTimeout(() => $('[data-note]', m).focus(), 50); break; }
       case 'addset': { const key = t.dataset.key; const l = w.sets.filter((s) => bkey(s) === key).slice(-1)[0]; const at = w.sets.map(bkey).lastIndexOf(key) + 1; w.sets.splice(at, 0, { ex: l.ex, b: l.b, k: 'normal', w: l.w ?? null, r: l.r ?? null, rmin: l.rmin ?? null, rmax: l.rmax ?? null, d: l.d ?? null, t: l.t ?? null, rpe: null, done: false }); save(w); renderWorkout(); break; }
-      case 'done': { const s = w.sets[i]; s.done = !s.done; if (s.done) askPush();
+      case 'done': { const s = w.sets[i]; s.done = !s.done; if (s.done) { askPush(); unlockAudio(); }
         if (s.done) { /* üres mező → a javasolt érték (múltkori, ennek híján a tartomány alja / a rutin súlya) */
           const key = bkey(s), kk = (x) => (x.k === 'warmup' ? 'w' : 'n'); const nth = w.sets.slice(0, i + 1).filter((x) => bkey(x) === key && kk(x) === kk(s)).length;
           const p = lastSets(s.ex, w.start).filter((x) => kk(x) === kk(s))[nth - 1] || {};
