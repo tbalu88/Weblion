@@ -19,6 +19,8 @@
     down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18.5" cy="12" r="1.7"/></svg>',
     imp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>',
+    timer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.5" r="7"/><path d="M12 10v3.5l2 1.5M10 3h4M18.5 6.5l1.5-1.5"/></svg>',
+    note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3.5H7A2.5 2.5 0 0 0 4.5 6v12A2.5 2.5 0 0 0 7 20.5h10a2.5 2.5 0 0 0 2.5-2.5V9z"/><path d="M14 3.5V9h5.5M8.5 13h7M8.5 16.5h4.5"/></svg>',
     chev: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
   };
 
@@ -26,6 +28,15 @@
   const num = (v) => (v == null || v === '' || isNaN(v) ? '' : (Math.round(v * 100) / 100).toString().replace('.', ','));
   const parseNum = (s) => { s = String(s).trim().replace(',', '.'); if (s === '') return null; const n = Number(s); return isFinite(n) ? n : null; };
   const dur = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${m}:${String(s).padStart(2, '0')}`; };
+  const mmss = (sec) => (sec == null ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
+  /* 4:04 · 4.04 · 4,04 · 404 → 244 mp; 4 → 4 perc */
+  const parseTime = (v) => {
+    v = String(v).trim(); if (!v) return null;
+    let m = /^(\d{1,3})[:.,](\d{1,2})$/.exec(v); if (m) return +m[1] * 60 + Math.min(59, +m[2]);
+    if (/^\d{3,5}$/.test(v)) return Math.floor(+v / 100) * 60 + Math.min(59, +v % 100);
+    if (/^\d{1,2}$/.test(v)) return +v * 60;
+    return null;
+  };
   const dateFmt = new Intl.DateTimeFormat('hu-HU', { month: 'short', day: 'numeric', weekday: 'short' });
   const fold = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
   const MUSCLE = { mell: 'Mell', hat: 'Hát', vall: 'Váll', bicepsz: 'Bicepsz', tricepsz: 'Tricepsz', alkar: 'Alkar', has: 'Has', comb_elso: 'Comb (elülső)', comb_hatso: 'Comb (hátsó)', farizom: 'Farizom', vadli: 'Vádli', kardio: 'Kardió' };
@@ -82,13 +93,17 @@
     return [];
   }
   const setText = (s, t) => {
-    if (t === 'tavido') return [s.d != null ? num(s.d) + ' km' : '', s.t != null ? dur(s.t) : ''].filter(Boolean).join(' · ');
+    if (t === 'tavido') return [s.d != null ? num(s.d) + ' km' : '', s.t != null ? dur(s.t) : ''].filter(Boolean).join(' ');
     if (t === 'ido') return s.t != null ? dur(s.t) : '';
     if (t === 'ism') return (s.w ? '+' + num(s.w) + ' kg × ' : '') + (s.r || 0) + (s.w ? '' : ' ism.');
     return `${num(s.w) || 0} kg × ${s.r || 0}`;
   };
   const volume = (w) => w.sets.reduce((a, s) => a + (s.done && s.k !== 'warmup' ? (s.w || 0) * (s.r || 0) : 0), 0);
   const order = (w) => [...new Set(w.sets.map((s) => s.ex))];
+
+  /* gyakorlatonkénti beállítás: pihenőidő (mp, 0 = ki) és tartós jegyzet */
+  const exSet = (ex) => S.docs.get('exset:' + ex) || { id: 'exset:' + ex, kind: 'exset', ex, rest: ['tavido', 'ido'].includes(exTrack(ex)) ? 0 : 90, note: '' };
+  const restLabel = (sec) => (!sec ? 'KI' : sec % 60 ? mmss(sec) : sec / 60 + ' perc');
 
   /* ---------- szinkron */
   let syncT = null;
@@ -232,9 +247,10 @@
     const w = S.docs.get(S.open); if (!w) { S.open = null; render(); return; }
     const exs = order(w); const keep = ($('.sheet') || {}).scrollTop || 0;
     app.innerHTML = `<div class="sheet">
-      <header class="top"><div class="side"><button class="icon-btn" data-act="wmenu" aria-label="Lehetőségek">${I.down}</button></div>
-        <div class="mid" data-elapsed="${w.start}">${dur((now() - w.start) / 1000)}</div>
-        <div class="side r"><button class="btn solid" data-act="finish" ${w.sets.some((s) => s.done) ? '' : 'disabled'}>Befejezés</button></div></header>
+      <header class="top wtop"><button class="round" data-act="wmenu" aria-label="Lehetőségek">${I.down}</button>
+        <div class="wtitle">Rögzítés</div>
+        <button class="round" data-act="timer" aria-label="Pihenőidő indítása">${I.timer}</button><button class="btn solid finish" data-act="finish" ${w.sets.some((s) => s.done) ? '' : 'disabled'}>Befejezés</button></header>
+      <div class="sum" data-sum>${sumHtml(w)}</div>
       <main class="view" style="padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))">
         <input class="title-in" value="${esc(w.title)}" data-title aria-label="Edzés neve" enterkeyhint="done">
         ${exs.map((ex) => exBlock(w, ex)).join('')}
@@ -244,19 +260,30 @@
     $('.sheet').scrollTop = keep;
   }
 
+  function sumHtml(w) {
+    const d = w.sets.filter((s) => s.done && s.k !== 'warmup');
+    return `<div><small>Időtartam</small><b data-elapsed="${w.start}">${dur((now() - w.start) / 1000)}</b></div><div><small>Súly</small><b>${Math.round(volume(w)).toLocaleString('hu-HU')} kg</b></div><div><small>Sorozat</small><b>${d.length}</b></div>`;
+  }
+  const updSum = (w) => { const el = $('[data-sum]'); if (el) el.innerHTML = sumHtml(w); };
+
   function exBlock(w, ex) {
-    const t = exTrack(ex), last = lastSets(ex, w.start); let n = 0;
+    const t = exTrack(ex), last = lastSets(ex, w.start); let n = 0; const cnt = {};
+    const prevOf = (s) => { const k = s.k === 'warmup' ? 'warmup' : 'work'; const idx = cnt[k] = (cnt[k] || 0) + 1; return last.filter((x) => (x.k === 'warmup' ? 'warmup' : 'work') === k)[idx - 1]; };
+    const es = exSet(ex);
     const one = t === 'ido';
-    const cols = { sulyism: ['kg', 'Ism.'], ism: ['+kg', 'Ism.'], tavido: ['km', 'Perc'], ido: ['Perc'] }[t];
+    const cols = { sulyism: ['kg', 'Ism.'], ism: ['+kg', 'Ism.'], tavido: ['km', 'Idő'], ido: ['Idő'] }[t];
     const rows = w.sets.map((s, i) => [s, i]).filter(([s]) => s.ex === ex).map(([s, i], j) => {
       const label = KIND[s.k] || String(++n);
-      const f = (key, val, dec) => `<input inputmode="${dec ? 'decimal' : 'numeric'}" enterkeyhint="next" data-i="${i}" data-f="${key}" value="${esc(val)}" placeholder="${esc(key === 'w' ? '0' : '')}" aria-label="${esc({ w: 'Súly', r: 'Ismétlés', d: 'Táv', t: 'Idő' }[key])}">`;
-      const tmin = s.t != null ? num(Math.round(s.t / 6) / 10) : '';
-      const fields = t === 'tavido' ? f('d', num(s.d), 1) + f('t', tmin, 1) : t === 'ido' ? f('t', tmin, 1) : f('w', num(s.w), 1) + f('r', s.r == null ? '' : s.r, 0);
-      return `<div class="sr ${one ? 'one' : ''} ${s.done ? 'done' : ''}"><button class="no ${s.k !== 'normal' ? 'k' : ''}" data-act="kind" data-i="${i}" aria-label="Sorozat ${label}, típus">${label}</button><span class="prev">${esc(last[j] ? setText(last[j], t) : '–')}</span>${fields}<button class="chk" data-act="done" data-i="${i}" aria-label="${s.done ? 'Kész' : 'Megjelölés készként'}">${I.chk}</button></div>`;
+      const p = prevOf(s);
+      const f = (key, val, dec, ph) => `<input inputmode="${dec ? 'decimal' : 'numeric'}" enterkeyhint="next" data-i="${i}" data-f="${key}" value="${esc(val)}" placeholder="${esc(ph || '')}" aria-label="${esc({ w: 'Súly', r: 'Ismétlés', d: 'Táv', t: 'Idő (perc:mp)' }[key])}">`;
+      const fields = t === 'tavido' ? f('d', num(s.d), 1, p ? num(p.d) : '') + f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : t === 'ido' ? f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : f('w', num(s.w), 1, p ? num(p.w) : '0') + f('r', s.r == null ? '' : s.r, 0, p && p.r != null ? String(p.r) : '');
+      return `<div class="sr ${one ? 'one' : ''} ${s.done ? 'done' : ''}"><button class="no ${s.k !== 'normal' ? 'k ' + s.k : ''}" data-act="kind" data-i="${i}" aria-label="Sorozat ${label}, típus">${label}</button><span class="prev">${esc(p ? setText(p, t) : '–')}</span>${fields}<button class="chk" data-act="done" data-i="${i}" aria-label="${s.done ? 'Kész' : 'Megjelölés készként'}">${I.chk}</button></div>`;
     }).join('');
     return `<section class="ex"><div class="ex-h"><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-ex="${esc(ex)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
-      <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c}</span>`).join('')}<span></span></div>${rows}<button class="add-set" data-act="addset" data-ex="${esc(ex)}">+ Sorozat</button></div></section>`;
+      <div class="ex-tools"><button class="pill" data-act="exrest" data-ex="${esc(ex)}">${I.timer}<span>Pihenő: ${esc(restLabel(es.rest))}</span></button><button class="pill" data-act="exnote" data-ex="${esc(ex)}">${I.note}<span>${es.note ? 'Jegyzet' : 'Jegyzet +'}</span></button></div>
+      ${es.note ? `<p class="ex-note" data-act="exnote" data-ex="${esc(ex)}">${esc(es.note)}</p>` : ''}
+      <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c}</span>`).join('')}<span class="hc">${I.chk}</span></div>${rows}</div>
+      <button class="add-set" data-act="addset" data-ex="${esc(ex)}">${I.plus}<span>Sorozat hozzáadása</span></button></section>`;
   }
 
   function restBar() {
@@ -265,7 +292,7 @@
     return `<div class="rest"><div class="bar" style="width:${(left / S.rest.len * 100).toFixed(1)}%"></div><button class="btn" data-act="rest" data-d="-15">−15</button><div class="c"><small>Pihenő</small><b data-rest>${dur(Math.ceil(left))}</b></div><button class="btn" data-act="rest" data-d="15">+15</button><button class="btn" data-act="rest" data-d="0">Kihagy</button></div>`;
   }
 
-  function startRest() { const len = 90; S.rest = { end: now() + len * 1000, len }; const old = $('.rest'); if (old) old.remove(); document.body.insertAdjacentHTML('beforeend', restBar()); }
+  function startRest(len) { if (!len) return; S.rest = { end: now() + len * 1000, len }; const old = $('.rest'); if (old) old.remove(); document.body.insertAdjacentHTML('beforeend', restBar()); }
   function stopRest() { S.rest = null; const r = $('.rest'); if (r) r.remove(); }
 
   /* másodpercenként: eltelt idő, pihenő */
@@ -335,8 +362,14 @@
       case 'del-workout': actionSheet('Törlöd ezt az edzést?', [{ label: 'Edzés törlése', danger: true, run: () => { const d = S.docs.get(t.dataset.id); d.deleted = true; save(d); S.view = null; render(); } }]); break;
       case 'import': $('[data-file]').click(); break;
       case 'pick': picker(); break;
+      case 'timer': actionSheet('Pihenőidő indítása', [60, 90, 120, 150, 180, 240].map((v) => ({ label: restLabel(v), run: () => startRest(v) })).concat(S.rest ? [{ label: 'Pihenő leállítása', danger: true, run: stopRest }] : [])); break;
+      case 'exrest': { const ex = t.dataset.ex; actionSheet('Pihenőidő – ' + exName(ex), [0, 30, 60, 90, 120, 150, 180, 240, 300].map((v) => ({ label: restLabel(v) + (v === exSet(ex).rest ? ' ✓' : ''), run: () => { const d = exSet(ex); d.rest = v; save(d); renderWorkout(); } }))); break; }
+      case 'exnote': { const ex = t.dataset.ex; const d = exSet(ex);
+        const m = sheet('Jegyzet – ' + exName(ex), `<div class="pane-b"><textarea class="note-in" rows="4" placeholder="Pl. ülésmagasság 4, lassú leengedés. A következő edzéseken is itt lesz." data-note>${esc(d.note)}</textarea><button class="btn solid" style="width:100%;margin-top:10px" data-save>Mentés</button></div>`,
+          (e2, mm) => { if (e2.target.closest('[data-save]')) { d.note = $('[data-note]', mm).value.trim(); save(d); mm.remove(); renderWorkout(); } });
+        setTimeout(() => $('[data-note]', m).focus(), 50); break; }
       case 'addset': { const l = w.sets.filter((s) => s.ex === t.dataset.ex).slice(-1)[0] || {}; const at = w.sets.map((s) => s.ex).lastIndexOf(t.dataset.ex) + 1; w.sets.splice(at, 0, { ex: t.dataset.ex, k: 'normal', w: l.w ?? null, r: l.r ?? null, d: l.d ?? null, t: l.t ?? null, rpe: null, done: false }); save(w); renderWorkout(); break; }
-      case 'done': { const s = w.sets[i]; s.done = !s.done; save(w); renderWorkout(); if (s.done) startRest(); if (navigator.vibrate) navigator.vibrate(10); break; }
+      case 'done': { const s = w.sets[i]; s.done = !s.done; save(w); renderWorkout(); if (s.done) startRest(exSet(s.ex).rest); if (navigator.vibrate) navigator.vibrate(10); break; }
       case 'kind': actionSheet('Sorozat típusa', [['normal', 'Normál'], ['warmup', 'Bemelegítő'], ['dropset', 'Drop'], ['failure', 'Bukásig']].map(([k, l]) => ({ label: l, run: () => { w.sets[i].k = k; save(w); renderWorkout(); } })).concat([{ label: 'Sorozat törlése', danger: true, run: () => { w.sets.splice(i, 1); save(w); renderWorkout(); } }])); break;
       case 'exmenu': actionSheet(exName(t.dataset.ex), [{ label: 'Gyakorlat törlése az edzésből', danger: true, run: () => { w.sets = w.sets.filter((s) => s.ex !== t.dataset.ex); save(w); renderWorkout(); } }]); break;
       case 'wmenu': actionSheet('Edzés', [{ label: 'Bezárás (folytatom később)', run: () => { S.open = null; stopRest(); render(); } }, { label: 'Edzés elvetése', danger: true, run: () => { w.deleted = true; save(w); S.open = null; stopRest(); render(); } }]); break;
@@ -351,7 +384,7 @@
   app.addEventListener('input', (e) => {
     const el = e.target; const w = S.open ? S.docs.get(S.open) : null; if (!w) return;
     if (el.matches('[data-title]')) { w.title = el.value.trim() || 'Edzés'; save(w); return; }
-    if (el.dataset.f) { const s = w.sets[+el.dataset.i]; const v = parseNum(el.value); const f = el.dataset.f; s[f] = f === 't' ? (v == null ? null : Math.round(v * 60)) : f === 'r' ? (v == null ? null : Math.round(v)) : v; save(w); }
+    if (el.dataset.f) { const s = w.sets[+el.dataset.i]; const v = parseNum(el.value); const f = el.dataset.f; s[f] = f === 't' ? parseTime(el.value) : f === 'r' ? (v == null ? null : Math.round(v)) : v; save(w); updSum(w); }
   });
   app.addEventListener('change', async (e) => {
     if (!e.target.matches('[data-file]')) return;
