@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct HevyImportTests {
     // Mesterséges minta a Hevy-export formátumában (nem valódi adat).
-    let sample = """
+    let sample = #"""
     "title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"
     "Push","1 Dec 2026, 14:05","1 Dec 2026, 15:13","","Rowing Machine",,"",0,"normal",,,1,244,
     "Push","1 Dec 2026, 14:05","1 Dec 2026, 15:13","","Incline Bench Press (Dumbbell)",,"",0,"warmup",24,12,,,
@@ -12,7 +12,7 @@ import Testing
     "Pull","29 Nov 2026, 10:00","29 Nov 2026, 11:00","Jó nap ""idézőjellel""","Pull Up",,"",0,"failure",,10,,,
     "Pull","29 Nov 2026, 10:00","29 Nov 2026, 11:00","","Valami Új Gyakorlat",,"",0,"normal",20,10,,,
 
-    """
+    """#
 
     @Test func parsesWorkoutsAndSets() throws {
         var lib = ExerciseLibrary.builtIn()
