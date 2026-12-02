@@ -647,7 +647,7 @@ const TPL = '<div class="sb">' +
 	'<div class="sb-out2"><button type="button" class="cpx-btn ghost sm" data-jpg title="Mintafotókkal, JPG – jóváhagyásra küldhető">Előnézet JPG</button><button type="button" class="cpx-btn ghost sm" data-tp hidden>✓ Template pipa a Követésben</button><button type="button" class="cpx-btn ghost sm" data-booth hidden title="A nyomtatható sablon a szelfigépre kerül (Crazy Booth): a gép ezt használja ennél a rendezvénynél">⤓ Mentés a szelfigéphez</button></div>' +
 	'<p class="sb-msg" data-msg role="status" aria-live="polite" hidden></p></div>' +
 	'</div><div class="sb-card sb-stage"><div class="sb-stage-top"><div class="sb-seg" data-mode>' + segBtns('data-m', [['punch', 'Lyukasztva'], ['photo', 'Mintafotóval']]) + '</div>' +
-	'<label class="sb-up sm"><input type="file" accept="image/*" data-photo hidden><span data-photolbl>Saját fotó kipróbálása</span></label></div>' +
+	'<div class="sb-stage-r"><label class="sb-up sm"><input type="file" accept="image/*" data-photo hidden><span data-photolbl>Saját fotó kipróbálása</span></label><button type="button" class="sb-up sm sb-zoom" data-zoom title="A sablon megtekintése nagyban">⤢ Nagyítás</button></div></div>' +
 	'<div class="sb-cvwrap"><canvas data-cv aria-label="Sablon előnézet" width="1200" height="1800"></canvas><div class="sb-load" data-load>Betöltés…</div></div>' +
 	'<p class="sb-hint">A feliratot és a logót egérrel húzva is mozgathatod. Lyukasztott nézetben a sakktábla mintás rész lesz átlátszó a PNG-ben.</p>' +
 	'<details class="sb-holes"><summary data-hsum>Fotóablakok</summary><div data-holes></div></details></div></div></div>';
@@ -897,9 +897,21 @@ function pick(i) {
 	if (D[i].set !== prev && D[i].set === 'wed') st.fs = 0;
 	renderPicker(); renderVars(); syncInputs(); syncAi(); changed();
 }
+/* 2026-12-02: a sablon megtekintése nagyban (teljes képernyő; kattintás vagy Esc zárja) – a mostani nézet (lyukasztva / mintafotóval) másolata */
+function zoom() {
+	const cv = q('[data-cv]'); if (!cv) return;
+	const ov = document.createElement('div'); ov.className = 'sb-zoomov'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Sablon nagyban');
+	const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0);
+	const x = document.createElement('button'); x.type = 'button'; x.className = 'sb-zoomx'; x.textContent = '✕'; x.setAttribute('aria-label', 'Bezárás');
+	ov.appendChild(c); ov.appendChild(x); document.body.appendChild(ov);
+	const close = () => { ov.remove(); document.removeEventListener('keydown', key); };
+	const key = (e) => { if (e.key === 'Escape') close(); };
+	ov.addEventListener('click', close); document.addEventListener('keydown', key); x.focus();
+}
 function onClick(ev) {
 	const t = ev.target;
 	let b;
+	if (t.closest('[data-zoom]')) { zoom(); return; }
 	if ((b = t.closest('[data-di]'))) { pick(+b.getAttribute('data-di')); return; }
 	if ((b = t.closest('[data-vi]'))) { st.vi = +b.getAttribute('data-vi'); resetTune(); resetLogoPos(); renderVars(); syncInputs(); changed(); return; }
 	if ((b = t.closest('[data-c]'))) {
