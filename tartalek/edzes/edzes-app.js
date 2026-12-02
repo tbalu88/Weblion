@@ -68,6 +68,7 @@
   const workouts = () => [...S.docs.values()].filter((d) => d.kind === 'workout' && !d.deleted);
   const done = () => workouts().filter((w) => w.end).sort((a, b) => b.start - a.start);
   const active = () => workouts().find((w) => !w.end);
+  const routines = () => [...S.docs.values()].filter((d) => d.kind === 'routine' && !d.deleted).sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.title.localeCompare(b.title, 'hu'));
 
   function save(doc) {
     doc.updated = now();
@@ -100,6 +101,12 @@
   };
   const volume = (w) => w.sets.reduce((a, s) => a + (s.done && s.k !== 'warmup' ? (s.w || 0) * (s.r || 0) : 0), 0);
   const order = (w) => [...new Set(w.sets.map((s) => s.ex))];
+  /* blokk: a rutinból jött gyakorlat a saját helyén marad (ugyanaz a gyakorlat többször is szerepelhet), a kézzel hozzáadott gyakorlatonként egy */
+  const bkey = (s) => (s.b != null ? 'b' + s.b : 'e:' + s.ex);
+  const blocks = (w) => [...new Set(w.sets.map(bkey))];
+  const bmeta = (w, key) => (w.bm && w.bm[key]) || {};
+  const restOf = (w, s) => { const m = bmeta(w, bkey(s)); return m.rest != null ? m.rest : exSet(s.ex).rest; };
+  const repsPh = (s) => (s.rmin ? (s.rmax && s.rmax !== s.rmin ? `${s.rmin}–${s.rmax}` : String(s.rmin)) : '');
 
   /* gyakorlatonkénti beállítás: pihenőidő (mp, 0 = ki) és tartós jegyzet */
   const exSet = (ex) => S.docs.get('exset:' + ex) || { id: 'exset:' + ex, kind: 'exset', ex, rest: ['tavido', 'ido'].includes(exTrack(ex)) ? 0 : 90, note: '' };
@@ -209,6 +216,7 @@
     return top('Edzés', `${syncBadge}<button class="icon-btn" data-act="import" aria-label="Hevy-import">${I.imp}</button>`) + `<main class="view">
       ${a ? `<div class="group"><div class="list"><button class="row" data-act="resume"><div class="grow"><div class="t">Folyamatban: ${esc(a.title)}</div><div class="s" data-elapsed="${a.start}">${dur((now() - a.start) / 1000)}</div></div><span class="chev">${I.chev}</span></button></div></div>` : ''}
       <div class="group"><div class="list"><button class="row primary-row" data-act="new" ${a ? 'disabled' : ''}>${I.plus}<span>Üres edzés indítása</span></button></div></div>
+      ${routines().length ? `<div class="group"><h2>Rutinok</h2><div class="list">${routines().map((r) => `<button class="row" data-act="routine" data-id="${esc(r.id)}" ${a ? 'disabled' : ''}><div class="grow"><div class="t">${esc(r.title)}</div><div class="s">${esc(r.exercises.map((e) => exName(e.ex || S.byHevy.get(hkey(e.hevy)) || e.hevy)).filter((v, i, l) => l.indexOf(v) === i).join(', '))}</div><div class="m"><span>${r.exercises.length} gyakorlat</span><span>${r.exercises.reduce((n, e) => n + e.sets.length, 0)} sorozat</span></div></div><span class="chev">${I.chev}</span></button>`).join('')}</div></div>` : ''}
       ${tpl.length ? `<div class="group"><h2>Ismétlés a múltkori súlyokkal</h2><div class="list">${tpl.map((w) => `<button class="row" data-act="repeat" data-id="${esc(w.id)}" ${a ? 'disabled' : ''}><div class="grow"><div class="t">${esc(w.title)}</div><div class="s">${esc(order(w).map(exName).join(', '))}</div></div></button>`).join('')}</div></div>`
         : `<p class="note">Korábbi edzéseidet a jobb felső gombbal hozhatod át a Hevyből (Hevy: Profil → Beállítások → Adatok exportálása).</p>`}
     </main><input type="file" accept=".csv,text/csv,text/plain" hidden data-file>`;
@@ -245,7 +253,7 @@
   /* ---------- futó edzés */
   function renderWorkout() {
     const w = S.docs.get(S.open); if (!w) { S.open = null; render(); return; }
-    const exs = order(w); const keep = ($('.sheet') || {}).scrollTop || 0;
+    const exs = blocks(w); const keep = ($('.sheet') || {}).scrollTop || 0;
     app.innerHTML = `<div class="sheet">
       <header class="top wtop"><button class="round" data-act="wmenu" aria-label="Lehetőségek">${I.down}</button>
         <div class="wtitle">Rögzítés</div>
@@ -253,7 +261,7 @@
       <div class="sum" data-sum>${sumHtml(w)}</div>
       <main class="view" style="padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))">
         <input class="title-in" value="${esc(w.title)}" data-title aria-label="Edzés neve" enterkeyhint="done">
-        ${exs.map((ex) => exBlock(w, ex)).join('')}
+        ${exs.map((k) => exBlock(w, k)).join('')}
         <div class="group"><div class="list"><button class="row primary-row" data-act="pick">${I.plus}<span>Gyakorlat hozzáadása</span></button></div></div>
       </main></div>`;
     if (!$('.rest') && S.rest) document.body.insertAdjacentHTML('beforeend', restBar());
@@ -266,24 +274,25 @@
   }
   const updSum = (w) => { const el = $('[data-sum]'); if (el) el.innerHTML = sumHtml(w); };
 
-  function exBlock(w, ex) {
+  function exBlock(w, key) {
+    const first = w.sets.find((s) => bkey(s) === key); const ex = first.ex; const meta = bmeta(w, key);
     const t = exTrack(ex), last = lastSets(ex, w.start); let n = 0; const cnt = {};
     const prevOf = (s) => { const k = s.k === 'warmup' ? 'warmup' : 'work'; const idx = cnt[k] = (cnt[k] || 0) + 1; return last.filter((x) => (x.k === 'warmup' ? 'warmup' : 'work') === k)[idx - 1]; };
-    const es = exSet(ex);
+    const es = exSet(ex); const rest = meta.rest != null ? meta.rest : es.rest; const note = es.note || meta.note || '';
     const one = t === 'ido';
     const cols = { sulyism: ['kg', 'Ism.'], ism: ['+kg', 'Ism.'], tavido: ['km', 'Idő'], ido: ['Idő'] }[t];
-    const rows = w.sets.map((s, i) => [s, i]).filter(([s]) => s.ex === ex).map(([s, i], j) => {
+    const rows = w.sets.map((s, i) => [s, i]).filter(([s]) => bkey(s) === key).map(([s, i], j) => {
       const label = KIND[s.k] || String(++n);
       const p = prevOf(s);
       const f = (key, val, dec, ph) => `<input inputmode="${dec ? 'decimal' : 'numeric'}" enterkeyhint="next" data-i="${i}" data-f="${key}" value="${esc(val)}" placeholder="${esc(ph || '')}" aria-label="${esc({ w: 'Súly', r: 'Ismétlés', d: 'Táv', t: 'Idő (perc:mp)' }[key])}">`;
-      const fields = t === 'tavido' ? f('d', num(s.d), 1, p ? num(p.d) : '') + f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : t === 'ido' ? f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : f('w', num(s.w), 1, p ? num(p.w) : '0') + f('r', s.r == null ? '' : s.r, 0, p && p.r != null ? String(p.r) : '');
+      const fields = t === 'tavido' ? f('d', num(s.d), 1, p ? num(p.d) : '') + f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : t === 'ido' ? f('t', mmss(s.t), 1, p ? mmss(p.t) : '0:00') : f('w', num(s.w), 1, p ? num(p.w) : '0') + f('r', s.r == null ? '' : s.r, 0, repsPh(s) || (p && p.r != null ? String(p.r) : ''));
       return `<div class="sr ${one ? 'one' : ''} ${s.done ? 'done' : ''}"><button class="no ${s.k !== 'normal' ? 'k ' + s.k : ''}" data-act="kind" data-i="${i}" aria-label="Sorozat ${label}, típus">${label}</button><span class="prev">${esc(p ? setText(p, t) : '–')}</span>${fields}<button class="chk" data-act="done" data-i="${i}" aria-label="${s.done ? 'Kész' : 'Megjelölés készként'}">${I.chk}</button></div>`;
     }).join('');
-    return `<section class="ex"><div class="ex-h"><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-ex="${esc(ex)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
-      <div class="ex-tools"><button class="pill" data-act="exrest" data-ex="${esc(ex)}">${I.timer}<span>Pihenő: ${esc(restLabel(es.rest))}</span></button><button class="pill" data-act="exnote" data-ex="${esc(ex)}">${I.note}<span>${es.note ? 'Jegyzet' : 'Jegyzet +'}</span></button></div>
-      ${es.note ? `<p class="ex-note" data-act="exnote" data-ex="${esc(ex)}">${esc(es.note)}</p>` : ''}
+    return `<section class="ex"><div class="ex-h"><h3>${esc(exName(ex))}</h3><button class="icon-btn" data-act="exmenu" data-key="${esc(key)}" aria-label="Gyakorlat lehetőségei">${I.more}</button></div>
+      <div class="ex-tools"><button class="pill" data-act="exrest" data-key="${esc(key)}">${I.timer}<span>Pihenő: ${esc(restLabel(rest))}</span></button><button class="pill" data-act="exnote" data-key="${esc(key)}">${I.note}<span>${note ? 'Jegyzet' : 'Jegyzet +'}</span></button></div>
+      ${note ? `<p class="ex-note" data-act="exnote" data-key="${esc(key)}">${esc(note)}</p>` : ''}
       <div class="sets"><div class="sr head ${one ? 'one' : ''}"><span>Sor.</span><span>Múltkor</span>${cols.map((c) => `<span>${c}</span>`).join('')}<span class="hc">${I.chk}</span></div>${rows}</div>
-      <button class="add-set" data-act="addset" data-ex="${esc(ex)}">${I.plus}<span>Sorozat hozzáadása</span></button></section>`;
+      <button class="add-set" data-act="addset" data-key="${esc(key)}">${I.plus}<span>Sorozat hozzáadása</span></button></section>`;
   }
 
   function restBar() {
@@ -306,6 +315,23 @@
     }
   }, 500);
 
+  /* rutin → edzés: súly a rutinból, ismétlés helyén a tartomány; pihenő és jegyzet blokkonként */
+  function exFromHevy(name) {
+    let id = S.byHevy.get(hkey(name)); if (id) return id;
+    id = 'hevy_' + fold(name).replace(/[^a-z0-9]+/g, '_');
+    if (!S.byId.has(id)) { save({ id: 'ex:' + id, kind: 'exercise', ex: { id, name, hevy: [name], primary: 'has', secondary: [], equipment: 'gep', tracking: 'sulyism' } }); setLib(BUILTIN); }
+    return id;
+  }
+  function startRoutine(r) {
+    const w = { id: uid(), kind: 'workout', title: r.title, start: now(), end: null, note: '', routine: r.id, sets: [], bm: {} };
+    r.exercises.forEach((e, b) => {
+      const ex = e.ex || exFromHevy(e.hevy);
+      w.bm['b' + b] = { rest: e.rest != null ? e.rest : null, note: e.note || '' };
+      const sets = e.sets.length ? e.sets : [{ k: 'normal' }];
+      sets.forEach((x) => w.sets.push({ ex, b, k: x.k || 'normal', w: x.w ?? null, r: null, rmin: x.rmin ?? null, rmax: x.rmax ?? null, d: x.d ?? null, t: x.t ?? null, rpe: null, done: false }));
+    });
+    save(w); S.open = w.id; render();
+  }
   function newWorkout(from) {
     const w = { id: uid(), kind: 'workout', title: from ? from.title : 'Edzés', start: now(), end: null, note: '', sets: [] };
     if (from) w.sets = from.sets.map((s) => ({ ex: s.ex, k: s.k === 'warmup' ? 'warmup' : 'normal', w: s.w, r: s.r, d: s.d, t: s.t, rpe: null, done: false }));
@@ -357,21 +383,29 @@
       case 'new': newWorkout(null); break;
       case 'resume': S.open = active().id; render(); break;
       case 'repeat': newWorkout(S.docs.get(t.dataset.id)); break;
+      case 'routine': startRoutine(S.docs.get(t.dataset.id)); break;
       case 'detail': S.view = t.dataset.id; render(); window.scrollTo(0, 0); break;
       case 'back': S.view = null; render(); break;
       case 'del-workout': actionSheet('Törlöd ezt az edzést?', [{ label: 'Edzés törlése', danger: true, run: () => { const d = S.docs.get(t.dataset.id); d.deleted = true; save(d); S.view = null; render(); } }]); break;
       case 'import': $('[data-file]').click(); break;
       case 'pick': picker(); break;
       case 'timer': actionSheet('Pihenőidő indítása', [60, 90, 120, 150, 180, 240].map((v) => ({ label: restLabel(v), run: () => startRest(v) })).concat(S.rest ? [{ label: 'Pihenő leállítása', danger: true, run: stopRest }] : [])); break;
-      case 'exrest': { const ex = t.dataset.ex; actionSheet('Pihenőidő – ' + exName(ex), [0, 30, 60, 90, 120, 150, 180, 240, 300].map((v) => ({ label: restLabel(v) + (v === exSet(ex).rest ? ' ✓' : ''), run: () => { const d = exSet(ex); d.rest = v; save(d); renderWorkout(); } }))); break; }
-      case 'exnote': { const ex = t.dataset.ex; const d = exSet(ex);
-        const m = sheet('Jegyzet – ' + exName(ex), `<div class="pane-b"><textarea class="note-in" rows="4" placeholder="Pl. ülésmagasság 4, lassú leengedés. A következő edzéseken is itt lesz." data-note>${esc(d.note)}</textarea><button class="btn solid" style="width:100%;margin-top:10px" data-save>Mentés</button></div>`,
+      case 'exrest': { const key = t.dataset.key; const s0 = w.sets.find((s) => bkey(s) === key); const ex = s0.ex; const cur = restOf(w, s0);
+        /* a beállítás a gyakorlaté (a következő edzéseken is), és erre az edzésre a blokké */
+        actionSheet('Pihenőidő – ' + exName(ex), [0, 30, 60, 90, 105, 120, 135, 150, 180, 240, 300].map((v) => ({ label: restLabel(v) + (v === cur ? ' ✓' : ''), run: () => { const d = exSet(ex); d.rest = v; save(d); w.bm = w.bm || {}; w.bm[key] = Object.assign({}, w.bm[key], { rest: v }); save(w); renderWorkout(); } }))); break; }
+      case 'exnote': { const key = t.dataset.key; const ex = w.sets.find((s) => bkey(s) === key).ex; const d = exSet(ex); const cur = d.note || bmeta(w, key).note || '';
+        const m = sheet('Jegyzet – ' + exName(ex), `<div class="pane-b"><textarea class="note-in" rows="4" placeholder="Pl. ülésmagasság 4, lassú leengedés. A következő edzéseken is itt lesz." data-note>${esc(cur)}</textarea><button class="btn solid" style="width:100%;margin-top:10px" data-save>Mentés</button></div>`,
           (e2, mm) => { if (e2.target.closest('[data-save]')) { d.note = $('[data-note]', mm).value.trim(); save(d); mm.remove(); renderWorkout(); } });
         setTimeout(() => $('[data-note]', m).focus(), 50); break; }
-      case 'addset': { const l = w.sets.filter((s) => s.ex === t.dataset.ex).slice(-1)[0] || {}; const at = w.sets.map((s) => s.ex).lastIndexOf(t.dataset.ex) + 1; w.sets.splice(at, 0, { ex: t.dataset.ex, k: 'normal', w: l.w ?? null, r: l.r ?? null, d: l.d ?? null, t: l.t ?? null, rpe: null, done: false }); save(w); renderWorkout(); break; }
-      case 'done': { const s = w.sets[i]; s.done = !s.done; save(w); renderWorkout(); if (s.done) startRest(exSet(s.ex).rest); if (navigator.vibrate) navigator.vibrate(10); break; }
+      case 'addset': { const key = t.dataset.key; const l = w.sets.filter((s) => bkey(s) === key).slice(-1)[0]; const at = w.sets.map(bkey).lastIndexOf(key) + 1; w.sets.splice(at, 0, { ex: l.ex, b: l.b, k: 'normal', w: l.w ?? null, r: l.r ?? null, rmin: l.rmin ?? null, rmax: l.rmax ?? null, d: l.d ?? null, t: l.t ?? null, rpe: null, done: false }); save(w); renderWorkout(); break; }
+      case 'done': { const s = w.sets[i]; s.done = !s.done;
+        if (s.done) { /* üres mező → a javasolt érték (múltkori, ennek híján a tartomány alja / a rutin súlya) */
+          const key = bkey(s), kk = (x) => (x.k === 'warmup' ? 'w' : 'n'); const nth = w.sets.slice(0, i + 1).filter((x) => bkey(x) === key && kk(x) === kk(s)).length;
+          const p = lastSets(s.ex, w.start).filter((x) => kk(x) === kk(s))[nth - 1] || {};
+          if (s.w == null && p.w != null) s.w = p.w; if (s.r == null) s.r = p.r ?? s.rmin ?? null; if (s.d == null && p.d != null) s.d = p.d; if (s.t == null && p.t != null) s.t = p.t;
+        } save(w); renderWorkout(); if (s.done) startRest(restOf(w, s)); if (navigator.vibrate) navigator.vibrate(10); break; }
       case 'kind': actionSheet('Sorozat típusa', [['normal', 'Normál'], ['warmup', 'Bemelegítő'], ['dropset', 'Drop'], ['failure', 'Bukásig']].map(([k, l]) => ({ label: l, run: () => { w.sets[i].k = k; save(w); renderWorkout(); } })).concat([{ label: 'Sorozat törlése', danger: true, run: () => { w.sets.splice(i, 1); save(w); renderWorkout(); } }])); break;
-      case 'exmenu': actionSheet(exName(t.dataset.ex), [{ label: 'Gyakorlat törlése az edzésből', danger: true, run: () => { w.sets = w.sets.filter((s) => s.ex !== t.dataset.ex); save(w); renderWorkout(); } }]); break;
+      case 'exmenu': { const key = t.dataset.key; actionSheet(exName(w.sets.find((s) => bkey(s) === key).ex), [{ label: 'Gyakorlat törlése az edzésből', danger: true, run: () => { w.sets = w.sets.filter((s) => bkey(s) !== key); save(w); renderWorkout(); } }]); break; }
       case 'wmenu': actionSheet('Edzés', [{ label: 'Bezárás (folytatom később)', run: () => { S.open = null; stopRest(); render(); } }, { label: 'Edzés elvetése', danger: true, run: () => { w.deleted = true; save(w); S.open = null; stopRest(); render(); } }]); break;
       case 'finish': actionSheet('Befejezed az edzést? A kipipálatlan sorozatok nem kerülnek mentésre.', [{ label: 'Befejezés és mentés', run: () => { w.sets = w.sets.filter((s) => s.done); w.end = now(); save(w); S.open = null; stopRest(); S.tab = 'elozmeny'; S.view = w.id; render(); sync(); } }]); break;
     }

@@ -8,7 +8,7 @@
  */
 if (!defined('ABSPATH')) { exit; }
 
-define('EDZ_VER', '0.1.0');
+define('EDZ_VER', '0.3.0');
 define('EDZ_DB_VER', '1');
 
 function edz_t() { global $wpdb; return $wpdb->prefix . 'edzes_docs'; }
@@ -102,10 +102,24 @@ add_action('init', function () {
 	exit;
 }, 1);
 
+/* előre betöltött dokumentumok (pl. a Hevyből átvett rutin): mu-plugins/edzes-seed.json – fájlonként egyszer, a már meglévőt nem írja felül */
+function edz_seed() {
+	$f = __DIR__ . '/edzes-seed.json'; if (!is_file($f)) { return; }
+	$h = md5_file($f); if (get_option('edz_seed') === $h) { return; }
+	global $wpdb; $t = edz_t(); $seq = (int) floor(microtime(true) * 1000000);
+	foreach ((array) json_decode((string) file_get_contents($f), true) as $d) {
+		if (!is_array($d) || empty($d['id']) || empty($d['kind'])) { continue; }
+		if ($wpdb->get_var($wpdb->prepare("SELECT id FROM $t WHERE id = %s", (string) $d['id']))) { continue; }
+		$wpdb->insert($t, array('id' => (string) $d['id'], 'kind' => (string) $d['kind'], 'data' => wp_json_encode($d), 'updated' => (int) ($d['updated'] ?? 1), 'deleted' => 0, 'seq' => $seq++));
+	}
+	update_option('edz_seed', $h, false);
+}
+
 /* szinkron: a telefon elküldi a változott dokumentumokat, és megkapja, ami a szerveren `since` óta változott */
 add_action('rest_api_init', function () {
 	register_rest_route('edzes/v1', '/sync', array('methods' => 'POST', 'permission_callback' => 'edz_can', 'callback' => function (WP_REST_Request $r) {
 		global $wpdb; $t = edz_t();
+		edz_seed();
 		$j = $r->get_json_params(); $j = is_array($j) ? $j : array();
 		$since = max(0, (int) ($j['since'] ?? 0));
 		$docs = is_array($j['docs'] ?? null) ? array_slice($j['docs'], 0, 2000) : array();
