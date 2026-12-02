@@ -341,6 +341,21 @@
     save(w); S.open = w.id; render();
   }
 
+  /* csere: ugyanott, ugyanannyi sorozat (típus, ismétlési tartomány marad), a súly az új gyakorlat múltkorijából */
+  function replaceEx(w, key, nx) {
+    const last = lastSets(nx, w.start), kk = (x) => (x.k === 'warmup' ? 'w' : 'n'), cnt = {};
+    const tr = exTrack(nx);
+    w.sets.forEach((s) => {
+      if (bkey(s) !== key) return;
+      const c = cnt[kk(s)] = (cnt[kk(s)] || 0) + 1; const p = last.filter((x) => kk(x) === kk(s))[c - 1] || {};
+      s.ex = nx; s.done = false; s.r = null; s.rpe = null;
+      s.w = tr === 'sulyism' || tr === 'ism' ? (p.w ?? null) : null; s.d = p.d ?? null; s.t = p.t ?? null;
+    });
+    /* a blokk kulcsa a kézzel hozzáadott gyakorlatnál a gyakorlattól függ: a pihenő átkerül, a régi jegyzet nem */
+    const nk = w.sets.find((s) => s.ex === nx && (s.b != null ? 'b' + s.b === key : true)); const newKey = nk ? bkey(nk) : key;
+    if (w.bm && w.bm[key]) { const m = Object.assign({}, w.bm[key], { note: '' }); delete w.bm[key]; w.bm[newKey] = m; }
+    save(w); renderWorkout(); toast('Csere: ' + exName(nx));
+  }
   function addExercise(ex) {
     const w = S.docs.get(S.open); const last = lastSets(ex, w.start).filter((s) => s.k !== 'warmup');
     const n = Math.max(1, Math.min(last.length, 5));
@@ -360,13 +375,13 @@
       (e, m) => { const b = e.target.closest('[data-k]'); if (b) { m.remove(); items[+b.dataset.k].run(); } });
   }
 
-  function picker() {
+  function picker(onPick = addExercise, title = 'Gyakorlat') {
     let muscle = '';
-    const m = sheet('Gyakorlat', `<div class="search"><input type="search" placeholder="Keresés" data-q autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
+    const m = sheet(title, `<div class="search"><input type="search" placeholder="Keresés" data-q autocomplete="off" autocorrect="off" enterkeyhint="search"></div>
       <div class="chips"><button class="chip" data-m="" aria-pressed="true">Mind</button>${Object.entries(MUSCLE).map(([k, l]) => `<button class="chip" data-m="${k}" aria-pressed="false">${esc(l)}</button>`).join('')}</div>
       <div class="pane-b"><div class="list" data-res></div></div>`, (e, mm) => {
       const c = e.target.closest('[data-m]'); if (c) { muscle = c.dataset.m; mm.querySelectorAll('[data-m]').forEach((x) => x.setAttribute('aria-pressed', String(x === c))); draw(); return; }
-      const r = e.target.closest('[data-ex]'); if (r) { mm.remove(); addExercise(r.dataset.ex); }
+      const r = e.target.closest('[data-ex]'); if (r) { mm.remove(); onPick(r.dataset.ex); }
     });
     const q = $('[data-q]', m);
     function draw() {
@@ -410,7 +425,7 @@
           if (s.w == null && p.w != null) s.w = p.w; if (s.r == null) s.r = p.r ?? s.rmin ?? null; if (s.d == null && p.d != null) s.d = p.d; if (s.t == null && p.t != null) s.t = p.t;
         } save(w); renderWorkout(); if (s.done) startRest(restOf(w, s)); if (navigator.vibrate) navigator.vibrate(10); break; }
       case 'kind': actionSheet('Sorozat típusa', [['normal', 'Normál'], ['warmup', 'Bemelegítő'], ['dropset', 'Drop'], ['failure', 'Bukásig']].map(([k, l]) => ({ label: l, run: () => { w.sets[i].k = k; save(w); renderWorkout(); } })).concat([{ label: 'Sorozat törlése', danger: true, run: () => { w.sets.splice(i, 1); save(w); renderWorkout(); } }])); break;
-      case 'exmenu': { const key = t.dataset.key; actionSheet(exName(w.sets.find((s) => bkey(s) === key).ex), [{ label: 'Gyakorlat törlése az edzésből', danger: true, run: () => { w.sets = w.sets.filter((s) => bkey(s) !== key); save(w); renderWorkout(); } }]); break; }
+      case 'exmenu': { const key = t.dataset.key; actionSheet(exName(w.sets.find((s) => bkey(s) === key).ex), [{ label: 'Gyakorlat cseréje', run: () => picker((nx) => replaceEx(w, key, nx), 'Csere erre') }, { label: 'Gyakorlat törlése az edzésből', danger: true, run: () => { w.sets = w.sets.filter((s) => bkey(s) !== key); save(w); renderWorkout(); } }]); break; }
       case 'wmenu': actionSheet('Edzés', [{ label: 'Bezárás (folytatom később)', run: () => { S.open = null; stopRest(); render(); } }, { label: 'Edzés elvetése', danger: true, run: () => { w.deleted = true; save(w); S.open = null; stopRest(); render(); } }]); break;
       case 'finish': if (!w.sets.some((x) => x.done)) { actionSheet('Még nincs kipipált sorozat – nincs mit menteni.', [{ label: 'Folytatom', run: () => {} }, { label: 'Edzés elvetése', danger: true, run: () => { w.deleted = true; save(w); S.open = null; stopRest(); render(); } }]); break; }
         actionSheet('Befejezed az edzést? A kipipálatlan sorozatok nem kerülnek mentésre.', [{ label: 'Befejezés és mentés', run: () => { w.sets = w.sets.filter((s) => s.done); w.end = now(); save(w); S.open = null; stopRest(); S.tab = 'elozmeny'; S.view = w.id; render(); sync(); } }]); break;
