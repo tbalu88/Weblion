@@ -515,7 +515,7 @@ add_action('rest_api_init', function () {
 		set_transient('cp_bb_' . $d['id'], $b, 3 * DAY_IN_SECONDS);
 		if (function_exists('cp_blog_beat')) { cp_blog_beat($d['id'], $prev, $b); } /* v2.9.256: eseménynapló */
 		/* a nyomatok száma dealenként és gépenként (a riporthoz: a legnagyobb jelentett érték marad meg) */
-		if ($deal && $b['prints']) { $p = get_option('cp_booth_prints', array()); if (!is_array($p)) { $p = array(); } $k = (string) $deal; if ((int) ($p[$k][$d['id']] ?? 0) < $b['prints']) { $p[$k][$d['id']] = $b['prints']; update_option('cp_booth_prints', $p, false); if (function_exists('cp_el_auto_prints')) { cp_el_auto_prints($k, array_sum(array_map('intval', $p[$k]))); } } }
+		if ($deal && $b['prints']) { $p = get_option('cp_booth_prints', array()); if (!is_array($p)) { $p = array(); } $k = (string) $deal; if ((int) ($p[$k][$d['id']] ?? 0) < $b['prints']) { $p[$k][$d['id']] = $b['prints']; update_option('cp_booth_prints', $p, false); if (function_exists('cp_el_auto_prints')) { cp_el_auto_prints($k, array_sum(array_map('intval', $p[$k])), (string) array_key_first((array) $b['paper'])); /* v2.9.437: a nyomtató neve is */ } } }
 		if (function_exists('cp_bn_beat')) { cp_bn_beat($d, $b, $j); } /* v2.9.433: beragadt nyomtatás, papír */
 		$c = $deal ? cp_booth_dcfg_get($deal) : null;
 		/* 2026-11-27: az AI-stílusok listája a gépnek (a kezelő a gépen választ belőle rendezvényenként) – csak ha változott */
