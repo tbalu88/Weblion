@@ -206,7 +206,7 @@
   function render() {
     if (S.open) { renderWorkout(); return; }
     const tabs = [['edzes', 'Edzés', I.lift], ['elozmeny', 'Előzmények', I.hist], ['gepek', 'Gépek', I.cam], ['terv', 'Terv', I.cal]];
-    app.innerHTML = (S.tab === 'edzes' ? homeView() : S.tab === 'elozmeny' ? (S.view ? detailView(S.view) : historyView()) : placeholder(S.tab)) +
+    app.innerHTML = (S.tab === 'edzes' ? homeView() : S.tab === 'elozmeny' ? (S.view ? detailView(S.view) : historyView()) : (S.tab === 'gepek' ? machinesView() : placeholder(S.tab))) +
       `<nav class="tabs">${tabs.map(([k, l, ic]) => `<button class="tab" data-tab="${k}" ${S.tab === k ? 'aria-current="page"' : ''}>${ic}<span>${l}</span></button>`).join('')}</nav>`;
     setSync(S.sync);
   }
@@ -249,6 +249,116 @@
       <main class="view"><p class="note" style="margin-top:0">${esc(new Date(w.start).toLocaleString('hu-HU', { dateStyle: 'full', timeStyle: 'short' }))} · ${dur((w.end - w.start) / 1000)}</p>${body}</main>`;
   }
 
+  /* ---------- gépek: felvétel és felismerés (MobileNet v2 képjellemzők a telefonon, net nélkül is a letöltés után) */
+  const machines = () => [...S.docs.values()].filter((d) => d.kind === 'machine' && !d.deleted).sort((a, b) => a.name.localeCompare(b.name, 'hu'));
+  const TF_URL = 'https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js';
+  const MODEL_URL = 'https://storage.googleapis.com/tfjs-models/savedmodel/mobilenet_v2_1.0_224/model.json';
+  let modelP = null;
+  const loadScript = (u) => new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = u; sc.onload = res; sc.onerror = () => rej(new Error('A felismerő nem tölthető le (nincs net?)')); document.head.appendChild(sc); });
+  function model() {
+    if (!modelP) modelP = (async () => { if (!window.tf) await loadScript(TF_URL); const m = await window.tf.loadGraphModel(MODEL_URL); return m; })().catch((e) => { modelP = null; throw e; });
+    return modelP;
+  }
+  /* fájl → kép (a telefon tájolása szerint) */
+  async function fileImg(file) { return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(file); })); }
+  function crop(img, size) {
+    const c = document.createElement('canvas'); c.width = c.height = size; const w = img.width, h = img.height, m = Math.min(w, h);
+    c.getContext('2d').drawImage(img, (w - m) / 2, (h - m) / 2, m, m, 0, 0, size, size); return c;
+  }
+  async function embed(img) {
+    const m = await model(); const tf = window.tf;
+    const v = tf.tidy(() => { const x = tf.browser.fromPixels(crop(img, 224)).toFloat().div(255).expandDims(0); return m.execute(x, 'module_apply_default/MobilenetV2/Logits/AvgPool').reshape([-1]); });
+    const a = await v.data(); v.dispose();
+    let n = 0; for (const x of a) n += x * x; n = Math.sqrt(n) || 1;
+    return Array.from(a, (x) => Math.round((x / n) * 1e4) / 1e4);
+  }
+  const cos = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+  function match(e) {
+    return machines().map((m) => ({ m, s: Math.max(0, ...(m.emb || []).map((x) => cos(e, x))) })).sort((a, b) => b.s - a.s);
+  }
+  const pct = (x) => Math.round(Math.max(0, Math.min(1, (x - 0.35) / 0.55)) * 100); /* a koszinusz-hasonlóság emberi skálán */
+
+  function machinesView() {
+    const l = machines();
+    const right = `<button class="icon-btn" data-act="m-new" aria-label="Gép felvétele">${I.plus}</button>`;
+    if (!l.length) return top('Gépek', right) + `<main class="view"><div class="empty">${I.cam}<h3>Még nincs gép</h3><p>Vedd fel a terem gépeit: név, a rajta végezhető gyakorlatok és 3–5 fotó különböző szögből. Utána egy fotóból felismeri, melyik gépnél állsz.</p><button class="btn solid" style="margin-top:16px" data-act="m-new">${I.plus}<span>Első gép felvétele</span></button></div></main>`;
+    return top('Gépek', right) + `<main class="view">
+      <div class="group"><div class="list"><button class="row primary-row" data-act="m-rec">${I.cam}<span>Gép felismerése fotóból</span></button></div></div>
+      <div class="group"><h2>A terem gépei (${l.length})</h2><div class="list">${l.map((m) => `<button class="row" data-act="m-edit" data-id="${esc(m.id)}">${m.photos && m.photos[0] ? `<img class="thumb sm" src="${esc(m.photos[0])}" alt="">` : `<span class="thumb sm none">${I.cam}</span>`}<div class="grow"><div class="t">${esc(m.name)}</div><div class="s">${esc((m.exercises || []).map(exName).join(', ') || 'Nincs gyakorlat megadva')}</div><div class="m"><span>${(m.emb || []).length} minta</span></div></div><span class="chev">${I.chev}</span></button>`).join('')}</div></div>
+      <p class="note">Minél több fotó (más szögből, más fényben), annál biztosabb a felismerés. A felismerés a telefonon fut; az első alkalommal kb. 14 MB-ot tölt le, utána net nélkül is megy.</p></main>`;
+  }
+
+  /* gép felvétele / szerkesztése */
+  function machineSheet(m, preset) {
+    const d = m ? JSON.parse(JSON.stringify(m)) : { id: uid(), kind: 'machine', name: '', exercises: [], photos: [], emb: [] };
+    const pending = []; /* új fotók: { thumb, img } – mentéskor számolunk ujjlenyomatot */
+    if (preset) pending.push(preset);
+    const mm = sheet(m ? 'Gép szerkesztése' : 'Új gép', `<div class="pane-b">
+      <input class="title-in" style="background:var(--card);border-radius:12px;padding:10px 14px;font-size:18px" placeholder="Gép neve (pl. Lehúzó csiga – ablak mellett)" data-mname value="${esc(d.name)}">
+      <div class="group"><h2>Fotók (3–5, különböző szögből)</h2><div class="mph" data-mph></div></div>
+      <div class="group"><h2>Gyakorlatok ezen a gépen</h2><div class="list" data-mex></div><button class="btn" data-maddex style="margin-top:6px">${I.plus}<span>Gyakorlat hozzáadása</span></button></div>
+      <p class="note" data-mmsg></p>
+      <button class="btn solid" style="width:100%;margin-top:12px" data-msave>Mentés</button>
+      ${m ? '<button class="btn danger" style="width:100%;margin-top:6px" data-mdel>Gép törlése</button>' : ''}
+      <input type="file" accept="image/*" capture="environment" hidden data-mfile></div>`, async (e, sh) => {
+      if (e.target.closest('[data-maddph]')) { $('[data-mfile]', sh).click(); return; }
+      const rp = e.target.closest('[data-rmph]'); if (rp) { const i = +rp.dataset.rmph; if (i < d.photos.length) { d.photos.splice(i, 1); d.emb.splice(i, 1); } else pending.splice(i - d.photos.length, 1); draw(); return; }
+      if (e.target.closest('[data-maddex]')) { picker((ex) => { if (!d.exercises.includes(ex)) d.exercises.push(ex); draw(); }, 'Gyakorlat a géphez'); return; }
+      const rx = e.target.closest('[data-rmex]'); if (rx) { d.exercises.splice(+rx.dataset.rmex, 1); draw(); return; }
+      if (e.target.closest('[data-mdel]')) { sh.remove(); actionSheet('Törlöd ezt a gépet?', [{ label: 'Gép törlése', danger: true, run: () => { d.deleted = true; save(d); render(); } }]); return; }
+      if (e.target.closest('[data-msave]')) {
+        d.name = $('[data-mname]', sh).value.trim();
+        if (!d.name) { $('[data-mmsg]', sh).textContent = 'Adj nevet a gépnek.'; return; }
+        if (!d.photos.length && !pending.length) { $('[data-mmsg]', sh).textContent = 'Legalább egy fotó kell a felismeréshez.'; return; }
+        const b = $('[data-msave]', sh); b.disabled = true; b.textContent = 'Feldolgozás…';
+        try { for (const p of pending) { d.emb.push(p.emb || await embed(p.img)); d.photos.push(p.thumb); } pending.length = 0; save(d); sh.remove(); render(); toast('Gép mentve: ' + d.name); }
+        catch (err) { b.disabled = false; b.textContent = 'Mentés'; $('[data-mmsg]', sh).textContent = err.message || 'A feldolgozás nem sikerült.'; }
+      }
+    });
+    $('[data-mfile]', mm).addEventListener('change', async (e) => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      const img = await fileImg(f); pending.push({ img, thumb: crop(img, 160).toDataURL('image/jpeg', 0.7) }); draw();
+      model().catch(() => {}); /* a modell letöltése már most indul */
+    });
+    function draw() {
+      const all = [...d.photos, ...pending.map((p) => p.thumb)];
+      $('[data-mph]', mm).innerHTML = all.map((u, i) => `<div class="mph-i"><img src="${esc(u)}" alt=""><button data-rmph="${i}" aria-label="Fotó törlése">×</button></div>`).join('') + (all.length < 8 ? `<button class="mph-add" data-maddph aria-label="Fotó hozzáadása">${I.cam}<span>Fotó</span></button>` : '');
+      $('[data-mex]', mm).innerHTML = d.exercises.length ? d.exercises.map((x, i) => `<div class="row">${thumb(x, 'thumb sm')}<span class="grow">${esc(exName(x))}</span><button class="btn danger" data-rmex="${i}">Törlés</button></div>`).join('') : '<p class="note" style="padding:12px 16px;margin:0">Még nincs gyakorlat.</p>';
+    }
+    draw();
+  }
+
+  /* felismerés: fotó → a legjobb 3 gép */
+  function recognize() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.setAttribute('capture', 'environment');
+    inp.onchange = async () => {
+      const f = inp.files[0]; if (!f) return;
+      const img = await fileImg(f); const th = crop(img, 160).toDataURL('image/jpeg', 0.7);
+      const sh = sheet('Felismerés', `<div class="pane-b"><div style="display:flex;gap:12px;align-items:center"><img class="rec-ph" src="${esc(th)}" alt=""><p class="note" data-rmsg style="margin:0">Felismerés… (az első alkalommal a felismerő letöltése fél percig is tarthat)</p></div><div data-rres></div></div>`, (e, s2) => {
+        const a = e.target.closest('[data-pickm]'); if (a) { const m = S.docs.get(a.dataset.pickm); if (a.dataset.learn && emb) { m.emb.push(emb); m.photos.push(th); if (m.emb.length > 15) { m.emb.splice(0, 1); m.photos.splice(0, 1); } save(m); } s2.remove(); useMachine(m); return; }
+        if (e.target.closest('[data-newm]')) { s2.remove(); machineSheet(null, { thumb: th, emb }); }
+      });
+      let emb = null;
+      try {
+        emb = await embed(img); const r = match(emb).slice(0, 3);
+        const best = r[0];
+        $('[data-rmsg]', sh).textContent = !best ? 'Még nincs felvett gép.' : best.s >= 0.72 ? 'Ez lesz az:' : 'Nem biztos – ezekre hasonlít a legjobban:';
+        $('[data-rres]', sh).innerHTML = (r.length ? `<div class="list" style="margin-top:12px">${r.map((x) => `<button class="row" data-pickm="${esc(x.m.id)}" data-learn="1">${x.m.photos && x.m.photos[0] ? `<img class="thumb sm" src="${esc(x.m.photos[0])}" alt="">` : ''}<div class="grow"><div class="t">${esc(x.m.name)}</div><div class="s">${esc((x.m.exercises || []).map(exName).join(', '))}</div></div><b style="color:${x.s >= 0.72 ? 'var(--done)' : 'var(--text3)'}">${pct(x.s)}%</b></button>`).join('')}</div>` : '') +
+          `<button class="btn" style="width:100%;margin-top:10px" data-newm>${I.plus}<span>Egyik sem – új gép ezzel a fotóval</span></button><p class="note">A kiválasztott gép ezt a fotót is megtanulja, így legközelebb biztosabb lesz.</p>`;
+      } catch (err) { $('[data-rmsg]', sh).textContent = err.message || 'A felismerés nem sikerült.'; }
+    };
+    inp.click();
+  }
+
+  /* a felismert gép: gyakorlat hozzáadása a futó edzéshez, vagy új edzés */
+  function useMachine(m) {
+    const exs = m.exercises || [];
+    if (!exs.length) { machineSheet(m); toast('Adj gyakorlatot a géphez.'); return; }
+    const go = (ex) => { if (!active()) { const w = { id: uid(), kind: 'workout', title: 'Edzés', start: now(), end: null, note: '', sets: [] }; save(w); } S.open = active().id; render(); addExercise(ex); };
+    if (exs.length === 1) { go(exs[0]); return; }
+    actionSheet(m.name + (active() ? ' – hozzáadás az edzéshez' : ' – edzés indítása'), exs.map((x) => ({ label: exName(x), run: () => go(x) })));
+  }
+
   function placeholder(tab) {
     const t = tab === 'gepek' ? ['Gépek', 'Itt veszed fel és ismered fel a terem gépeit (a következő változatban).', I.cam] : ['Heti terv', 'Itt állítod össze a heti tervet, és innen kérhetsz pótló edzést (a következő változatban).', I.cal];
     return top(t[0]) + `<main class="view"><div class="empty">${t[2]}<h3>Hamarosan</h3><p>${esc(t[1])}</p></div></main>`;
@@ -265,7 +375,7 @@
       <div class="sum" data-sum>${sumHtml(w)}</div>
       <main class="view" style="padding-bottom:calc(140px + env(safe-area-inset-bottom,0px))">
         ${exs.map((k) => exBlock(w, k)).join('')}
-        <div class="group"><div class="list"><button class="row primary-row" data-act="pick">${I.plus}<span>Gyakorlat hozzáadása</span></button></div></div>
+        <div class="group"><div class="list"><button class="row primary-row" data-act="pick">${I.plus}<span>Gyakorlat hozzáadása</span></button>${machines().length ? `<button class="row primary-row" data-act="recog">${I.cam}<span>Gép felismerése fotóból</span></button>` : ''}</div></div>
       </main></div></div>`;
     if (!$('.rest') && S.rest) document.body.insertAdjacentHTML('beforeend', restBar());
     $('.sheet-b').scrollTop = keep;
@@ -407,6 +517,9 @@
       case 'del-workout': actionSheet('Törlöd ezt az edzést?', [{ label: 'Edzés törlése', danger: true, run: () => { const d = S.docs.get(t.dataset.id); d.deleted = true; save(d); S.view = null; render(); } }]); break;
       case 'import': $('[data-file]').click(); break;
       case 'pick': picker(); break;
+      case 'recog': case 'm-rec': recognize(); break;
+      case 'm-new': machineSheet(null); break;
+      case 'm-edit': machineSheet(S.docs.get(t.dataset.id)); break;
       case 'exgif': { const ex = t.dataset.ex, e = S.byId.get(ex) || {}, u = exImg(ex);
         sheet(exName(ex), `<div class="pane-b"><div class="gifbig">${u ? `<img src="${esc(u)}" alt="${esc(exName(ex))} – mozgás">` : `<p class="note">Ehhez a gyakorlathoz nincs kép.</p>`}</div><p class="note">${esc([MUSCLE[e.primary], ...(e.secondary || []).map((m) => MUSCLE[m])].filter(Boolean).join(' · '))}${e.equipment ? ' · ' + esc(EQUIP[e.equipment]) : ''}</p></div>`); break; }
       case 'timer': actionSheet('Pihenőidő indítása', [60, 90, 120, 150, 180, 240].map((v) => ({ label: restLabel(v), run: () => startRest(v) })).concat(S.rest ? [{ label: 'Pihenő leállítása', danger: true, run: stopRest }] : [])); break;

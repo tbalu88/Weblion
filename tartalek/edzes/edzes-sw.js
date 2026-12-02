@@ -14,7 +14,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   /* gyakorlatanimációk (másik címről): egyszer letöltve a telefonon maradnak, offline is */
-  if (e.request.method === 'GET' && u.hostname === 'raw.githubusercontent.com' && u.pathname.endsWith('.gif')) {
+  /* + a felismerő (TensorFlow.js és a MobileNet-modell) – egyszer letöltve offline is */
+  if (e.request.method === 'GET' && ((u.hostname === 'raw.githubusercontent.com' && u.pathname.endsWith('.gif')) || u.hostname === 'cdn.jsdelivr.net' || (u.hostname === 'storage.googleapis.com' && u.pathname.startsWith('/tfjs-models/')))) {
     e.respondWith(caches.open('edzes-gif').then((c) => c.match(e.request).then((hit) => hit || fetch(e.request).then((r) => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; }))));
     return;
   }

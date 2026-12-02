@@ -172,3 +172,15 @@ button.row:active, .row[role="button"]:active { background: var(--fill); }
 .thumb.none svg { width: 22px; height: 22px; }
 .gifbig { background: #fff; border-radius: 14px; overflow: hidden; display: flex; justify-content: center; }
 .gifbig img { width: 100%; max-width: 520px; height: auto; display: block; }
+
+/* gépek */
+.mph { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.mph-i { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--fill); }
+.mph-i img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.mph-i button { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; }
+.mph-add { aspect-ratio: 1; border-radius: 12px; border: 1.5px dashed var(--fill2); color: var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 600; }
+.mph-add svg { width: 26px; height: 26px; }
+.rec-ph { width: 88px; height: 88px; border-radius: 12px; object-fit: cover; flex: none; }
+/* a felcsúszó lap fejléce, keresője és szűrősora nem nyomódhat össze (a lista rácsúszott) */
+.modal .pane-h, .modal .search, .modal .chips { flex: none; }
+.chips { align-items: center; }
