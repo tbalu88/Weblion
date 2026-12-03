@@ -332,7 +332,7 @@
         pose(i === 0 ? (take > 1 ? 'Készülj: ' + take + ' fotó jön!' : mode === 'group' ? 'Mindenki beférjen a képbe!' : mode === 'glam' ? 'Glam fotó – nézz a kamerába!' : 'Mosolyt!') : POSES[i === take - 1 ? 2 : (i - 1) % 2]);
         await countdown(i ? cdNext() : cdSec(mode), true); pose('');
         pool.push(await shoot(mode));
-        if (i < take - 1) { await lvAltOn().catch(() => {}); if (!WEB()) { const im2 = $('[data-lvimg]'); await call(B.liveStart).catch(() => {}); im2.classList.add('lv-wait'); lvAttach(im2, () => S.scr === 'live'); await lvReady(); im2.classList.remove('lv-wait'); } lvUnfreeze(); }   /* 2026-11-30: a következő képhez újra az élőkép-beállítás */
+        if (i < take - 1) { await lvAltOn().catch(() => {}); if (!WEB()) { const im2 = $('[data-lvimg]'); await B.liveStop().catch(() => {}); await call(B.liveStart).catch(() => {}); im2.classList.add('lv-wait');   /* 12-03: exponáláskor a kamera leállítja az élőképet, de a program „futónak” hitte → a 2. képnél befagyott; ezért leállít + újraindít */ lvAttach(im2, () => S.scr === 'live'); await lvReady(); im2.classList.remove('lv-wait'); } lvUnfreeze(); }   /* 2026-11-30: a következő képhez újra az élőkép-beállítás */
       }
       await liveOff();
       S.pool = pool; S.pick = take > n; S.shots = S.pick ? [pool[0]] : pool.slice();
@@ -1886,7 +1886,7 @@
       const cp = S.cp || {}, cur = k => cp[k] && cp[k].values ? cp[k].values[cp[k].idx] : '';
       msg.textContent = 'Próbakép · fényesség ' + L.y + '/255' + (L.hot >= 3 ? ' · beégett ' + L.hot + '% – túl világos' : '') + (L.dark >= 40 ? ' · sötét ' + L.dark + '% – túl sötét' : '') + (L.hot < 3 && L.dark < 40 ? ' · rendben' : '') + ([cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).length ? ' · ' + [cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).join(' · ') : '');
       B.log('próbakép (Kamera panel): fényesség ' + L.y + ' · beégett ' + L.hot + '% · sötét ' + L.dark + '%');
-    } catch (e) { msg.textContent = 'Próbakép: ' + e.message; b.textContent = 'Próbakép'; if (!WEB()) { try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } } }
+    } catch (e) { msg.textContent = 'Próbakép: ' + e.message; b.textContent = 'Próbakép'; if (!WEB()) { try { await B.liveStop().catch(() => {}); await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } } }
     finally { S.evShotBusy = false; b.disabled = false; }
   }
   /* 2026-11-30: a próbakép után külön gomb lép vissza az élőképhez – a Próbakép gomb megmarad (új próbakép) */
@@ -1894,7 +1894,7 @@
     const sh = $('[data-evshot]'), b = document.querySelector('[data-act="evshot"]'), bk = document.querySelector('[data-act="evback"]');
     if (bk) bk.hidden = true; if (b) b.textContent = 'Próbakép'; if (!sh || sh.hidden) return;
     sh.hidden = true; sh.removeAttribute('src'); $('[data-evmsg]').textContent = '';
-    if (!WEB()) { try { await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } }
+    if (!WEB()) { try { await B.liveStop().catch(() => {}); await call(B.liveStart); lvAttach($('[data-evimg]'), () => S.evOpen); } catch (x) { /* */ } }
   }
   async function evClose() { S.evTab = 'photo'; await lvAltOff().catch(() => {}); const sh = $('[data-evshot]'); if (sh) { sh.hidden = true; sh.removeAttribute('src'); } const tb = document.querySelector('[data-act="evshot"]'); if (tb) tb.textContent = 'Próbakép'; { const bk = document.querySelector('[data-act="evback"]'); if (bk) bk.hidden = true; } S.evOpen = false; lvDetach($('[data-evimg]')); $('[data-evp]').hidden = true; if (!WEB()) { try { await call(B.liveStop); } catch (x) { /* mindegy */ } } }
   const CAMP = [['iso', 'ISO', 'pl. 200'], ['aperture', 'Rekesz (f)', 'pl. 5.6'], ['shutterspeed', 'Záridő', 'pl. 1/125'], ['exposurecompensation', 'Expozíció-korrekció', 'pl. +0.3'], ['whitebalance', 'Fehéregyensúly', 'pl. Auto']];
