@@ -426,6 +426,7 @@
       w.innerHTML = '<div><h3>' + esc2(o.title || 'Megerősítés') + '</h3>' + (o.text ? '<p>' + esc2(o.text) + '</p>' : '') +
         (opts ? '<div class="ao">' + opts.map((x, i) => '<label><input type="radio" name="cpxao" value="' + i + '"> ' + esc2(x[1]) + '</label>').join('') + (o.other ? '<label><input type="radio" name="cpxao" value="other"> ' + esc2(o.other) + '</label><input type="text" data-oth placeholder="Írd be…" hidden>' : '') + '</div>' : '') +
         (inp ? (inp.area ? '<textarea data-in rows="4" placeholder="' + esc2(inp.placeholder || '') + '"></textarea>' : '<input type="text" data-in placeholder="' + esc2(inp.placeholder || '') + '">') : '') +
+        (o.note ? '<textarea data-note rows="3" maxlength="2000" placeholder="' + esc2(o.note) + '"></textarea>' : '') +
         (typ ? '<input type="text" data-ty autocomplete="off" placeholder="Írd be: ' + esc2(typ) + '">' : '') +
         '<div class="ab"><button type="button" data-no>' + esc2(o.cancel || 'Mégse') + '</button><button type="button" class="ok' + (o.danger ? ' dg' : '') + '" data-ok>' + esc2(o.ok || 'OK') + '</button></div></div>';
       document.body.appendChild(w);
@@ -436,7 +437,8 @@
       w.querySelectorAll('input[name=cpxao]').forEach(x => x.addEventListener('change', () => { if (oth) { oth.hidden = x.value !== 'other'; if (!oth.hidden) oth.focus(); } valid(); }));
       valid();
       const done = v => { document.removeEventListener('keydown', kd, true); w.remove(); res(v); };
-      const val = () => { if (opts) { const c = w.querySelector('input[name=cpxao]:checked'); return c ? (c.value === 'other' ? (oth ? oth.value.trim() : '') : opts[Number(c.value)][0]) : (o.required ? null : ''); } if (inp) return ti.value; return true; };
+      const val = () => { const v = val0(); return o.note && v !== null ? { why: v, note: w.querySelector('[data-note]').value.trim() } : v; };
+      const val0 = () => { if (opts) { const c = w.querySelector('input[name=cpxao]:checked'); return c ? (c.value === 'other' ? (oth ? oth.value.trim() : '') : opts[Number(c.value)][0]) : (o.required ? null : ''); } if (inp) return ti.value; return true; };
       const kd = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(opts || inp ? null : false); } if (e.key === 'Enter' && !(e.target && e.target.tagName === 'TEXTAREA') && !ok.disabled) { e.preventDefault(); e.stopPropagation(); done(val()); } };
       document.addEventListener('keydown', kd, true);
       ok.addEventListener('click', () => done(val()));
@@ -447,6 +449,9 @@
     /* elvesztés oka – kötelező, listából (deal, tömeges művelet, levélből indított „Elvesztett”) */
     const LOST_WHY = ['Ár – drágának találta', 'A dátumra nincs szabad gép', 'Nem válaszolt', 'Más szolgáltatót választott', 'Elmarad a rendezvény', 'Teszt / spam / duplikált'].map(x => [x, x]);
     window.CPXLostWhy = name => window.CPXAsk({ title: 'Miért veszett el?', text: name, options: LOST_WHY, other: 'Egyéb (írd be)', required: true, ok: 'Elvesztett', danger: true });
+    /* v2.9.448: megnyerés oka (kötelező) + szabad megjegyzés → { why, note }; a szerver deal-jegyzetként menti */
+    const WON_WHY = ['Gyors válasz, elérhetőség', 'Jó ár / kedvező ajánlat', 'Visszatérő ügyfél / ajánlás', 'A dátumra volt szabad gép', 'Tetszett a szolgáltatás, a sablon, a háttér', 'Személyes egyeztetés, telefon'].map(x => [x, x]);
+    window.CPXWonWhy = name => window.CPXAsk({ title: 'Mi döntött a megnyerésről?', text: name, options: WON_WHY, other: 'Egyéb (írd be)', required: true, note: 'Megjegyzés (nem kötelező) – pl. mire figyeljünk a rendezvényen', ok: 'Megnyert' });
     /* v2.9.188: melléklet-előnézet a panelben (kép, PDF) – a fájlt a böngésző tölti le, és helyben (blob) mutatja; lapozás a csoporton belül */
     const PV_RE = /\.(png|jpe?g|gif|webp|pdf)$/i;
     const pvName = a => (a.getAttribute('data-pvn') || (a.querySelector('b') || a).textContent || a.getAttribute('title') || '').replace(/^[⚠✓]\s*/, '').trim();

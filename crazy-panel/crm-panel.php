@@ -384,6 +384,7 @@ function cp_crm_ajax_move() {
 	$to = isset($_POST['to']) ? trim((string) wp_unslash($_POST['to'])) : '';
 	$st = isset($_POST['st']) ? (string) wp_unslash($_POST['st']) : '';
 	$why = isset($_POST['why']) ? mb_substr(sanitize_text_field(wp_unslash($_POST['why'])), 0, 100) : '';
+	$note = isset($_POST['note']) ? mb_substr(trim(sanitize_textarea_field(wp_unslash($_POST['note']))), 0, 2000) : '';
 	if ($id <= 0 || ($to === '' && !in_array($st, array('Won', 'Lost', 'Open'), true))) { cp_el_err('Hibás kérés.'); }
 	if ($to !== '' && !in_array($to, cp_crm_stages(), true)) { cp_el_err('Ismeretlen szakasz.'); }
 	$d = cp_sm_get_deal($id);
@@ -409,6 +410,16 @@ function cp_crm_ajax_move() {
 	$ok = $to !== '' ? cp_panel_lc(cp_panel_str(cp_panel_get($chk, 'stage'))) === cp_panel_lc($to) : cp_panel_lc(cp_panel_str(cp_panel_get($chk, 'status'))) === cp_panel_lc($st);
 	if (!$ok) { cp_el_err('A Salesmate nem fogadta el a változást (jelenleg: „' . cp_panel_str(cp_panel_get($chk, $to !== '' ? 'stage' : 'status')) . '”).', 502); }
 	/* a saját táblát és a változásnaplót a cp_sm_request() írás utáni kampója frissítette (crm-source.php) */
+	/* v2.9.448: megnyerés oka + megjegyzés deal-jegyzetként (Salesmate + panel), mint a kézi jegyzet */
+	if ($st === 'Won' && ($why !== '' || $note !== '')) {
+		$nb = 'Megnyert' . ($why !== '' ? ' – ' . $why : '') . ($note !== '' ? "\n" . $note : '');
+		$nr = cp_sm_request('POST', '/apis/deal/v4/modules/4/object/' . $id . '/notes', array('note' => '<div>' . nl2br(esc_html($nb)) . '</div>', 'attachments' => array(), 'type' => 'Note'));
+		if (!is_wp_error($nr) && function_exists('cp_dact_t')) {
+			global $wpdb;
+			$sid = (int) ($nr['Data']['noteId'] ?? ($nr['Data']['id'] ?? 0));
+			$wpdb->insert(cp_dact_t(), array('deal_id' => $id, 'sm_id' => $sid ?: null, 'body' => $nb, 'author' => function_exists('cp_dact_who') ? cp_dact_who() : '', 'author_uid' => function_exists('cp_dact_me') ? (cp_dact_me() ?: null) : null, 'src' => 'panel', 'created_at' => gmdate('Y-m-d H:i:s')));
+		}
+	}
 	if (function_exists('cp_panel_flush_cache')) { cp_panel_flush_cache(); }
 	/* ügyfélportál: a „Szerződés aláírva” szakaszba lépéskor (mint a Követés fülön) */
 	$signed = cp_panel_lines($o['signed_stages']);

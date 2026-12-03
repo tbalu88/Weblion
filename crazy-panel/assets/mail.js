@@ -1660,6 +1660,7 @@
 			if (!(await ask(name + '\n\nBiztosan ' + what + ' ezt a dealt?\n\nA Salesmate-ben is átírom, és a Salesmate automatizmusai lefutnak (pl. e-mail az ügyfélnek).'))) return;
 			const p = { id: d.id, st: st };
 			if (st === 'Lost') { const w = window.CPXLostWhy ? await window.CPXLostWhy(name) : window.prompt('Az elvesztés oka:', ''); if (w === null || w === '') return; p.why = w; }
+			if (st === 'Won' && window.CPXWonWhy) { const w = await window.CPXWonWhy(name); if (w === null) return; p.why = w.why; p.note = w.note; }
 			rd.querySelectorAll('[data-dmove]').forEach(x2 => { x2.disabled = true; }); b.textContent = 'Mentés…';
 			try {
 				const r = await post('cp_crm_move', p);

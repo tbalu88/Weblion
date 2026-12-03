@@ -1107,7 +1107,7 @@
 			return;
 		}
 		if (act === 'stage') return dialog('Szakasz – ' + rows.length + ' deal', '<select data-v>' + opts(STAGES.map(x => [x, x]), '') + '</select>', v => runBulk(rows, 'a(z) „' + v + '” szakaszba helyezés', r => post('cp_crm_move', { id: r.id, to: v })));
-		if (act === 'won') return confirmRun(rows, 'megnyertnek jelölés', r => post('cp_crm_move', { id: r.id, st: 'Won' }));
+		if (act === 'won') return window.CPXWonWhy(rows.length + ' deal megnyertnek jelölése').then(w => { if (w === null) return; return runBulk(rows, 'megnyertnek jelölés', r => post('cp_crm_move', { id: r.id, st: 'Won', why: w.why, note: w.note })); });
 		if (act === 'lost') {
 			/* v2.9.172: az elvesztés oka választólistából (kötelező) */
 			return lostWhy(rows.length + ' deal elvesztettnek jelölése').then(w => { if (w === null) return; return runBulk(rows, 'elvesztettnek jelölés', r => post('cp_crm_move', { id: r.id, st: 'Lost', why: w })); });
@@ -1399,6 +1399,7 @@
 		/* v2.9.172: megerősítés helyett 5 mp-ig visszavonható (a Salesmate-be csak utána írunk, így visszavonáskor semmi nem fut le);
 		   elvesztésnél kötelező ok választólistából */
 		if (p.st === 'Lost') { const w = await lostWhy(name); if (w === null) return false; p.why = w; }
+		if (p.st === 'Won' && window.CPXWonWhy) { const w = await window.CPXWonWhy(name); if (w === null) return false; p.why = w.why; p.note = w.note; }
 		const old = r ? Object.assign({}, r) : null;
 		/* v2.9.293: azonnali léptetés – a kártya rögtön átkerül, a Salesmate-írás azonnal indul a háttérben (nincs 5 mp várakozás);
 		   a „Visszavonás” 5 mp-ig él: ilyenkor a panel visszaírja az eredeti szakaszt / állapotot */
