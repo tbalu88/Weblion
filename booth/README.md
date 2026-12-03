@@ -38,3 +38,4 @@ A gépre telepített program csak a „keret” (kamera, nyomtató, fájlok, fel
 - 0.20.5: a nyomtatásfigyelő csak a hibás / megállt képet indítja újra (a nyomtatás alatt állót soha).
 - 0.20.6: gyenge netnél a csonka panelválasz nem törli a gépen tárolt sablont (offline másolat marad).
 - 0.20.7: tárhely-figyelés az Áttekintésen (85% fölött piros, 90% fölött Pumble-jelzés a panelen át) és „Régi képek törlése” (30 napnál régebbi, már feltöltött rendezvények, végleges).
+- 0.20.8: galériás törlés: ha a Kuka nem viszi el a fájlt (pl. OneDrive alatti Képek mappa), a CrazyBooth\_torolt mappába kerül; exponálás: az előzővel azonos kamerahiba azonnal jelez (eddig 45 mp-ig várt).

@@ -222,7 +222,14 @@ function make(o) {
       const dir = path.join(o.picDir(), 'galeria-' + ev), done = [], failed = [];
       for (const ph of L) {
         const files = [ph + '.jpg', ph + '.mp4', ph + '.webm', ph + '_p.jpg'].map(x => path.join(dir, x)).filter(f => fs.existsSync(f));
-        try { for (const f of files) await trash(f); done.push(ph); } catch (e) { failed.push(ph); o.log('Kukába tétel nem sikerült: ' + ph + ' – ' + e.message); }
+        try {
+          for (const f of files) {
+            await trash(f);
+            /* 0.20.8: OneDrive alatti mappában a Kuka „sikeres”, de a fájl marad → a CrazyBooth saját _torolt mappájába tesszük (onnan visszahozható) */
+            if (fs.existsSync(f)) { const td = path.join(o.picDir(), '_torolt', ev); fs.mkdirSync(td, { recursive: true }); fs.renameSync(f, path.join(td, path.basename(f))); o.log('a Kuka nem vitte el, áthelyezve a _torolt mappába: ' + path.basename(f)); }
+          }
+          done.push(ph);
+        } catch (e) { failed.push(ph); o.log('Kukába tétel nem sikerült: ' + ph + ' – ' + e.message); }
       }
       /* a még fel nem töltött példány se menjen fel utólag */
       for (const f of fs.readdirSync(qdir).filter(x => x.endsWith('.json'))) { try { const j = JSON.parse(fs.readFileSync(path.join(qdir, f), 'utf8')); if (j.ev === ev && done.includes(j.photo)) fs.unlinkSync(path.join(qdir, f)); } catch (e) { /* sérült sorfájl: a feltöltő kezeli */ } }

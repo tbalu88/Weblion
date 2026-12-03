@@ -116,12 +116,13 @@ function make(opts) {
       const before = await get('/?slc=get&param1=lastcaptured&param2=').catch(() => '');
       /* 0.18.5: ha az exponálási kérés válasza megszakad, a kép attól még elkészülhet – megvárjuk (lastcaptured) */
       /* 0.19.15: „lv” = exponálás az élőképből (a tükör fent marad – Canonon 1 csattanás 3–4 helyett); a grafikus digiCamControl figyelmen kívül hagyja */
-      try { await get('/?slc=capture&param1=' + (opts.lvShoot && opts.lvShoot() ? 'lv' : '') + '&param2=', false, true); } catch (e) { if (!e.reset && !/nem válaszol/.test(e.message)) throw e; }
+      let sent = false; /* 0.20.8: a cbcam az exponálási kérésre szinkron „-”-re állítja a lastcaptured-et → ha a kérés OK volt, az előzővel azonos HIBA-szöveg is új hiba (eddig 45 mp-ig vártunk rá) */
+      try { await get('/?slc=capture&param1=' + (opts.lvShoot && opts.lvShoot() ? 'lv' : '') + '&param2=', false, true); sent = true; } catch (e) { if (!e.reset && !/nem válaszol/.test(e.message)) throw e; }
       const until = Date.now() + (opts.captureTimeout || 45000);
       while (Date.now() < until) {
         await new Promise(r => setTimeout(r, 250));
         const name = await get('/?slc=get&param1=lastcaptured&param2=').catch(() => '-');
-        if (!name || name === '-' || name === before) continue;
+        if (!name || name === '-' || (name === before && !(sent && /^HIBA/.test(name)))) continue;
         if (/^HIBA/.test(name)) throw new Error('A kamera nem adott képet: ' + name.replace(/^HIBA:\s*/, '')); /* 0.19.0: a cbcam hibajelzése */
         const local = path.isAbsolute(name) ? name : path.join(folder, path.basename(name));
         if (fs.existsSync(local)) return local;
