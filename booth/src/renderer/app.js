@@ -174,7 +174,10 @@
     }
     if (S.preShot) { await S.preShot; S.preShot = null; } else if (S.lvAltOn) { lvHold(); await lvAltOff(); }
     let r;
-    try { r = await call(B.capture); }
+    /* 2026-12-03: egy exponálás legfeljebb 12 mp – utána újracsatlakozás (a keret 45 mp-ig várt, ha a hibaüzenet ugyanaz volt, mint az előző – fehér képernyőn fagyás) */
+    const cap = () => Promise.race([call(B.capture), sleep(12000).then(() => { throw new Error('A kamera nem adott képet 12 mp alatt (fókusz?)'); })]);
+    const lvWas = !!U().lvShoot;
+    try { r = await cap(); }
     catch (e) {
       if (!B.camReset) throw e;
       /* 0.20.0: önjavítás – egyszer újracsatlakoztatjuk a kamerát és újra exponálunk */
@@ -190,14 +193,14 @@
       /* az élőkép-folyam leválasztása, hogy újracsatlakozás közben ne indítsa újra az élőképet (ütközött az exponálással) */
       lvDetach($('[data-lvimg]'));
       B.log('exponálási hiba – ' + (isBusy ? 'a kamera foglalt, újrapróbálás' : 'kamera újracsatlakoztatása') + ': ' + e.message); pose('Egy pillanat, a kamera újracsatlakozik…');
-      const lvBad = /invalid status/i.test(e.message);   /* élőkép-exponálás elutasítva – nem kell újracsatlakozás */
+      const lvBad = /invalid status/i.test(e.message) && lvWas;   /* 2026-12-03: élőkép nélküli „Invalid status” (pl. az élőkép nem állt le, fókuszkeresés) → újracsatlakozás */   /* élőkép-exponálás elutasítva – nem kell újracsatlakozás */
       try {
         if (!isBusy && !lvBad) await call(B.camReset); await wait(isBusy ? 3000 : 2500);
-        try { r = await call(B.capture); }
+        try { r = await cap(); }
         catch (e3) {
           /* 2026-12-02: a kamera másodszor is foglalt (Nikon: sikertelen élességállítás után) → újracsatlakozás és egy utolsó próba */
           if (!isBusy || !/busy|foglalt|még tart/i.test(e3.message)) throw e3;
-          B.log('a kamera másodszor is foglalt – újracsatlakozás'); await call(B.camReset); await wait(2500); r = await call(B.capture);
+          B.log('a kamera másodszor is foglalt – újracsatlakozás'); await call(B.camReset); await wait(2500); r = await cap();
         }
         B.log((isBusy ? 'várakozás' : 'újracsatlakozás') + ' után az exponálás sikerült');
       }
