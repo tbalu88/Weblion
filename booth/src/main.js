@@ -322,6 +322,28 @@ ipcMain.handle('cloud:shot', wrap(async d => cloud.shot(d)));
 /* 0.20.0: felület – rendezvény alatti tilalom (hold), próba-csatorna, visszalépés az előzőre, azonnali frissítés */
 const HOLD = () => path.join(app.getPath('userData'), 'ui-hold.json');
 const held = () => { try { return Number(JSON.parse(fs.readFileSync(HOLD(), 'utf8')).until || 0) > Date.now(); } catch (e) { return false; } };
+/* 0.20.7: tárhely (a Képek mappa meghajtója) és a régi rendezvények képeinek végleges törlése –
+   a még feltöltésre váró (a sorban lévő) fájlt tartalmazó mappa kimarad */
+ipcMain.handle('sys:disk', wrap(async () => { const s = await fs.promises.statfs(app.getPath('pictures')); const total = s.blocks * s.bsize, free = s.bavail * s.bsize; return { total, free, pct: total ? Math.round((1 - free / total) * 100) : 0 }; }));
+function oldPics(days) {
+  const root = path.join(app.getPath('pictures'), 'CrazyBooth'), lim = Date.now() - days * 864e5, q = new Set(), qd = path.join(app.getPath('userData'), 'queue');
+  try { for (const f of fs.readdirSync(qd)) { try { const j = JSON.parse(fs.readFileSync(path.join(qd, f), 'utf8').replace(/^﻿/, '')); ['file', 'poster'].forEach(k => { if (j[k]) q.add(path.resolve(j[k]).toLowerCase()); }); } catch (e) { /* */ } } } catch (e) { /* */ }
+  let dirs = []; try { dirs = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()); } catch (e) { return []; }
+  const out = [];
+  for (const d of dirs) {
+    const p = path.join(root, d.name); let newest = 0, size = 0, n = 0, busy = false;
+    const walk = x => { for (const e of fs.readdirSync(x, { withFileTypes: true })) { const f = path.join(x, e.name); if (e.isDirectory()) walk(f); else { const st = fs.statSync(f); newest = Math.max(newest, st.mtimeMs); size += st.size; n++; if (q.has(path.resolve(f).toLowerCase())) busy = true; } } };
+    try { walk(p); } catch (e) { continue; }
+    const m = /^(\d{4}-\d{2}-\d{2})$/.exec(d.name), t = Math.max(m ? Date.parse(m[1] + 'T23:59:59') : 0, newest);
+    if (t && t < lim && !busy) out.push({ dir: p, name: d.name, size, n });
+  }
+  return out;
+}
+ipcMain.handle('pics:old', wrap(async (days, del) => {
+  const L = oldPics(Math.max(30, Number(days) || 30)), size = L.reduce((a, x) => a + x.size, 0);
+  if (del) { L.forEach(x => fs.rmSync(x.dir, { recursive: true, force: true })); log('régi képek véglegesen törölve: ' + L.length + ' mappa, ' + Math.round(size / 1e6) + ' MB (' + L.map(x => x.name).join(', ') + ')'); }
+  return { n: L.length, files: L.reduce((a, x) => a + x.n, 0), size };
+}));
 ipcMain.handle('ui:hold', wrap(async until => { fs.writeFileSync(HOLD(), JSON.stringify({ until: Number(until) || 0 })); return held(); }));
 ipcMain.handle('ui:canary', wrap(async on => { on = !!on; if (!!cfg.uiCanary !== on) { cfg.uiCanary = on; saveCfg(); log('felület-csatorna: ' + (on ? 'próba' : 'stabil')); } return on; }));
 ipcMain.handle('ui:check', wrap(async () => { if (await ui.check(20000)) { uiPending = true; win.webContents.send('ui:ready'); return true; } return false; }));

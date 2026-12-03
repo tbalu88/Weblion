@@ -37,3 +37,4 @@ A gépre telepített program csak a „keret” (kamera, nyomtató, fájlok, fel
 - A programot (keretet) csak akkor kell újratelepíteni, ha a kamera / nyomtatás / fájlkezelés változik; a manifest `shell` mezője jelzi, milyen keret kell.
 - 0.20.5: a nyomtatásfigyelő csak a hibás / megállt képet indítja újra (a nyomtatás alatt állót soha).
 - 0.20.6: gyenge netnél a csonka panelválasz nem törli a gépen tárolt sablont (offline másolat marad).
+- 0.20.7: tárhely-figyelés az Áttekintésen (85% fölött piros, 90% fölött Pumble-jelzés a panelen át) és „Régi képek törlése” (30 napnál régebbi, már feltöltött rendezvények, végleges).

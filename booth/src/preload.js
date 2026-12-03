@@ -49,6 +49,9 @@ contextBridge.exposeInMainWorld('booth', {
   procs: () => ipcRenderer.invoke('sys:procs'),
   procKill: () => ipcRenderer.invoke('sys:kill'),
   camReset: () => ipcRenderer.invoke('cam:reset'),
+  /* 0.20.7 */
+  disk: () => ipcRenderer.invoke('sys:disk'),
+  oldPics: (days, del) => ipcRenderer.invoke('pics:old', days, !!del),
   winShot: () => ipcRenderer.invoke('win:shot'),
   sendShot: d => ipcRenderer.invoke('cloud:shot', d),
   uiHold: until => ipcRenderer.invoke('ui:hold', until),

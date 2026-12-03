@@ -537,6 +537,22 @@
     else if (act === 'testprint') { const keep = S.cfg.ui; S.cfg.ui = uiCollect(); $('[data-stmsg]').textContent = 'Próbanyomat indul…'; try { await testPrint(a.dataset.name); $('[data-stmsg]').textContent = 'Próbanyomat elküldve: ' + a.dataset.name + '.'; await prForm(); } catch (x) { $('[data-stmsg]').textContent = x.message; } finally { S.cfg.ui = keep; } }
     else if (act === 'clrreset') { Object.values(CLR).forEach(id => { $('#' + id).value = 0; }); clrLbl(); }
     else if (act === 'pfre') { preflight(); }
+    else if (act === 'oldpics') {
+      /* 0.20.7: a 30 napnál régebbi rendezvények képei véglegesen törlődnek a gépről (a még fel nem töltöttek maradnak; a felhős galéria marad) */
+      if (!B.oldPics) return;
+      const m = $('[data-oldmsg]'); m.textContent = 'Számolás…';
+      try {
+        const r = await call(B.oldPics, 30, false);
+        if (!r.n) { m.textContent = 'Nincs 30 napnál régebbi, már feltöltött rendezvény a gépen.'; return; }
+        const gb = (r.size / 1e9).toFixed(1).replace('.', ',');
+        m.textContent = '';
+        if (await ask('Régi képek végleges törlése', r.n + ' mappa · ' + r.files + ' fájl · ' + gb + ' GB szabadul fel. A 30 napnál régebbi rendezvények képei VÉGLEGESEN törlődnek erről a gépről (nem a Lomtárba). A felhős galéria megmarad, a még fel nem töltött képekhez nem nyúl.', [['del', 'Végleges törlés', 'del'], ['', 'Mégse', 'ghost']]) !== 'del') return;
+        m.textContent = 'Törlés…';
+        const x = await call(B.oldPics, 30, true);
+        m.textContent = 'Kész: ' + (x.size / 1e9).toFixed(1).replace('.', ',') + ' GB felszabadult.';
+        preflight(true);
+      } catch (e) { m.textContent = 'Nem sikerült: ' + e.message; }
+    }
     else if (act === 'diagrun') { diagRun(); }
     else if (act === 'uiback') {
       if (!B.uiRollback) { err('Ehhez a 0.20-as vagy újabb program kell (Program frissítése).'); }
@@ -1092,6 +1108,8 @@
     }
     if (U().remoteAt) add('ok', 'Panel-beállítás', 'a deal adatlapjáról, ' + new Date(U().remoteAt * 1000).toLocaleString('hu-HU'));
     const d = new Date(); add(d.getFullYear() < 2026 ? 'bad' : 'ok', 'Óra', d.toLocaleString('hu-HU'));
+    /* 0.20.7: tárhely – 85% fölött piros (90% fölött a panel Pumble-jelzést küld) */
+    if (B.disk) { try { const k = await call(B.disk); S.disk = k.pct; add(k.pct >= 85 ? 'bad' : 'ok', 'Tárhely', k.pct + '% foglalt · ' + (k.free / 1e9).toFixed(k.free < 1e10 ? 1 : 0).replace('.', ',') + ' GB szabad' + (k.pct >= 85 ? ' – szabadíts fel helyet (Régi képek törlése lent)' : '')); } catch (e) { add('mid', 'Tárhely', 'nem mérhető: ' + e.message); } }
     if (S.pfDeep) { S.pfDeep = false; await deepChecks(add); }
     const bad = L.filter(x => x[0] === 'bad').length, mid = L.filter(x => x[0] === 'mid').length;
     diagProblems('áttekintés', L.filter(x => x[0] === 'bad' && x[1] !== 'Próbamód').map(x => x[1] + ': ' + x[2])); /* 2026-11-26: a hibák a panel naplójába is */
@@ -1400,13 +1418,14 @@
   }
   async function beat() {
     if (!B.beat || !S.cfg || !S.cfg.boothKey) return;
+    if (B.disk) { try { S.disk = (await call(B.disk)).pct; } catch (e) { /* */ } }
     const ev = S.cfg.event || {}, pc = counts()[ev.ev || '-'];
     let st = {}; try { const r = await B.cloudStatus(); if (r && r.ok) st = r.v || {}; } catch (e) { st = {}; }
     const cam = isStation() ? null : WEB() ? (S.stream ? S.stream.getVideoTracks().some(t => t.readyState === 'live') : null) : !(S.camBadAt && Date.now() - S.camBadAt < 10 * 60000);
     const pp = {}; if (!remote() || isStation()) printList().forEach(n => { pp[n || 'alapértelmezett'] = paperLeft(n); });
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
-      aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0 };
+      aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
     try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   setInterval(beat, 60000); setTimeout(beat, 6000);
