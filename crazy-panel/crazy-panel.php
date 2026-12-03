@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.444');
+define('CP_PANEL_VER', '2.9.445');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -2959,8 +2959,27 @@ function cp_el_ajax_form() {
 	if ($k >= 0 && (isset($_POST['gm']) || isset($_POST['gmn'])) && cp_el_gm_bad($st['r'][$k]) && !wp_next_scheduled('cp_el_gm_alert', array((string) $id, (string) $i))) {
 		wp_schedule_single_event(time() + 180, 'cp_el_gm_alert', array((string) $id, (string) $i));
 	}
+	/* 2026-12-03: elégedetlen / foglalkozós ügyfél → Ákosnak (Szelfigép-értesítések: el_sa) */
+	if ($k >= 0 && (isset($_POST['sa']) || isset($_POST['no'])) && cp_el_sa_bad($st['r'][$k]) && !wp_next_scheduled('cp_el_sa_alert', array((string) $id, (string) $i))) {
+		wp_schedule_single_event(time() + 180, 'cp_el_sa_alert', array((string) $id, (string) $i));
+	}
 	wp_send_json_success(array('row' => $k >= 0 ? (object) $st['r'][$k] : null));
 }
+/* „Ügyfél elégedettsége” – nem az első („Elégedett”) válasz */
+function cp_el_sa_bad($row) {
+	$sa = trim((string) ($row['sa'] ?? '')); if ($sa === '') { return false; }
+	$L = cp_panel_lines(cp_el_opts()['sat']);
+	return !$L || cp_panel_lc($sa) !== cp_panel_lc($L[0]);
+}
+add_action('cp_el_sa_alert', function ($id, $i) {
+	$st = cp_el_st_get($id); $k = cp_el_row_idx($st, $i); if ($k < 0) { return; }
+	$row = $st['r'][$k]; if (!cp_el_sa_bad($row)) { return; }
+	$sa = trim((string) $row['sa']); $no = trim((string) ($row['no'] ?? ''));
+	$key = 'cp_sa_al_' . md5($id . '|' . $i . '|' . $sa . '|' . $no); if (get_transient($key)) { return; } set_transient($key, 1, 60 * DAY_IN_SECONDS);
+	$inf = cp_el_pumble_info($id, $row);
+	$txt = 'Ügyfél: „' . $sa . '” – ' . $inf['who'] . ($inf['when'] !== '' ? ' · ' . $inf['when'] : '') . ($no !== '' ? ' · Megjegyzés: ' . mb_substr($no, 0, 300) : '') . ($inf['meta'] ? ' (' . implode(', ', $inf['meta']) . ')' : '');
+	if (function_exists('cp_bn_send')) { cp_bn_send('el_sa', $txt . ' · Kezelői adatlap: ' . cp_el_link($id), 'elszamolas', 'Kezelői adatlap', true); }
+}, 10, 2);
 /* „Jól működött a gép?” – nem az első („Jó”) válasz, vagy leírták, mi volt a gond */
 function cp_el_gm_bad($row) {
 	$gm = trim((string) ($row['gm'] ?? '')); if ($gm === '') { return false; }

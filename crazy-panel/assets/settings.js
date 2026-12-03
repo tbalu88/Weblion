@@ -255,8 +255,9 @@
 		const N = d.bn;
 		if (!N) { box.innerHTML = '<h2>Szelfigép-értesítések</h2><div class="cpx-empty">Nem érhető el.</div>'; return; }
 		const C = N.cfg, H = N.hooks, ck = (k, on, l) => '<label class="cs-chk"><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + '> ' + l + '</label>';
-		const chanOpt = (k, v) => '<select data-k="bn_' + k + '_chan"><option value="">nincs</option><option value="setup"' + (v === 'setup' ? ' selected' : '') + '>Kitelepülés csatorna' + (H.setup ? '' : ' (nincs webhook)') + '</option><option value="notif"' + (v === 'notif' ? ' selected' : '') + '>Közös értesítési csatorna' + (H.notif ? '' : ' (nincs webhook)') + '</option></select>';
+		const chanOpt = (k, v) => '<select data-k="bn_' + k + '_chan"><option value="">nincs</option><option value="setup"' + (v === 'setup' ? ' selected' : '') + '>Kitelepülés csatorna' + (H.setup ? '' : ' (nincs webhook)') + '</option><option value="notif"' + (v === 'notif' ? ' selected' : '') + '>Közös értesítési csatorna' + (H.notif ? '' : ' (nincs webhook)') + '</option><option value="akos"' + (v === 'akos' ? ' selected' : '') + '>Ákos privát csatorna' + (H.akos ? '' : ' (nincs webhook)') + '</option></select>';
 		box.innerHTML = '<h2>Szelfigép-értesítések</h2><p class="cs-note">Mi, kinek és hova menjen a Crazy Booth gépekről. A kolléga a saját Értesítések-beállításában ezen felül is kikapcsolhatja magának.</p>' +
+			'<div class="cs-card"><h3>Ákos privát Pumble-csatornája</h3><p class="cs-muted">' + (H.akos ? '✓ Be van állítva.' : 'Nincs megadva.') + ' Új címhez másold be a Pumble bejövő webhook címét; törléshez írj „-” jelet. Üresen hagyva a mostani marad.</p><input type="password" autocomplete="off" data-k="bn_hook_akos" placeholder="https://api.pumble.com/workspaces/…/incomingWebhooks/postMessage/…" style="width:100%"></div>' +
 			'<div class="cs-card"><h3>Csendes órák</h3>' + sw('bn_q_on', C.quiet.on, 'Csendes órák – ilyenkor csak a panel csengője jelez (telefon és Pumble nem)') +
 			'<div class="cs-row"><span>Ettől</span><input type="time" data-k="bn_q_from" value="' + esc(C.quiet.from) + '"><span>eddig</span><input type="time" data-k="bn_q_to" value="' + esc(C.quiet.to) + '"></div></div>' +
 			N.kinds.map(k => { const c = C.k[k.k]; return '<div class="cs-card cs-bn" data-bn="' + k.k + '">' + sw('bn_' + k.k + '_on', c.on, '<b>' + esc(k.l) + '</b>') + '<p class="cs-muted">' + esc(k.d) + '</p>' +
@@ -265,7 +266,7 @@
 				'<div class="cs-row"><span>Pumble-csatorna</span>' + chanOpt(k.k, c.chan) + '</div>' + ck('bn_' + k.k + '_ev', c.ev, 'Csak rendezvény alatt (a próbagépek, tesztek nem riasztanak)') + '</div>'; }).join('') +
 			'<div class="cs-bar"><button type="button" class="cpx-btn" data-save>Mentés</button></div>';
 		box.querySelector('[data-save]').addEventListener('click', e => {
-			const o = { quiet: { on: val(box, 'bn_q_on') ? 1 : 0, from: val(box, 'bn_q_from'), to: val(box, 'bn_q_to') }, k: {} };
+			const o = { quiet: { on: val(box, 'bn_q_on') ? 1 : 0, from: val(box, 'bn_q_from'), to: val(box, 'bn_q_to') }, k: {}, hook_akos: val(box, 'bn_hook_akos') || '' };
 			N.kinds.forEach(k => { const g = f => val(box, 'bn_' + k.k + '_' + f); o.k[k.k] = { on: g('on') ? 1 : 0, b: g('b') ? 1 : 0, p: g('p') ? 1 : 0, u: g('u') ? 1 : 0, ev: g('ev') ? 1 : 0, chan: g('chan'), to: [...box.querySelectorAll('[data-bnu="' + k.k + '"]:checked')].map(x => Number(x.value)) }; });
 			save(e.currentTarget, 'cp_set_admin', { sec: 'bn', cfg: JSON.stringify(o) });
 		});
