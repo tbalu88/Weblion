@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.451');
+define('CP_PANEL_VER', '2.9.452');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -567,6 +567,8 @@ function cp_panel_normalize($rows) {
 		$win_ = function_exists('cp_bgw_row') ? cp_bgw_row($r) : null;
 		$tm_ = $o['f_time'] !== '' ? cp_panel_norm_time(cp_panel_get($r, $o['f_time'])) : '';
 		if ($tm_ === '' && is_array($win_) && isset($win_[0])) { $tm_ = sprintf('%02d:%02d', intdiv((int) $win_[0], 60) % 24, (int) $win_[0] % 60); }
+		/* v2.9.452: óraszám nélkül is (ablak nincs, de a kezdés megvan) */
+		if ($tm_ === '' && function_exists('cp_el_opts') && function_exists('cp_el_time')) { $eo_ = cp_el_opts(); if (!empty($eo_['f_start'])) { $tm_ = (string) cp_el_time(cp_panel_get($r, $eo_['f_start'])); } }
 		$out[] = array(
 			'id'      => $id,
 			'title'   => cp_panel_str(cp_panel_get($r, 'title')),
