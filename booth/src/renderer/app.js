@@ -610,7 +610,7 @@
     else if (act === 'glselx') { S.gsel = null; glMark(); glTb(); }
     else if (act === 'gldel') { if (S.gsel && S.gsel.size) delPhotos([...S.gsel]); }
     else if (act === 'phdel') { if (S.lastPhoto) delPhotos([S.lastPhoto]); }
-    else if (act === 'back') { clearTimeout(S.idleT); show('start'); }
+    else if (act === 'back') { clearTimeout(S.idleT); const pv = $('[data-phvid]'); if (pv) pv.pause(); show('start'); }
     else if (act === 'reprint') { reprint(); }
     else if (act === 'evload') { evLoad(); }
     else if (act === 'ev') { e.stopPropagation(); evOpen(); }
