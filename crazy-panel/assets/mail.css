@@ -58,9 +58,9 @@
 .ml-send .ml-track{margin-left:auto}
 /* szerkesztő */
 .ml-ed{position:relative;padding-top:6px}
-.ml-area{min-height:240px;max-height:60vh;overflow:auto;padding:12px 2px;font-size:15px;line-height:1.55;outline:none}
+.ml-area{min-height:240px;max-height:60vh;overflow:auto;padding:12px 2px;font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1A1F2B;outline:none}
 .ml-area:empty::before{content:attr(data-ph);color:#AAA49B}
-.ml-area p{margin:0 0 8px}
+.ml-area p{margin:0} /* v2.9.450: mint a kiküldött levél és a Gmail: bekezdések közt nincs térköz, üres sor = két Enter */
 .ml-area blockquote{border-left:3px solid var(--li);margin:6px 0;padding:2px 12px;color:var(--mu)}
 .ml-area img{max-width:100%}
 .ml-code{width:100%;min-height:240px;font:13px/1.5 ui-monospace,Menlo,monospace;border:1.5px solid var(--li);border-radius:10px;padding:10px}
@@ -122,7 +122,7 @@
 .ml-prev-h small{color:var(--mu)}
 .ml-prev-s{font-weight:600;margin-bottom:10px}
 .ml-prev-s span{color:var(--mu);font-weight:400}
-.ml-prev-b{font-size:14.5px;line-height:1.55}
+.ml-prev-b{font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1A1F2B}.ml-prev-b p{margin:0}
 .ml-prev-b img{max-width:100%}
 /* sablonok */
 .ml-tpls{display:grid;grid-template-columns:300px 1fr;gap:12px}

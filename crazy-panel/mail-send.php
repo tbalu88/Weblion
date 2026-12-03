@@ -186,6 +186,8 @@ function cp_send_ajax() {
 		if ($own !== '') { $html .= '<br><div class="cp-sign">' . cp_sig_norm_links(cp_mail_clean($own)) . '</div>'; }
 		elseif (trim((string) $o['sign']) !== '') { $html .= '<br><div class="cp-sign">' . wp_kses_post(nl2br((string) $o['sign'])) . '</div>'; }
 	}
+	/* v2.9.450: a bekezdések térköze minden levelezőben 0 (mint a szerkesztőben) – a levelezők alapértéke eltér */
+	$html = preg_replace('/<p(?![^>]*\bstyle=)(?=[\s>])/i', '<p style="margin:0"', $html);
 	$doc = '<!doctype html><html><head><meta charset="utf-8"></head><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1A1F2B">' . $html . '</body></html>';
 	$i = cp_imp_opts();
 	$dom = substr(strrchr($i['user'], '@'), 1) ?: 'eventcrazy.hu';
