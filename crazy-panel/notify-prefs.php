@@ -33,6 +33,7 @@ function cp_nt_kinds() {
 		'booth_ok'    => array('Szelfigép', 'Gép újra rendben', 'A kiesés vagy a kamerahiba után a gép újra rendben van.', 'Beállítások → Szelfigép-értesítések szerint', 1),
 		'booth_print' => array('Szelfigép', 'Beragadt nyomtatás', 'Egy kép a nyomtató sorában ragadt (Crazy Booth 0.20.4-től).', 'Beállítások → Szelfigép-értesítések szerint', 1),
 		'booth_paper' => array('Szelfigép', 'Fogy / elfogyott a papír', '30 lap alatt, illetve elfogyott a papír.', 'Beállítások → Szelfigép-értesítések szerint', 1),
+		'booth_disk' => array('Szelfigép', 'Megtelik a gép tárhelye', '90% fölött a merevlemez.', 'Beállítások → Szelfigép-értesítések szerint', 1),
 		'el_gm'       => array('Szelfigép', 'Gépprobléma a kezelői adatlapon', 'Egy kezelő a rendezvény utáni adatlapon azt jelezte, hogy a géppel gond volt (nem „Jó” a „Jól működött a gép?” válasz). Ákos privát Pumble-csatornájába is megy.', 'Ákos', 1),
 		'el_sa'       => array('Szelfigép', 'Elégedetlen / foglalkozós ügyfél', 'Egy kezelő a rendezvény utáni adatlapon az ügyfél elégedettségénél nem „Elégedett”-et jelölt (Foglalkozós / Elégedetlen). Ákos privát Pumble-csatornájába is megy.', 'Ákos', 1),
 		'srv_down'    => array('Rendszer', 'Tartalék szerver leállt / helyreállt', 'A galériát, az AI-képeket és a mobil appot kiszolgáló tartalék szerver 10 perce nem válaszol – és amikor újra elérhető.', 'Ákos és akiket a Crazy Booth gépek oldalon beállítottak', 1),

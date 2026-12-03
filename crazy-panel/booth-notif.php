@@ -13,6 +13,7 @@ function cp_bn_kinds() {
 		'booth_ok'    => array('Gép újra rendben', 'A kiesés vagy a kamerahiba után a gép újra rendben van.', 'akos+admin', 1, ''),
 		'booth_print' => array('Beragadt nyomtatás', 'Egy kép a nyomtató sorában ragadt, és az újraindítás sem segített (Crazy Booth 0.20.4-től).', 'akos', 1, ''),
 		'booth_paper' => array('Fogy / elfogyott a papír', 'A nyomtatóban 30 lap alatt van, illetve elfogyott a papír (a gépen beállított számláló szerint).', 'akos', 1, ''),
+		'booth_disk'  => array('Megtelik a gép tárhelye', 'A gépen 90% fölött van a merevlemez telítettsége (Crazy Booth 0.20.7-től; gépenként naponta egyszer).', 'akos', 0, 'own'),
 		'el_gm'       => array('Gépprobléma a kezelői adatlapon', 'A kezelő a rendezvény utáni adatlapon nem „Jó”-t jelölt a „Jól működött a gép?” kérdésnél (Foglalkozós / HIBA).', 'akos', 0, 'akos'),
 		'el_sa'       => array('Elégedetlen / foglalkozós ügyfél', 'A kezelő az adatlapon az ügyfél elégedettségénél nem „Elégedett”-et jelölt (Foglalkozós / Elégedetlen).', 'akos', 0, 'akos'),
 		'ai_low'      => array('Kevés az AI-kredit', 'Az AI-egyenleg 10 $ alá esett.', 'akos+admin', 0, ''),
@@ -76,6 +77,9 @@ function cp_bn_beat($dev, $b, $j) {
 	$what = mb_substr((string) ($b['title'] ?? ''), 0, 80);
 	$ps = (int) ($j['pstuck'] ?? 0);
 	if ($ps > 0) { $k = 'cp_bn_ps_' . md5($dev['id']); if ((int) get_transient($k) < $ps) { set_transient($k, $ps, 2 * DAY_IN_SECONDS); cp_bn_send('booth_print', '⚠ ' . $name . ': ' . max(1, (int) ($j['pstuck_n'] ?? 1)) . ' kép beragadt a nyomtatóban' . ($what !== '' ? ' – ' . $what : '') . '. Nézd meg a nyomtatót (papír, szalag), vagy nyomtassák újra a Galériából.', $hash, 'Crazy Booth', cp_bn_live_deal($deal)); } }
+	/* 0.20.7: tárhely 90% fölött – gépenként naponta egyszer */
+	$dk = $b['disk'] ?? ($j['disk'] ?? null);
+	if (is_numeric($dk) && (int) $dk >= 90) { $k = 'cp_bn_dk_' . md5($dev['id'] . '|' . wp_date('Y-m-d')); if (!get_transient($k)) { set_transient($k, 1, DAY_IN_SECONDS); cp_bn_send('booth_disk', '⚠ ' . $name . ': ' . (int) $dk . '% tele a merevlemez – szabadíts fel helyet (Crazy Booth → Áttekintés → Régi képek törlése)', $hash, 'Crazy Booth', $deal ? cp_bn_live_deal($deal) : false); } }
 	foreach ((array) ($b['paper'] ?? array()) as $pr => $left) {
 		if ($left === null || !$deal) { continue; }
 		$lvl = (int) $left <= 0 ? 0 : ((int) $left < 30 ? 30 : -1); if ($lvl < 0) { continue; }
