@@ -277,6 +277,9 @@ function cp_booth_admin() {
 			$id = 'd' . time() . wp_rand(10, 99);
 			$devs[$id] = array('name' => sanitize_text_field(wp_unslash($_POST['name'])), 'h' => hash('sha256', $newkey), 'enc' => $enc($newkey), 'at' => time(), 'seen' => 0, 'off' => 0);
 		}
+		/* 2026-12-03: gép átnevezése (a kulcs marad; a panel minden nézete a következő jelentkezéstől az új nevet mutatja) */
+		$rn = sanitize_key(wp_unslash($_POST['rename'] ?? '')); $rnn = mb_substr(trim(sanitize_text_field(wp_unslash((string) ($_POST['rnname'] ?? '')))), 0, 60);
+		if ($rn !== '' && $rn !== 'panel' && isset($devs[$rn]) && $rnn !== '' && $rnn !== $devs[$rn]['name']) { $note = '„' . $devs[$rn]['name'] . '” új neve: „' . $rnn . '”.'; $devs[$rn]['name'] = $rnn; if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_rename', 'Szelfigép átnevezve', '', $note); } }
 		$tg = sanitize_key(wp_unslash($_POST['toggle'] ?? '')); if ($tg !== '' && isset($devs[$tg])) { $devs[$tg]['off'] = empty($devs[$tg]['off']) ? 1 : 0; }
 		$rk = sanitize_key(wp_unslash($_POST['rekey'] ?? ''));
 		if ($rk !== '' && isset($devs[$rk]) && $rk !== 'panel') { $newkey = 'cb_' . wp_generate_password(40, false, false); $devs[$rk]['h'] = hash('sha256', $newkey); $devs[$rk]['enc'] = $enc($newkey); $note = 'Új kulcs készült „' . $devs[$rk]['name'] . '” géphez – a régi kulcs már nem működik, az újat írd be a gépen (F2 → Gépkulcs).'; }
@@ -287,13 +290,14 @@ function cp_booth_admin() {
 	echo '<div class="wrap"><h1>Crazy Booth gépek</h1><p>Minden szelfigép saját kulcsot kap. A kulcsot a gép Beállításaiban (F2) kell megadni. A kulcs a „Megjelenítés” gombbal bármikor visszanézhető (a 2026.11.27. előtt készült kulcsok nem – ott „Új kulcs” kell, és az újat be kell írni a gépen).</p>';
 	if ($note !== '') { echo '<div class="notice notice-warning"><p>' . esc_html($note) . '</p></div>'; }
 	if ($newkey !== '') { echo '<div class="notice notice-success"><p><b>A kulcs:</b> <code style="font-size:15px;user-select:all">' . esc_html($newkey) . '</code></p></div>'; }
-	echo '<form method="post">'; wp_nonce_field('cp_booth', 'cp_booth_nonce');
+	echo '<form method="post"><input type="hidden" name="rnname" value=""><button type="submit" name="add" value="1" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px"></button>'; wp_nonce_field('cp_booth', 'cp_booth_nonce');
 	echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>Gép</th><th>Létrehozva</th><th>Utoljára jelentkezett</th><th>Állapot</th><th>Gépkulcs</th><th></th></tr></thead><tbody>';
 	foreach ($devs as $id => $d) {
 		if ($id === 'panel') { echo '<tr><td>Panel (belső – a galéria kezeléséhez)</td><td>' . esc_html(wp_date('Y.m.d. H:i', (int) $d['at'])) . '</td><td>' . ($d['seen'] ? esc_html(wp_date('Y.m.d. H:i', (int) $d['seen'])) : '–') . '</td><td>aktív</td><td>–</td><td></td></tr>'; continue; }
 		$k = !empty($d['enc']) && function_exists('cp_st_dec') ? (string) cp_st_dec($d['enc']) : '';
 		$kc = $k !== '' ? '<button type="button" class="button" onclick="var c=this.nextElementSibling;c.hidden=!c.hidden;this.textContent=c.hidden?\'Megjelenítés\':\'Elrejtés\'">Megjelenítés</button><code hidden style="user-select:all;margin-left:6px">' . esc_html($k) . '</code>' : '<span style="color:#787c82">nem visszanézhető</span>';
 		echo '<tr><td>' . esc_html($d['name']) . '</td><td>' . esc_html(wp_date('Y.m.d. H:i', (int) $d['at'])) . '</td><td>' . ($d['seen'] ? esc_html(wp_date('Y.m.d. H:i', (int) $d['seen'])) : '–') . '</td><td>' . (empty($d['off']) ? 'aktív' : '<b>letiltva</b>') . '</td><td>' . $kc . '</td><td style="white-space:nowrap">' .
+			'<button class="button" name="rename" value="' . esc_attr($id) . '" data-n="' . esc_attr($d['name']) . '" onclick="var n=prompt(\'A gép új neve:\',this.dataset.n);if(!n||!n.trim()||n.trim()===this.dataset.n)return false;this.form.rnname.value=n.trim();return true">Átnevezés</button> ' .
 			'<button class="button" name="toggle" value="' . esc_attr($id) . '">' . (empty($d['off']) ? 'Letiltás' : 'Engedélyezés') . '</button> ' .
 			'<button class="button" name="rekey" value="' . esc_attr($id) . '" onclick="return confirm(\'Új kulcsot készítesz ehhez a géphez? A régi kulcs azonnal megszűnik, a gépen az újat kell beírni.\')">Új kulcs</button> ' .
 			'<button class="button button-link-delete" name="del" value="' . esc_attr($id) . '" onclick="return confirm(\'Biztosan törlöd ezt a gépet? A kulcsa azonnal megszűnik. (A képei a galériában megmaradnak.)\')">Törlés</button></td></tr>';
