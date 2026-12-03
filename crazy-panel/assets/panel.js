@@ -449,6 +449,14 @@
     /* elvesztés oka – kötelező, listából (deal, tömeges művelet, levélből indított „Elvesztett”) */
     const LOST_WHY = ['Ár – drágának találta', 'A dátumra nincs szabad gép', 'Nem válaszolt', 'Más szolgáltatót választott', 'Elmarad a rendezvény', 'Teszt / spam / duplikált'].map(x => [x, x]);
     window.CPXLostWhy = name => window.CPXAsk({ title: 'Miért veszett el?', text: name, options: LOST_WHY, other: 'Egyéb (írd be)', required: true, ok: 'Elvesztett', danger: true });
+    /* v2.9.449: e-mail-címre kattintva a panel levelezője nyílik (nem a gép levelezője), ha a panelből lehet küldeni; Cmd/Ctrl-kattintás: a régi mód */
+    document.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href^="mailto:"]');
+      if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !window.CPMail || !window.CPMail.compose || (window.CPMail.canSend && !window.CPMail.canSend())) return;
+      const to = decodeURIComponent(a.getAttribute('href').slice(7).split('?')[0]).split(',').map(x => x.trim()).filter(Boolean);
+      if (!to.length) return;
+      e.preventDefault(); window.CPMail.compose({ to: to, subject: '', body: '' });
+    });
     /* v2.9.448: megnyerés oka (kötelező) + szabad megjegyzés → { why, note }; a szerver deal-jegyzetként menti */
     const WON_WHY = ['Gyors válasz, elérhetőség', 'Jó ár / kedvező ajánlat', 'Visszatérő ügyfél / ajánlás', 'A dátumra volt szabad gép', 'Tetszett a szolgáltatás, a sablon, a háttér', 'Személyes egyeztetés, telefon'].map(x => [x, x]);
     window.CPXWonWhy = name => window.CPXAsk({ title: 'Mi döntött a megnyerésről?', text: name, options: WON_WHY, other: 'Egyéb (írd be)', required: true, note: 'Megjegyzés (nem kötelező) – pl. mire figyeljünk a rendezvényen', ok: 'Megnyert' });

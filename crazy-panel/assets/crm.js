@@ -1331,6 +1331,7 @@
 		clearTimeout(d._t); d._t = setTimeout(() => d.classList.remove('on'), bad ? 6000 : 3200);
 	}
 	/* v2.9.172: az elvesztés oka – választólista (kötelező), „Egyéb”-nél szabad szöveg */
+	const mailOk = () => !!(window.CPMail && window.CPMail.compose && (!window.CPMail.canSend || window.CPMail.canSend()));
 	const lostWhy = name => window.CPXLostWhy(name); /* v2.9.179: a lista a panel.js-ben (a Levelezés is ezt használja) */
 	/* v2.9.188: elveszett / törölt deal aktív beosztásai – rákérdez, lemondja-e (a kezelő „Elmarad a rendezvény” levelet kap) */
 	const SLST = { invited: 'meghívva', accepted: 'ráér', final: 'véglegesítve' };
@@ -2352,16 +2353,18 @@
 	}
 	function entityView(sh, title, back, info, x, k, id, name, extra) {
 		const s = x.stats || {};
+		const em = ((/href="mailto:([^"?]+)/.exec(info) || [])[1] || '').replace(/&amp;/g, '&');
 		sh.innerHTML = head360(title, back, null, k + ':' + id) + '<div class="d3 d3-2"><aside class="d3-l"><section class="d3-c">' + info + '</section>' + (extra || '') + '</aside><main class="d3-m">' +
 			'<div class="d3-tiles"><div><b>' + (s.n || 0) + '</b><span>deal</span></div><div><b>' + (s.won || 0) + '</b><span>megnyert</span></div><div><b>' + esc(money(s.won_v || 0)) + '</b><span>megnyert érték</span></div><div><b>' + esc(money(s.open_v || 0)) + '</b><span>nyitott érték (' + (s.open || 0) + ')</span></div></div>' +
 			(s.first ? '<p class="d3-sub">Első deal: ' + esc(huD(s.first.slice(0, 10))) + (s.last_ev ? ' · legutóbbi rendezvény: ' + esc(huD(s.last_ev)) : '') + '</p>' : '') +
 			'<div class="d3-mrow"><h4>Deal-ek</h4><button type="button" class="cpx-btn ghost" data-filt>Deal-lista szűrése erre ' + (k === 'co' ? 'a cégre' : 'a kontaktra') + '</button></div>' + dealRows(x.deals || [], 0) +
 			/* v2.9.68: ugyanazok a szálkártyák, mint a deal idővonalán */
-			'<h4>Levélszálak <small class="cpx-muted">' + ((x.mail || {}).threads || []).length + '</small></h4>' + threadCards(x.mail || { threads: [] }) + '</main></div>';
+			'<div class="d3-mrow"><h4>Levélszálak <small class="cpx-muted">' + ((x.mail || {}).threads || []).length + '</small></h4>' + (em && mailOk() ? '<button type="button" class="cpx-btn ghost" data-ewr>✉ Levél írása</button>' : '') + '</div>' + threadCards(x.mail || { threads: [] }) + '</main></div>';
 		bindCommon(sh, { label: String(name || '').slice(0, 40), fn: () => (k === 'co' ? openCompany : openContact)(id, back) });
 		bindTc(sh);
 		bindBack(sh, back);
 		sh.querySelector('[data-filt]').addEventListener('click', () => filterTo(k, id, name));
+		const ewr = sh.querySelector('[data-ewr]'); if (ewr) ewr.addEventListener('click', () => window.CPMail.compose({ to: [em], subject: '', body: '' }));
 	}
 	/* v1.90: kontakt / cég szerkesztése (a Salesmate-be is beíródik) */
 	const EDB = '<button type="button" class="cpx-btn ghost sm d3-eedit" data-eedit>✎ Szerkesztés</button>';
