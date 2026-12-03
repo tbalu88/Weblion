@@ -277,7 +277,21 @@
     show('modes');
     clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (S.scr === 'modes') show('start'); }, 25000);
   }
+  /* 2026-12-03: több sablonnál a vendég a kezdéskor választ keretet (a választás marad aktív a következő vendégig) */
+  async function tplPick() {
+    if (!S.sbs || S.sbs.list.length < 2) return true;
+    const it = await Promise.all(S.sbs.list.map(async n => ({ n, loc: await kvGet(sbKey(n)).catch(() => null) })));
+    const box = $('[data-tpls]');
+    box.innerHTML = it.map(x => '<button type="button" class="mt tp' + (x.n === S.sbAct ? ' on' : '') + '" data-tpn="' + x.n + '">' + ((x.loc && x.loc.png) || (x.n === S.sbAct && S.tpl && S.tpl.img) ? '<img alt="" src="' + ((x.loc && x.loc.png) || S.tpl.img.src) + '">' : '<i>alap keret</i>') + '<b>' + x.n + '. keret</b></button>').join('');
+    box.style.setProperty('--n', Math.min(4, it.length));
+    show('tpls'); clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (S.scr === 'tpls') show('start'); }, 25000);
+    const n = await new Promise(res => { box.onclick = e => { const b = e.target.closest('[data-tpn]'); if (b) res(Number(b.dataset.tpn)); }; });
+    box.onclick = null; clearTimeout(S.idleT);
+    if (n !== S.sbAct) { S.sbs.act = n; await kvSet('sbset:' + evKey(), S.sbs); await loadTemplate(); modeInfo(); }
+    return true;
+  }
   async function startTap() {
+    await tplPick();
     if (U().formBefore && B.guest && S.cfg.event && S.cfg.event.deal && !S.busy && formFields('before').length) { const d = await guestForm('before'); if (!d) { show('start'); return; } S.guestPre = d; }
     const L = modeList(); if (L.length > 1) modesScreen(); else run(L[0]);
   }

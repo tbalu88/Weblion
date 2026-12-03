@@ -479,3 +479,5 @@ body.win .corner{display:none}
 .st-slot{display:flex;flex-direction:column;align-items:center;gap:6px;width:120px;padding:8px;border-radius:8px;border:2px solid #2a2e3d;background:#161b2c;color:inherit;font:inherit;font-size:13px;cursor:pointer}
 .st-slot.on{border-color:var(--ac,#ff7a1a)}.st-slot img{max-width:100%;max-height:90px;flex-shrink:0;border-radius:4px;background:#fff}.st-slot i{font-size:12px;color:var(--mu);padding:30px 0}
 .st-slotx{margin-left:-14px;align-self:flex-start;width:26px;height:26px;border-radius:50%;border:0;background:#3a3f52;color:#fff;cursor:pointer;flex-shrink:0}
+/* 2026-12-03: keretválasztó a kezdéskor */
+.tps{grid-template-columns:repeat(var(--n,3),minmax(0,34vh))}.tps .tp{gap:12px;aspect-ratio:auto}.tps .tp img{max-width:100%;max-height:42vh;object-fit:contain;flex-shrink:0;border-radius:6px;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4)}.tps .tp i{color:var(--mu);padding:12vh 0}
