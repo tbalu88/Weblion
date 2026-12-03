@@ -235,6 +235,8 @@ add_action('init', function () {
 		if (!empty($am[1])) { header('Content-Type: image/png'); header('Cache-Control: public, max-age=604800'); echo base64_decode($am[1] === '192' ? CG_ICON_192 : CG_ICON_512); exit; }
 		wp_redirect(content_url('/plugins/crazy-booth-ui/mobil.html'), 302); exit;
 	}
+	/* 2026-12-03: a puszta /galeria/ (és bármi más, ami nem rendezvény- vagy képcím) a főoldalra visz – idegen kutakodó ne lásson semmit */
+	if (preg_match('#^/galeria/?$#', $p) || (strpos($p, '/galeria/') === 0 && !preg_match('#^/galeria/([a-z0-9]{6,32})(?:/([a-z0-9]{6,32}|zip))?/?$#', $p))) { wp_redirect('https://eventcrazy.hu/', 302); exit; }
 	if (!preg_match('#^/galeria/([a-z0-9]{6,32})(?:/([a-z0-9]{6,32}|zip))?/?$#', $p, $m)) { return; }
 	nocache_headers(); header('X-Robots-Tag: noindex, nofollow', true);
 	global $wpdb;
