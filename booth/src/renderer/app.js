@@ -577,6 +577,13 @@
     else if (act === 'export') { const cfg = {}; EXP_KEYS.forEach(k => { cfg[k] = S.cfg[k]; }); const blob = new Blob([JSON.stringify({ crazyBooth: 1, at: new Date().toISOString(), cfg, presets: preLoad() }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crazy-booth-beallitasok.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); $('[data-stmsg]').textContent = 'Exportálva.'; }
     else if (act === 'gallery') { gallery(); }
     else if (act === 'sboff') { tpEdit(); }
+    else if (act === 'tslot') { S.sbs.act = Number(a.dataset.tslot); await kvSet('sbset:' + evKey(), S.sbs); await loadTemplate(); tplInfo(); modeInfo(); note('Aktív: ' + S.sbs.act + '. sablon' + (S.tpl ? ' (' + S.tpl.shots + ' fotó)' : '') + '.'); }
+    else if (act === 'tslotx') {
+      const n = Number(a.dataset.tslotx);
+      if (!await ask(n + '. sablon törlése?', 'Ez a sablon végleg törlődik erről a gépről. A rendezvény többi sablonja megmarad.', [['y', 'Törlés', 'del'], ['', 'Mégse', 'ghost']])) return;
+      await kvSet(sbKey(n), undefined); S.sbs.list = S.sbs.list.filter(x => x !== n); if (S.sbs.act === n) S.sbs.act = S.sbs.list[0];
+      await kvSet('sbset:' + evKey(), S.sbs); await loadTemplate(); tplInfo(); modeInfo(); note(n + '. sablon törölve.');
+    }
     else if (act === 'sbclose') { show('settings'); tplInfo(); }
     else if (act === 'sbreset') {
       const ok = await ask('Vissza a panel sablonjára?', 'A gépen szerkesztett sablon törlődik erről a gépről, és újra a panelben mentett sablon lesz érvényes (ha van).', [['y', 'Igen, vissza a panel sablonjára', 'del'], ['', 'Mégse', 'ghost']]);
@@ -684,7 +691,8 @@
     S.tpl = null;
     const e = S.cfg.event;
     /* v0.11: a gépen (internet nélkül is) szerkesztett sablon elsőbbséget kap ennél a rendezvénynél */
-    const loc = e && e.ev ? await kvGet('sbloc:' + e.ev).catch(() => null) : null;
+    await sbSet();
+    const loc = e && e.ev ? await kvGet(sbKey()).catch(() => null) : null;
     if (loc && loc.png) {
       try { const img = await loadImg(loc.png), h = BoothCompose.holes(img); if (h.holes.length) { S.tpl = Object.assign({ img, strip: !!(loc.doc && loc.doc.strip) }, h); S.tplName = 'a gépen szerkesztett' + (S.tpl.strip ? ' (2×6" csík)' : ''); return; } } catch (x) { B.log('a gépen mentett sablon nem tölthető be: ' + x.message); }
     }
@@ -757,7 +765,16 @@
   });
   /* ---------- v0.11: offline sablonszerkesztő – a panel Sablonkészítője a gépen; a mintaképek és a betűk a helyi
    * adatcsomagból (sablon-adat.js) jönnek, így internet nélkül is működik. A mentett, lyukasztott PNG azonnal a rendezvény sablonja. */
-  const sbKey = () => 'sbloc:' + ((S.cfg.event && S.cfg.event.ev) || 'nincs');
+  /* 2026-12-03: több sablon egy rendezvényhez – az 1. a régi kulcson, a többi „#n” végű; sbset:<ev> = {act, list}; a kezelő a Kezelőben váltja az aktívat */
+  const evKey = () => (S.cfg.event && S.cfg.event.ev) || 'nincs';
+  const sbKey = n => { n = n || S.sbAct || 1; return 'sbloc:' + evKey() + (n > 1 ? '#' + n : ''); };
+  async function sbSet() { const v = await kvGet('sbset:' + evKey()).catch(() => null); S.sbs = v && v.list && v.list.length ? v : { act: 1, list: [1] }; S.sbAct = S.sbs.act; return S.sbs; }
+  async function sbSlots() {
+    const box = $('[data-tslots]'); if (!box) return;
+    const L = S.sbs && S.sbs.list.length > 1 ? S.sbs.list : null; box.hidden = !L; if (!L) { box.innerHTML = ''; return; }
+    const it = await Promise.all(L.map(async n => ({ n, loc: await kvGet(sbKey(n)).catch(() => null) })));
+    box.innerHTML = '<span>A rendezvény sablonjai – kattints, melyik legyen aktív:</span>' + it.map(x => '<button type="button" class="st-slot' + (x.n === S.sbAct ? ' on' : '') + '" data-act="tslot" data-tslot="' + x.n + '" aria-pressed="' + (x.n === S.sbAct) + '">' + (x.loc && x.loc.png ? '<img alt="" src="' + x.loc.png + '">' : '<i>panel sablonja</i>') + '<b>' + x.n + '. sablon' + (x.n === S.sbAct ? ' · aktív' : '') + '</b></button>' + (x.n > 1 ? '<button type="button" class="st-slotx" data-act="tslotx" data-tslotx="' + x.n + '" title="' + x.n + '. sablon törlése" aria-label="' + x.n + '. sablon törlése">×</button>' : '')).join('');
+  }
   const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('A szerkesztő része nem tölthető be (' + src + ').')); document.head.appendChild(s); });
   function sbInfo(loc) { const ev = S.cfg.event || {}; $('[data-sbinfo]').textContent = (ev.deal ? ev.title : 'Kézi rendezvény') + (loc && loc.png ? ' · a gépen mentett sablon van használatban' + (S.tpl ? ' (' + S.tpl.shots + ' fotó)' : '') : ' · mentés után a gép azonnal ezt használja'); }
   async function sbOffline() {
@@ -802,20 +819,24 @@
     S.tpl.holes.forEach((r, i) => { const n = (S.tpl.map[i] % 4) + 1; d.layers.push({ id: 'h' + i, type: 'photo', n, name: 'Fotó ' + n, x: Math.round(r[0] * k), y: Math.round(r[1] * k), w: Math.round(r[2] * k), h: Math.round(r[3] * k), rot: 0, vis: 1, lock: 0, r: 0, sw: 0, sc: '#FFFFFF' }); });
     return d;
   }
-  async function tpEdit() {
-    await ensureEvent();
-    const main = $('[data-tpmain]'); clearTimeout(S.idleT); show('tped');
-    const ev = S.cfg.event || {}, loc = await kvGet(sbKey()).catch(() => null), fonts = await sbFonts();
+  async function tpEdit(nu) {
+    await ensureEvent(); await sbSet();
+    const old = $('[data-tpmain]'), main = old.cloneNode(false); old.replaceWith(main); clearTimeout(S.idleT); show('tped');   /* friss elem: a korábbi szerkesztő eseménykezelői nem futnak újra */
+    const slot = nu ? Math.max.apply(null, S.sbs.list) + 1 : S.sbAct, many = nu || S.sbs.list.length > 1;
+    const ev = S.cfg.event || {}, loc = nu ? null : await kvGet(sbKey(slot)).catch(() => null), fonts = await sbFonts();
     let url = ''; if (S.cfg.boothKey) { try { url = (await call(B.urls, ev.ev)).event; } catch (e) { url = ''; } }
     BoothTplEd.view(main, {
-      doc: loc && loc.doc ? loc.doc : tpFromPng(), fonts, toast: m => note(m),
+      doc: nu ? nu : (loc && loc.doc ? loc.doc : tpFromPng()), fonts, toast: m => note(m),
+      label: many ? (ev.title || 'Sablon') + ' · ' + slot + '. sablon' + (nu ? ' (új, még nincs mentve)' : '') : '',
+      more: d => tpEdit(d),
       ev: { title: ev.deal ? ev.title : '', date: (ev.date || '').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$1.$2.$3.'), url },
       qr: async u => call(B.qr, u),
       library: () => sbOffline(),
       close: () => { show('settings'); tplInfo(); },
       print: async png => { try { const pr = await printLocal(png, 1); note('Próbanyomat elküldve' + (pr ? ' (' + pName(pr) + ')' : '') + '.'); } catch (e) { err('Próbanyomat: ' + e.message); } },
       save: async o => {
-        await kvSet(sbKey(), { png: o.png, doc: o.doc, at: Date.now() });
+        await kvSet(sbKey(slot), { png: o.png, doc: o.doc, at: Date.now() });
+        if (!S.sbs.list.includes(slot)) S.sbs.list.push(slot); S.sbs.act = slot; await kvSet('sbset:' + evKey(), S.sbs);
         await loadTemplate(); tplInfo(); modeInfo();
         if (!S.tpl) throw new Error('A mentett sablonban nem találtam fotóablakot.');
         B.log('sablon a gépen mentve – rétegszerkesztő (' + S.tpl.shots + ' fotó)');
@@ -892,7 +913,7 @@
     try { const j = JSON.parse(await f.text()); if (!j || j.crazyBooth !== 1) throw new Error('Ez nem Crazy Booth beállításfájl'); const o = {}; EXP_KEYS.forEach(k => { if (j.cfg && j.cfg[k] !== undefined) o[k] = j.cfg[k]; }); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, o)); if (Array.isArray(j.presets)) preStore(j.presets); await fillForm(); modeInfo(); $('[data-stmsg]').textContent = 'Beállítások betöltve.'; }
     catch (x) { $('[data-stmsg]').textContent = 'Importálás: ' + x.message; }
   });
-  function tplInfo() { const pv = $('[data-tplprev]'); if (pv) { pv.hidden = !(S.tpl && S.tpl.img); if (S.tpl && S.tpl.img) pv.src = S.tpl.img.src; } const el = $('[data-tplinfo]'); if (el) el.textContent = 'Sablon: ' + (S.tpl ? S.tplName + ' · ' + S.tpl.shots + ' fotó' : (S.cfg.event && S.cfg.event.deal ? 'nincs – alap keret' : 'nincs rendezvény kiválasztva – alap keret')); }
+  function tplInfo() { sbSlots(); const pv = $('[data-tplprev]'); if (pv) { pv.hidden = !(S.tpl && S.tpl.img); if (S.tpl && S.tpl.img) pv.src = S.tpl.img.src; } const el = $('[data-tplinfo]'); if (el) el.textContent = 'Sablon: ' + (S.tpl ? S.tplName + ' · ' + S.tpl.shots + ' fotó' : (S.cfg.event && S.cfg.event.deal ? 'nincs – alap keret' : 'nincs rendezvény kiválasztva – alap keret')); }
   /* a panelből visszatérve a sablon újratöltődik */
   /* v0.9.1: a panel-ablak bezárásakor (sablonszerkesztő) azonnal újratöltjük a sablont */
   if (B.onChildClosed) B.onChildClosed(() => { if (S.tplEditing) window.dispatchEvent(new Event('focus')); });
@@ -969,7 +990,7 @@
       /* 0.18: csoportokban (.st-grp); ha a csoport címe illik, az egész csoport látszik */
       p.querySelectorAll('.st-grp').forEach(g => {
         const h = g.querySelector(':scope > .st-h'), gm = !q || norm(h ? h.textContent : '').includes(q); let gh = 0;
-        g.querySelectorAll(':scope > label, :scope > .st-row > label, :scope > .st-b, :scope > .st-ev, :scope > .st-tpl, :scope > .st-modes, :scope > .st-pre, :scope > .st-prel, :scope > .st-upd, :scope > p').forEach(el => {
+        g.querySelectorAll(':scope > label, :scope > .st-row > label, :scope > .st-b, :scope > .st-ev, :scope > .st-tpl, :scope > .st-slots, :scope > .st-modes, :scope > .st-pre, :scope > .st-prel, :scope > .st-upd, :scope > p').forEach(el => {
           const m = gm || norm(el.textContent + ' ' + [...el.querySelectorAll('input[placeholder]')].map(i => i.placeholder).join(' ')).includes(q);
           el.classList.toggle('st-hide', !m); if (m) gh++;
         });

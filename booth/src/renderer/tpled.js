@@ -135,9 +135,10 @@
         '<button type="button" data-a="imp" class="te-tb">' + ico('imp') + '<span>Import</span></button>' +
         '<button type="button" data-a="exp" class="te-tb">' + ico('exp') + '<span>Export</span></button>' +
         '<button type="button" data-a="print" class="te-tb">' + ico('prt') + '<span>Próbanyomat</span></button>' +
+        (ctx.more ? '<button type="button" data-a="more" class="te-tb" title="Új sablon ugyanehhez a rendezvényhez (a mostani másolatából indul)">' + ico('nw') + '<span>+ További sablon</span></button>' : '') +
         (ctx.library ? '<button type="button" data-a="lib" class="te-tb">' + ico('lib') + '<span>Kész sablonok</span></button>' : '') +
         '<span class="te-sep"></span><button type="button" data-a="undo" class="te-tb">' + ico('undo') + '<span>Visszavonás</span></button><button type="button" data-a="redo" class="te-tb">' + ico('redo') + '<span>Újra</span></button>' +
-        '<div class="te-title"><b>' + esc(ev.title || 'Sablon') + '</b><small data-stat>Mentve</small></div>' +
+        '<div class="te-title"><b>' + esc(ctx.label || ev.title || 'Sablon') + '</b><small data-stat>Mentve</small></div>' +
       '</header><div class="te-body">' +
         '<aside class="te-l"><h3>Hozzáadás</h3><div class="te-add">' +
           '<button type="button" data-add="image">' + ico('img') + 'Kép</button><button type="button" data-add="photo">' + ico('cam') + 'Fotó a gépről</button>' +
@@ -307,6 +308,7 @@
         if (a === 'back') { if (st.dirty && !window.confirm('A sablon nincs mentve. Kilépsz mentés nélkül?')) return; DRAW = null; ctx.close && ctx.close(); }
         if (a === 'save') save(); if (a === 'exp') exportDoc(); if (a === 'imp') q('[data-impf]').click();
         if (a === 'undo') undo(); if (a === 'redo') redo(); if (a === 'lib' && ctx.library) ctx.library();
+        if (a === 'more' && ctx.more) { if (st.dirty && !window.confirm('A mostani sablon nincs mentve. Továbblépsz mentés nélkül?')) return; DRAW = null; ctx.more(clone(D())); }
         if (a === 'print' && ctx.print) { const d = D(); if (!d.layers.some(l => l.type === 'photo')) { ctx.toast && ctx.toast('Nincs fotóablak a sablonban.'); return; } ctx.print(render(d, 1, 'edit', ev).toDataURL('image/jpeg', 0.92)); }
         return;
       }
