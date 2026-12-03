@@ -165,7 +165,7 @@ button{font:inherit;cursor:pointer}
 .sbed-main .sb-client .sb-deal,.sbed-main .sb-client .sb-ai,.sbed-main .sb-client [data-png],.sbed-main .sb-client [data-jpg],.sbed-main .sb-client [data-tp],.sbed-main .sb-client [data-oinfo],.sbed-main .sb-client .sb-holes,.sbed-main .sb-client .sb-pick-top small{display:none!important}
 .sbed-main .sb-client .sb-save-wrap .sb-oinfo{display:block}
 /* ---------- 3. fázis: módválasztó, felvétel, videós előnézet, újrafotózás */
-[data-s=modes]{flex-direction:column;align-items:center;justify-content:center;gap:5vh;background:radial-gradient(circle at 50% 40%,#1E2848 0%,var(--n) 70%);padding:4vh}
+[data-s=modes],[data-s=tpls]{flex-direction:column;align-items:center;justify-content:center;gap:5vh;background:radial-gradient(circle at 50% 40%,#1E2848 0%,var(--n) 70%);padding:4vh}
 .md-h{font:800 6vh "Segoe UI",sans-serif;margin:0}
 .md{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,24vh));gap:3vh;justify-content:center}
 .mt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.2vh;aspect-ratio:1;border-radius:3vh;border:2px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#fff;padding:2vh;transition:transform .16s ease-out,background-color .16s}
@@ -480,4 +480,4 @@ body.win .corner{display:none}
 .st-slot.on{border-color:var(--ac,#ff7a1a)}.st-slot img{max-width:100%;max-height:90px;flex-shrink:0;border-radius:4px;background:#fff}.st-slot i{font-size:12px;color:var(--mu);padding:30px 0}
 .st-slotx{margin-left:-14px;align-self:flex-start;width:26px;height:26px;border-radius:50%;border:0;background:#3a3f52;color:#fff;cursor:pointer;flex-shrink:0}
 /* 2026-12-03: keretválasztó a kezdéskor */
-.tps{grid-template-columns:repeat(var(--n,3),minmax(0,34vh))}.tps .tp{gap:12px;aspect-ratio:auto}.tps .tp img{max-width:100%;max-height:42vh;object-fit:contain;flex-shrink:0;border-radius:6px;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4)}.tps .tp i{color:var(--mu);padding:12vh 0}
+.tps{display:flex;flex-wrap:wrap;align-items:stretch;justify-content:center;gap:3vh;max-width:92vw}.tps .tp{gap:1.6vh;aspect-ratio:auto;justify-content:space-between;padding:2.2vh;width:auto;min-width:22vh}.tps .tp.on{border-color:var(--o,#ff7a1a)}.tps .tp:hover,.tps .tp:active{transform:scale(1.03)}.tps .tp img{max-width:min(36vw,52vh);max-height:52vh;margin:auto 0;object-fit:contain;flex-shrink:0;border-radius:6px;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.4)}.tps .tp i{color:var(--mu);padding:12vh 0}
