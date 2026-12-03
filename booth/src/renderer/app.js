@@ -826,9 +826,9 @@
     const ev = S.cfg.event || {}, loc = nu ? null : await kvGet(sbKey(slot)).catch(() => null), fonts = await sbFonts();
     let url = ''; if (S.cfg.boothKey) { try { url = (await call(B.urls, ev.ev)).event; } catch (e) { url = ''; } }
     BoothTplEd.view(main, {
-      doc: nu ? nu : (loc && loc.doc ? loc.doc : tpFromPng()), fonts, toast: m => note(m),
+      doc: nu ? null : (loc && loc.doc ? loc.doc : tpFromPng()), fonts, toast: m => note(m),   /* 12-03: új sablon üres lappal indul, hogy egyértelmű legyen */
       label: many ? (ev.title || 'Sablon') + ' · ' + slot + '. sablon' + (nu ? ' (új, még nincs mentve)' : '') : '',
-      more: d => tpEdit(d),
+      more: () => tpEdit(true),
       ev: { title: ev.deal ? ev.title : '', date: (ev.date || '').replace(/^(\d{4})-(\d\d)-(\d\d)$/, '$1.$2.$3.'), url },
       qr: async u => call(B.qr, u),
       library: () => sbOffline(),
@@ -842,6 +842,7 @@
         B.log('sablon a gépen mentve – rétegszerkesztő (' + S.tpl.shots + ' fotó)');
       }
     });
+    if (nu) note('Új, üres sablon (' + slot + '.) – elrendezést az „Új sablon” gombbal választhatsz.');
   }
   /* ---------- v0.11: képek törlése – kijelölés a galériában (tömegesen is) vagy egy kép nézetéből */
   const glTiles = () => [...$('[data-glgrid]').querySelectorAll('[data-ph]')];
