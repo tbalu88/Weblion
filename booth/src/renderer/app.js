@@ -369,6 +369,13 @@
     if (S.pick) { S.shots = [S.pool[i]]; review(true); } else retake(i);
   });
   /* a kész kép mentése (helyben + háttérfeltöltés). Ha még cserélhető (választás / újrafotózás), csak kilépéskor vagy 12 mp nyugalom után. */
+  /* a panelből jött sablonnál nincs csík-jelölés: akkor csík, ha a fotóablakok bal és jobb fele pontosan ismétlik egymást */
+  function dupHalves(t) {
+    const W = t.img && (t.img.naturalWidth || t.img.width), H = t.img && (t.img.naturalHeight || t.img.height), h = t.holes || [];
+    if (!W || H <= W || h.length < 2 || h.length % 2) return false;
+    const L = h.filter(r => r[0] + r[2] <= W / 2 + 2), R = h.filter(r => r[0] >= W / 2 - 2), e = W * 0.02;
+    return L.length * 2 === h.length && R.length === L.length && L.every(a => R.some(b => Math.abs(b[0] - a[0] - W / 2) < e && Math.abs(b[1] - a[1]) < e && Math.abs(b[2] - a[2]) < e && Math.abs(b[3] - a[3]) < e));
+  }
   async function commit() {
     clearTimeout(S.saveT); const p = S.pending; if (!p) return; S.pending = null;
     try { S.lastFile = await call(B.keep, p.ev.ev, p.ev.deal || 0, p.ev.date || '', p.photo, p.data, p.meta); } catch (e) { err('A kép mentése nem sikerült: ' + e.message); return; }
@@ -387,7 +394,9 @@
     const ev = S.cfg.event;
     shareButtons();
     if (!again) { S.lastPhoto = await call(B.newTok, 10); $('[data-qrbox]').hidden = true; if (qrOn() && (S.cfg.boothKey || lanActive())) showQr($('[data-qrbox]'), $('[data-qr]'), ev.ev, S.lastPhoto); }
-    S.pending = { ev, photo: S.lastPhoto, data: cv.toDataURL('image/jpeg', 0.92), meta: {} };
+    /* 2026-12-03: 2×6"-os csíknál a lapon két egyforma csík van – a galériába (és a QR-hoz) elég az egyik fele */
+    let gcv = cv; if (S.tpl && (S.tpl.strip || dupHalves(S.tpl))) { const land = cv.width > cv.height, w = land ? cv.width : cv.width / 2, h = land ? cv.height / 2 : cv.height; gcv = document.createElement('canvas'); gcv.width = Math.round(w); gcv.height = Math.round(h); gcv.getContext('2d').drawImage(cv, 0, 0); }
+    S.pending = { ev, photo: S.lastPhoto, data: gcv.toDataURL('image/jpeg', 0.92), meta: {} };
     const changeable = S.pick || (S.pool && S.pool.length > 1);
     if (changeable && !lanActive()) { clearTimeout(S.saveT); S.saveT = setTimeout(commit, 12000); } else await commit();
     if (S.cfg.autoPrint && !again && !changeable) { print(); return; }
