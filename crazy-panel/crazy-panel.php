@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.446');
+define('CP_PANEL_VER', '2.9.447');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -2978,7 +2978,7 @@ add_action('cp_el_sa_alert', function ($id, $i) {
 	$key = 'cp_sa_al_' . md5($id . '|' . $i . '|' . $sa . '|' . $no); if (get_transient($key)) { return; } set_transient($key, 1, 60 * DAY_IN_SECONDS);
 	$inf = cp_el_pumble_info($id, $row);
 	$txt = 'Ügyfél: „' . $sa . '” – ' . $inf['who'] . ($inf['when'] !== '' ? ' · ' . $inf['when'] : '') . ($no !== '' ? ' · Megjegyzés: ' . mb_substr($no, 0, 300) : '') . ($inf['meta'] ? ' (' . implode(', ', $inf['meta']) . ')' : '');
-	if (function_exists('cp_bn_send')) { cp_bn_send('el_sa', $txt . ' · Kezelői adatlap: ' . cp_el_link($id), 'elszamolas', 'Kezelői adatlap', true); }
+	if (function_exists('cp_bn_send')) { cp_bn_send('el_sa', $txt, 'deals:' . (int) $id, 'Kezelői adatlap', true, '[Kezelői adatlap](' . cp_el_link($id) . ')'); }
 }, 10, 2);
 /* „Jól működött a gép?” – nem az első („Jó”) válasz, vagy leírták, mi volt a gond */
 function cp_el_gm_bad($row) {
@@ -2999,7 +2999,7 @@ function cp_el_gm_alert_run($id, $i) {
 	$inf = cp_el_pumble_info($id, $row);
 	$head = 'Gépprobléma: ' . $inf['who'] . ($inf['when'] !== '' ? ' · ' . $inf['when'] : '');
 	$txt = $head . ' – „' . $gm . '”' . ($gmn !== '' ? ': ' . mb_substr($gmn, 0, 300) : '') . ($inf['meta'] ? ' (' . implode(', ', $inf['meta']) . ')' : '');
-	if (function_exists('cp_bn_send')) { cp_bn_send('el_gm', $txt . ' · Kezelői adatlap: ' . cp_el_link($id), 'elszamolas', 'Kezelői adatlap', true); return; } /* v2.9.433: Beállítások → Szelfigép-értesítések */
+	if (function_exists('cp_bn_send')) { cp_bn_send('el_gm', $txt, 'deals:' . (int) $id, 'Kezelői adatlap', true, '[Kezelői adatlap](' . cp_el_link($id) . ')'); return; } /* v2.9.433: Beállítások → Szelfigép-értesítések */
 	if (function_exists('cp_notify') && function_exists('cp_wl_owners')) { foreach (cp_wl_owners() as $u) { cp_notify((int) $u['id'], 'el_gm', $txt, 'elszamolas', 'Kezelői adatlap'); } }
 	$o = cp_el_opts();
 	if (trim((string) $o['pumble_url']) !== '') {

@@ -48,7 +48,8 @@ function cp_bn_quiet_now($cfg) {
 /* éles rendezvény-e: a deal ma lefoglalt rendezvény (a próbagépek, teszt-rendezvények nem) */
 function cp_bn_live_deal($deal) { $deal = (int) $deal; if (!$deal || !function_exists('cp_blog_today')) { return false; } foreach (cp_blog_today() as $e) { if ((int) $e['deal'] === $deal) { return true; } } return false; }
 /* küldés: $live = most rendezvény alatt van-e (a „csak rendezvény alatt” beállításhoz) */
-function cp_bn_send($kind, $txt, $hash, $by = 'Crazy Booth', $live = true) {
+/* $pum: csak a Pumble-üzenethez fűzött további linkek (markdown), pl. a kezelői adatlap */
+function cp_bn_send($kind, $txt, $hash, $by = 'Crazy Booth', $live = true, $pum = '') {
 	$cfg = cp_bn_cfg(); $c = $cfg['k'][$kind] ?? null;
 	if (!$c || !$c['on'] || ($c['ev'] && !$live)) { return; }
 	$quiet = cp_bn_quiet_now($cfg);
@@ -61,7 +62,8 @@ function cp_bn_send($kind, $txt, $hash, $by = 'Crazy Booth', $live = true) {
 			if ($c['chan'] === 'akos') { $hook = trim((string) get_option('cp_bn_hook_akos', '')); }
 			if ($c['chan'] === 'own') { $hook = trim((string) get_option('cp_bn_hook_' . $kind, '')); } /* 2026-12-03: típusonkénti saját webhook */ /* 2026-12-03: Ákos privát Pumble-webhookja (Beállítások → Szelfigép-értesítések) */
 		if ($hook !== '' && preg_match('#^https://api\.pumble\.com/#', $hook)) {
-			$url = function_exists('cp_pu_panel_url') && $hash !== '' ? "\n[Megnyitás a Crazy panelben](" . cp_pu_panel_url() . '#' . $hash . ')' : '';
+			$url = function_exists('cp_pu_panel_url') && $hash !== '' ? "\n[" . (strpos($hash, 'deals:') === 0 ? 'Deal megnyitása a Crazy panelben' : 'Megnyitás a Crazy panelben') . '](' . cp_pu_panel_url() . '#' . $hash . ')' : '';
+				$url .= $pum !== '' ? "\n" . $pum : '';
 			wp_remote_post($hook, array('timeout' => 3, 'blocking' => false, 'headers' => array('Content-Type' => 'application/json'), 'body' => wp_json_encode(array('text' => '**' . cp_bn_kinds()[$kind][0] . '** – ' . $txt . $url))));
 		}
 	}
