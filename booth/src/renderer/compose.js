@@ -43,10 +43,12 @@
       if (n > w * h * 0.01) out.push([x0 * k, y0 * k, (x1 - x0 + 1) * k, (y1 - y0 + 1) * k]);
     }
     const L = out.filter(r => r[0] + r[2] / 2 < W0 / 2).sort((p, q) => p[1] - q[1]), R = out.filter(r => r[0] + r[2] / 2 >= W0 / 2).sort((p, q) => p[1] - q[1]);
-    if (L.length && L.length === R.length) return { holes: L.concat(R), map: L.map((_, i) => i).concat(R.map((_, i) => i)), shots: L.length };
+    /* 2026-12-03: csak akkor dupla csík, ha az ablakok nem lógnak át a lap közepén (két egymás alatti, teljes szélességű ablakot eddig bal+jobb csíknak vett → 1 fotó, kétszer) */
+    const tol = W0 * 0.02, side = L.every(r => r[0] + r[2] <= W0 / 2 + tol) && R.every(r => r[0] >= W0 / 2 - tol), tb = H0 * 0.02;
+    if (side && L.length && L.length === R.length) return { holes: L.concat(R), map: L.map((_, i) => i).concat(R.map((_, i) => i)), shots: L.length };
     /* 2026-11-30: fekvő 2×6" csík – a felső és az alsó fél ugyanannyi ablakkal → ugyanazok a fotók, balról jobbra */
     const T = out.filter(r => r[1] + r[3] / 2 < H0 / 2).sort((p, q) => p[0] - q[0]), Bo = out.filter(r => r[1] + r[3] / 2 >= H0 / 2).sort((p, q) => p[0] - q[0]);
-    if (W0 > H0 && T.length > 1 && T.length === Bo.length) return { holes: T.concat(Bo), map: T.map((_, i) => i).concat(Bo.map((_, i) => i)), shots: T.length };
+    if (W0 > H0 && T.length > 1 && T.length === Bo.length && T.every(r => r[1] + r[3] <= H0 / 2 + tb) && Bo.every(r => r[1] >= H0 / 2 - tb)) return { holes: T.concat(Bo), map: T.map((_, i) => i).concat(Bo.map((_, i) => i)), shots: T.length };
     const all = out.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
     return { holes: all, map: all.map((_, i) => i), shots: Math.max(1, Math.min(4, all.length)) };
   }
