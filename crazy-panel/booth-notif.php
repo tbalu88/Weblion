@@ -33,7 +33,7 @@ function cp_bn_cfg() {
 			'on' => isset($c['on']) ? (int) !empty($c['on']) : 1,
 			'to' => isset($c['to']) && is_array($c['to']) ? array_values(array_map('intval', $c['to'])) : (is_array($old) && $x[2] === 'akos+admin' ? array_map('intval', $old) : cp_bn_def_to($x[2])),
 			'b' => isset($c['b']) ? (int) !empty($c['b']) : 1, 'p' => isset($c['p']) ? (int) !empty($c['p']) : 1, 'u' => isset($c['u']) ? (int) !empty($c['u']) : 1,
-			'chan' => isset($c['chan']) && in_array($c['chan'], array('', 'setup', 'notif', 'akos'), true) ? $c['chan'] : $x[4],
+			'chan' => isset($c['chan']) && in_array($c['chan'], array('', 'setup', 'notif', 'akos', 'own'), true) ? $c['chan'] : $x[4],
 			'ev' => isset($c['ev']) ? (int) !empty($c['ev']) : (int) $x[3],
 		);
 	}
@@ -58,7 +58,8 @@ function cp_bn_send($kind, $txt, $hash, $by = 'Crazy Booth', $live = true) {
 		$hook = '';
 		if ($c['chan'] === 'setup' && function_exists('cp_el_opts')) { $hook = trim((string) cp_el_opts()['pumble_url']); }
 		if ($c['chan'] === 'notif' && function_exists('cp_nt_hook_get')) { $hook = cp_nt_hook_get('notif_hook'); }
-			if ($c['chan'] === 'akos') { $hook = trim((string) get_option('cp_bn_hook_akos', '')); } /* 2026-12-03: Ákos privát Pumble-webhookja (Beállítások → Szelfigép-értesítések) */
+			if ($c['chan'] === 'akos') { $hook = trim((string) get_option('cp_bn_hook_akos', '')); }
+			if ($c['chan'] === 'own') { $hook = trim((string) get_option('cp_bn_hook_' . $kind, '')); } /* 2026-12-03: típusonkénti saját webhook */ /* 2026-12-03: Ákos privát Pumble-webhookja (Beállítások → Szelfigép-értesítések) */
 		if ($hook !== '' && preg_match('#^https://api\.pumble\.com/#', $hook)) {
 			$url = function_exists('cp_pu_panel_url') && $hash !== '' ? "\n[Megnyitás a Crazy panelben](" . cp_pu_panel_url() . '#' . $hash . ')' : '';
 			wp_remote_post($hook, array('timeout' => 3, 'blocking' => false, 'headers' => array('Content-Type' => 'application/json'), 'body' => wp_json_encode(array('text' => '**' . cp_bn_kinds()[$kind][0] . '** – ' . $txt . $url))));
@@ -86,7 +87,7 @@ function cp_bn_beat($dev, $b, $j) {
 /* a Beállítások oldal adatai és mentése */
 function cp_bn_settings_out() {
 	$users = array(); if (function_exists('cp_pu_data')) { foreach ((array) cp_pu_data()['list'] as $id => $u) { if (!empty($u['a'])) { $users[] = array('id' => (int) $id, 'n' => (string) $u['n']); } } }
-	$kinds = array(); foreach (cp_bn_kinds() as $k => $x) { $kinds[] = array('k' => $k, 'l' => $x[0], 'd' => $x[1]); }
+	$kinds = array(); foreach (cp_bn_kinds() as $k => $x) { $kinds[] = array('k' => $k, 'l' => $x[0], 'd' => $x[1], 'own' => trim((string) get_option('cp_bn_hook_' . $k, '')) !== ''); }
 	$hooks = array('setup' => function_exists('cp_el_opts') && trim((string) cp_el_opts()['pumble_url']) !== '', 'notif' => function_exists('cp_nt_hook_get') && cp_nt_hook_get('notif_hook') !== '', 'akos' => trim((string) get_option('cp_bn_hook_akos', '')) !== '');
 	return array('users' => $users, 'kinds' => $kinds, 'cfg' => cp_bn_cfg(), 'hooks' => $hooks);
 }
@@ -96,13 +97,14 @@ function cp_bn_settings_save($in) {
 	foreach (cp_bn_kinds() as $k => $x) {
 		$c = isset($in['k'][$k]) && is_array($in['k'][$k]) ? $in['k'][$k] : array();
 		$out['k'][$k] = array('on' => (int) !empty($c['on']), 'to' => array_values(array_filter(array_map('intval', (array) ($c['to'] ?? array())), function ($u) use ($uids) { return isset($uids[$u]); })),
-			'b' => (int) !empty($c['b']), 'p' => (int) !empty($c['p']), 'u' => (int) !empty($c['u']), 'chan' => in_array($c['chan'] ?? '', array('', 'setup', 'notif', 'akos'), true) ? (string) $c['chan'] : '', 'ev' => (int) !empty($c['ev']));
+			'b' => (int) !empty($c['b']), 'p' => (int) !empty($c['p']), 'u' => (int) !empty($c['u']), 'chan' => in_array($c['chan'] ?? '', array('', 'setup', 'notif', 'akos', 'own'), true) ? (string) $c['chan'] : '', 'ev' => (int) !empty($c['ev']));
 	}
 	$q = isset($in['quiet']) && is_array($in['quiet']) ? $in['quiet'] : array();
 	$out['quiet'] = array('on' => (int) !empty($q['on']), 'from' => preg_match('/^\d{2}:\d{2}$/', $q['from'] ?? '') ? $q['from'] : '23:00', 'to' => preg_match('/^\d{2}:\d{2}$/', $q['to'] ?? '') ? $q['to'] : '07:00');
 	update_option('cp_bn', $out, false);
 	/* Ákos privát webhookja: csak ha megadták (üres = marad, „-” = törlés) */
 	$hk = trim((string) ($in['hook_akos'] ?? ''));
+	foreach (cp_bn_kinds() as $k => $x) { $ho = trim((string) ($in['k'][$k]['hook'] ?? '')); if ($ho === '-') { delete_option('cp_bn_hook_' . $k); } elseif ($ho !== '' && preg_match('#^https://api\.pumble\.com/[\w/\-]+$#', $ho)) { update_option('cp_bn_hook_' . $k, $ho, false); } }
 	if ($hk === '-') { delete_option('cp_bn_hook_akos'); } elseif ($hk !== '' && preg_match('#^https://api\.pumble\.com/[\w/\-]+$#', $hk)) { update_option('cp_bn_hook_akos', $hk, false); }
 	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'bn', 'Szelfigép-értesítések mentve', '', ''); }
 	return 'Szelfigép-értesítések mentve.';
