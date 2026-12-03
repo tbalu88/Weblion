@@ -49,7 +49,7 @@
 	/* v2.9.145: #naplo:elemzes = Elemzés */
 	const auUrl = m => m === 'use' ? '#naplo:hasznalat' : m === 'an' ? '#naplo:elemzes' : m === 'srv' ? '#naplo:szerver' : m === 'gep' ? '#naplo:szelfigepek' : '#naplo';
 	function auHash() { const m = /^#naplo(?::(hasznalat|elemzes|szerver|szelfigepek))?$/.exec(location.hash); return m ? (m[1] === 'hasznalat' ? 'use' : m[1] === 'elemzes' ? 'an' : m[1] === 'szerver' ? 'srv' : m[1] === 'szelfigepek' ? 'gep' : 'log') : null; }
-	const segH = () => C.au.full === false ? '' : '<nav class="crm-seg au-seg" aria-label="Nézet"><a href="#naplo" data-mode="log"' + (S.mode !== 'use' && S.mode !== 'an' && S.mode !== 'srv' && S.mode !== 'gep' ? ' class="on" aria-current="page"' : '') + '>Műveletek</a><a href="#naplo:hasznalat" data-mode="use"' + (S.mode === 'use' ? ' class="on" aria-current="page"' : '') + '>Panelhasználat</a><a href="#naplo:elemzes" data-mode="an"' + (S.mode === 'an' ? ' class="on" aria-current="page"' : '') + '>Elemzés</a><a href="#naplo:szerver" data-mode="srv"' + (S.mode === 'srv' ? ' class="on" aria-current="page"' : '') + '>Szerver</a><a href="#naplo:szelfigepek" data-mode="gep"' + (S.mode === 'gep' ? ' class="on" aria-current="page"' : '') + '>Szelfigépek</a></nav>';
+	const segH = () => C.au.full === false ? '' : '<nav class="crm-seg au-seg" aria-label="Nézet"><a href="#naplo" data-mode="log"' + (S.mode !== 'use' && S.mode !== 'an' && S.mode !== 'srv' && S.mode !== 'gep' ? ' class="on" aria-current="page"' : '') + '>Műveletek</a><a href="#naplo:hasznalat" data-mode="use"' + (S.mode === 'use' ? ' class="on" aria-current="page"' : '') + '>Panelhasználat</a><a href="#naplo:elemzes" data-mode="an"' + (S.mode === 'an' ? ' class="on" aria-current="page"' : '') + '>Elemzés</a><a href="#naplo:szerver" data-mode="srv"' + (S.mode === 'srv' ? ' class="on" aria-current="page"' : '') + '>Szerver</a></nav>';
 	function nav(mode) {
 		S.mode = mode;
 		try { localStorage.setItem('cpx_au_mode', mode); } catch (e) { /* privát mód */ }
@@ -68,7 +68,9 @@
 		S.main = main;
 		const h = S.force || auHash(); S.force = null;
 		if (h) S.mode = h;
-		if (C.au.full === false) S.mode = 'gep'; /* v2.9.404: csak „Szelfigép-naplók” joga van – csak ez a nézet */
+		/* 2026-12-03: a Szelfigépek önálló menüpont (Eszközök) – a régi #naplo:szelfigepek link oda visz */
+		if (h === 'gep' || C.au.full === false) { if (window.CPXGo) { history.replaceState(history.state, '', '#szelfigepek'); window.CPXGo('szelfigepek'); return; } }
+		if (S.mode === 'gep') S.mode = 'log'; /* v2.9.404: csak „Szelfigép-naplók” joga van – csak ez a nézet */
 		if (!S.mode) { try { S.mode = localStorage.getItem('cpx_au_mode') || 'log'; } catch (e) { S.mode = 'log'; } }
 		if (location.hash !== auUrl(S.mode) && /^#naplo(:|$)/.test(location.hash || '#naplo')) history.replaceState(history.state, '', auUrl(S.mode));
 		if (S.mode === 'use') { useView(main); return; }
@@ -204,7 +206,7 @@
 	/* v2.9.408: gépenkénti nézet – minden gép egy sáv (állapot, gombok), lenyitva az eseményei (az ismétlődők összevonva) és a teljes napló.
 	   10+ gépnél is követhető: elöl a futó, majd a hibás gépek. */
 	function gView(main) {
-		main.innerHTML = '<div class="au gp"><div class="au-head"><div class="au-ht"><h2>' + (C.au.full === false ? 'Szelfigép-naplók' : 'Napló') + '</h2>' + segH() + '</div><p>A szelfigépek (Crazy Booth) maguktól küldik a naplójukat: indításkor, minden hibánál (kamera, panelkapcsolat, rendezvénylista, nyomtatás) és ha itt bekéred. Gépenként lenyitható; 14 napig őrizzük.</p></div>' +
+		main.innerHTML = '<div class="au gp"><div class="au-head"><div class="au-ht"><h2>Szelfigépek</h2></div><p>A szelfigépek (Crazy Booth) maguktól küldik a naplójukat: indításkor, minden hibánál (kamera, panelkapcsolat, rendezvénylista, nyomtatás) és ha itt bekéred. Gépenként lenyitható; 14 napig őrizzük.</p></div>' +
 			'<div class="au-f"><span class="gp-sum" data-gsum></span><button type="button" class="cpx-btn ghost sm" data-gall>Mind lenyit</button><button type="button" class="cpx-btn ghost sm" data-gre>↻ Frissítés</button></div><div class="gp-devs"><div class="cpx-muted">Betöltés…</div></div><h3 class="gp-h">Naplók gépenként</h3><div class="gp-list"></div></div>';
 		bindSeg(main);
 		main.querySelector('[data-gre]').addEventListener('click', () => gLoad());
@@ -544,7 +546,9 @@
 	async function refresh() { if (S.main && S.main.isConnected) { if (S.mode === 'gep') await gLoad(); else if (S.mode === 'an') await anLoad(true); else if (S.mode === 'use') await useLoad(); else await load(); } }
 	/* értesítésből vagy linkből: „naplo:hasznalat” */
 	function deep(arg) { if (String(arg || '') === 'hasznalat') nav('use'); if (String(arg || '') === 'elemzes') nav('an'); }
-	window.CPAudit = { view, status, refresh, deep };
+	/* 2026-12-03: önálló Szelfigépek menüpont */
+	function gep(main) { S.main = main; S.mode = 'gep'; gView(main); }
+	window.CPAudit = { view, status, refresh, deep, gep };
 
 	const css = document.createElement('style');
 	css.textContent = '.au{max-width:1100px}.au-head h2{margin:0 0 4px;font:800 20px "Plus Jakarta Sans",sans-serif}.au-head p{margin:0 0 10px;font-size:13.5px;color:var(--ink)}' +

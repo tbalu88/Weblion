@@ -177,6 +177,19 @@ function cp_set_ajax_admin() {
 			if (is_wp_error($r)) { cp_el_err($r->get_error_message()); }
 			$msg = $r;
 			break;
+		case 'menu': /* 2026-12-03: a panel menüje (sorrend, csoportok, almenük) – mindenkinek; üres = alapértelmezett */
+			$in = json_decode((string) $p('menu', '[]'), true); $out = array(); $tid = function ($x) { return preg_match('/^[a-z0-9_]{1,30}$/', (string) $x) ? (string) $x : ''; };
+			$lab = function ($x) { return mb_substr(trim(sanitize_text_field((string) $x)), 0, 40); };
+			foreach (is_array($in) ? array_slice($in, 0, 80) : array() as $e) {
+				if (!is_array($e)) { continue; }
+				if (($e['t'] ?? '') === 'grp') { $it = array(); foreach (array_slice((array) ($e['items'] ?? array()), 0, 60) as $x) { if (is_array($x) && $tid($x['id'] ?? '') !== '') { $it[] = array('t' => 'tab', 'id' => $tid($x['id']), 'label' => $lab($x['label'] ?? '')); } }
+					$out[] = array('t' => 'grp', 'id' => $tid($e['id'] ?? '') !== '' ? $tid($e['id']) : 'g' . count($out), 'label' => $lab($e['label'] ?? '') !== '' ? $lab($e['label']) : 'Csoport', 'items' => $it); }
+				elseif ($tid($e['id'] ?? '') !== '') { $out[] = array('t' => 'tab', 'id' => $tid($e['id']), 'label' => $lab($e['label'] ?? '')); }
+			}
+			if ($out) { update_option('cp_panel_menu', $out, false); $msg = 'Menü mentve – mindenkinél az új menü látszik (oldalfrissítés után).'; }
+			else { delete_option('cp_panel_menu'); $msg = 'Visszaállítva az alapértelmezett menü.'; }
+			if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'menu', 'Panelmenü módosítva', '', ''); }
+			break;
 		case 'bn': /* v2.9.433: Szelfigép-értesítések */
 			if (!function_exists('cp_bn_settings_save')) { cp_el_err('Nem érhető el.'); }
 			$msg = cp_bn_settings_save(json_decode((string) $p('cfg', '{}'), true));

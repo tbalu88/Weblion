@@ -26,7 +26,7 @@
 	/* v1.79: csoportosítva; az „x:” kezdetűek a WordPress-adminból áthozott oldalak (közös mezőleírásból, settings-x.php) */
 	const SECS = [['me', 'Saját beállításaim', 0], ['-', 'Csapat', 1], ['users', 'Felhasználók', 1], ['vis', 'Láthatóság', 1], ['notif', 'Értesítések', 1], ['bn', 'Szelfigép-értesítések', 1],
 		['-', 'Kapcsolatok', 1], ['x:crm', 'Salesmate-kapcsolat', 1], ['panel', 'Salesmate-be írás, hátterek', 1], ['mail', 'Levelezés', 1], ['x:mailimp', 'Postafiók', 1], ['x:gcal', 'Google Naptár', 1], ['x:gdrive', 'Google Drive mentés', 1], ['ai', 'AI', 1], ['x:leadhook', 'Új deal értesítés (Pumble)', 1], ['x:aiuse', 'AI-használat (tokenek)', 1], ['x:bil_KFT', 'Számlázás – Kft.', 1], ['x:bil_EV', 'Számlázás – E.V.', 1],
-		['-', 'Működés', 1], ['x:core', 'Kapacitás, szakaszok', 1], ['x:dp', 'Dinamikus árazás', 1], ['rot', 'Rohadás', 1], ['x:el', 'Kezelői elszámolás', 1], ['x:wl', 'Munkanapló', 1], ['x:portal', 'Ügyfélportál', 1], ['ct', 'Szerződésmodulok', 1], ['cut', 'Átállás', 1],
+		['-', 'Működés', 1], ['menu', 'Menü', 1], ['x:core', 'Kapacitás, szakaszok', 1], ['x:dp', 'Dinamikus árazás', 1], ['rot', 'Rohadás', 1], ['x:el', 'Kezelői elszámolás', 1], ['x:wl', 'Munkanapló', 1], ['x:portal', 'Ügyfélportál', 1], ['ct', 'Szerződésmodulok', 1], ['cut', 'Átállás', 1],
 		['-', 'Statisztika', 1], ['x:stat', 'Statisztikák', 1], ['x:digest', 'Összesítők', 1], ['wp', 'Tartalék: WordPress', 1]];
 	const secret = (name, has, ph) => '<input type="password" data-k="' + name + '" autocomplete="new-password" placeholder="' + esc(has ? 'beállítva – csak cseréhez írd be az újat' : ph) + '">' + (has ? '<label class="cs-chk"><input type="checkbox" data-k="' + name + '_clear"> törlés</label>' : '');
 	const sw = (k, on, label) => '<label class="cs-sw"><input type="checkbox" data-k="' + k + '"' + (on ? ' checked' : '') + '><span></span>' + label + '</label>';
@@ -45,7 +45,7 @@
 		S.main.querySelectorAll('[data-sec]').forEach(b => b.addEventListener('click', () => { S.sec = b.dataset.sec; try { localStorage.setItem('cpx_set_sec', S.sec); } catch (e) { /* privát mód */ } draw(); }));
 		const box = S.main.querySelector('[data-body]');
 		if (S.sec.indexOf('x:') === 0) { secX(box, S.sec.slice(2)); return; }
-		({ me: secMe, rot: secRot, users: secUsers, vis: secVis, notif: secNotif, bn: secBn, mail: secMail, ai: secAi, panel: secPanel, cut: secCut, ct: secCt, wp: secWp })[S.sec](box, d);
+		({ me: secMe, rot: secRot, users: secUsers, vis: secVis, notif: secNotif, bn: secBn, menu: secMenu, mail: secMail, ai: secAi, panel: secPanel, cut: secCut, ct: secCt, wp: secWp })[S.sec](box, d);
 	}
 	/* mentés: a válasz friss adataival újrarajzol; a meghívó-linket megmutatja */
 	async function save(btn, action, params, after) {
@@ -270,6 +270,78 @@
 			save(e.currentTarget, 'cp_set_admin', { sec: 'bn', cfg: JSON.stringify(o) });
 		});
 	}
+	/* ------------------------------------------------------------ menü (2026-12-03): sorrend, csoportok (almenük) fogd-és-viddel – mindenkinek */
+	function secMenu(box) {
+		const M = window.CPXMenu && window.CPXMenu.model(); if (!M) { box.innerHTML = '<h2>Menü</h2><div class="cpx-empty">Nem érhető el – töltsd újra az oldalt.</div>'; return; }
+		let T = JSON.parse(JSON.stringify(M.tree)); const K = M.known, nm = id => K.get(id) || id;
+		const ar = (a, d) => '<button type="button" class="mn-b" data-mv="' + a + '" title="' + d + '" aria-label="' + d + '">' + ({ up: '↑', dn: '↓', in: '→', out: '←', del: '✕' })[a] + '</button>';
+		const row = (it, gi) => '<li class="mn-i" draggable="true" data-id="' + esc(it.id) + '"><span class="mn-h" aria-hidden="true">⠿</span><input class="mn-in" value="' + esc(it.label || '') + '" placeholder="' + esc(nm(it.id)) + '" aria-label="' + esc(nm(it.id)) + ' – felirat"><small>' + esc(nm(it.id)) + '</small>' + ar('up', 'Feljebb') + ar('dn', 'Lejjebb') + (gi < 0 ? ar('in', 'Az előző csoportba') : ar('out', 'Ki a csoportból')) + '</li>';
+		function draw() {
+			box.querySelector('[data-mn]').innerHTML = T.map((e, i) => e.t === 'grp'
+				? '<li class="mn-g" draggable="true" data-g="' + i + '"><div class="mn-gh"><span class="mn-h" aria-hidden="true">⠿</span><span class="mn-f" aria-hidden="true">▸</span><input class="mn-in mn-gl" value="' + esc(e.label) + '" aria-label="Csoport neve">' + ar('up', 'Feljebb') + ar('dn', 'Lejjebb') + ar('del', 'Csoport törlése (a menüpontjai kikerülnek)') + '</div><ul class="mn-sub" data-sub="' + i + '">' + (e.items.length ? e.items.map(x => row(x, i)).join('') : '<li class="mn-empty">Húzz ide menüpontot</li>') + '</ul></li>'
+				: row(e, -1)).join('');
+		}
+		box.innerHTML = '<h2>Menü</h2><p class="cs-note">A bal oldali menü sorrendje és csoportjai – a WordPress menüszerkesztőjéhez hasonlóan. Húzd a sorokat a ⠿ fogónál: máshová, egy csoportba (almenü) vagy onnan ki. A nyilakkal húzás nélkül is mozgathatsz. A felirat átírható (üresen az eredeti marad). Mindenkinél ez a menü látszik; amit valaki nem láthat (jogosultság), az nála kimarad.</p>' +
+			'<div class="cs-card"><ul class="mn" data-mn></ul><div class="cs-row" style="margin-top:10px"><button type="button" class="cpx-btn ghost sm" data-mng>+ Új csoport</button></div></div>' +
+			'<div class="cs-bar"><button type="button" class="cpx-btn" data-save>Mentés</button><button type="button" class="cpx-btn ghost" data-mnr>Alapértelmezett visszaállítása</button></div>';
+		const L = box.querySelector('[data-mn]');
+		draw();
+		/* a sor helye: [csoport-index vagy -1, index] */
+		const where = li => { const sub = li.parentElement.closest('[data-sub]'); const list = li.parentElement; const idx = [...list.children].filter(x => !x.classList.contains('mn-empty')).indexOf(li); return sub ? [Number(sub.dataset.sub), idx] : [-1, [...L.children].indexOf(li)]; };
+		/* feliratok beolvasása a mozgatás előtt (a rajzolás felülírja) */
+		const sync = () => { L.querySelectorAll('li.mn-i').forEach(li => { const [g, i] = where(li); const it = (g < 0 ? T : T[g].items)[i]; if (it) it.label = li.querySelector('.mn-in').value.trim(); }); L.querySelectorAll('li.mn-g').forEach(li => { const g = T[Number(li.dataset.g)]; if (g) g.label = li.querySelector('.mn-gl').value.trim() || 'Csoport'; }); };
+		L.addEventListener('click', e => {
+			const b = e.target.closest('[data-mv]'); if (!b) return; sync();
+			const li = b.closest('li'), mv = b.dataset.mv;
+			if (li.classList.contains('mn-g')) {
+				const i = Number(li.dataset.g);
+				if (mv === 'del') { const g = T.splice(i, 1)[0]; T.splice(i, 0, ...g.items); }
+				else { const j = mv === 'up' ? i - 1 : i + 1; if (j >= 0 && j < T.length) { const g = T.splice(i, 1)[0]; T.splice(j, 0, g); } }
+				draw(); return;
+			}
+			const [g, i] = where(li), arr = g < 0 ? T : T[g].items;
+			if (mv === 'up' && i > 0) { arr.splice(i - 1, 0, arr.splice(i, 1)[0]); }
+			else if (mv === 'dn' && i < arr.length - 1) { arr.splice(i + 1, 0, arr.splice(i, 1)[0]); }
+			else if (mv === 'in') { let k = i - 1; while (k >= 0 && T[k].t !== 'grp') k--; if (k >= 0) T[k].items.push(T.splice(i, 1)[0]); }
+			else if (mv === 'out') { const it = T[g].items.splice(i, 1)[0]; T.splice(g + 1, 0, it); }
+			draw();
+		});
+		/* fogd és vidd */
+		let D = null, mark = null;
+		const clr = () => { if (mark) { mark.classList.remove('mn-before', 'mn-after', 'mn-into'); mark = null; } };
+		L.addEventListener('dragstart', e => { const li = e.target.closest('li.mn-i, li.mn-g'); if (!li) return; sync(); D = li.classList.contains('mn-g') ? { g: Number(li.dataset.g) } : { at: where(li) }; li.classList.add('mn-drag'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'm'); } catch (x) { /* */ } });
+		L.addEventListener('dragend', () => { D = null; clr(); L.querySelectorAll('.mn-drag').forEach(x => x.classList.remove('mn-drag')); });
+		const target = e => {
+			const sub = e.target.closest('[data-sub]'), li = e.target.closest('li.mn-i, li.mn-g, li.mn-empty');
+			if (!li) return null;
+			if (li.classList.contains('mn-empty')) return { el: li, into: Number(sub.dataset.sub) };
+			const r = li.getBoundingClientRect(), y = e.clientY - r.top;
+			if (li.classList.contains('mn-g')) { const h = li.querySelector('.mn-gh').getBoundingClientRect(); if (D && D.at && e.clientY < h.bottom && y > h.height * 0.25 && y < h.height * 0.75) return { el: li, into: Number(li.dataset.g), end: 1 }; return { el: li, top: Number(li.dataset.g), after: y > h.height / 2 }; }
+			const [g, i] = where(li); return { el: li, at: [g, i], after: y > r.height / 2 };
+		};
+		L.addEventListener('dragover', e => {
+			if (!D) return; const t = target(e); if (!t) return; e.preventDefault(); clr(); mark = t.el;
+			t.el.classList.add(t.into != null ? 'mn-into' : t.after ? 'mn-after' : 'mn-before');
+		});
+		L.addEventListener('drop', e => {
+			if (!D) return; e.preventDefault(); const t = target(e); clr(); if (!t) return;
+			/* a cél a szomszédos elemhez viszonyítva (nem sorszámmal – a kivétel elcsúsztatná) */
+			const it = D.g != null ? T[D.g] : (D.at[0] < 0 ? T : T[D.at[0]].items)[D.at[1]];
+			const src = D.g != null || D.at[0] < 0 ? T : T[D.at[0]].items;
+			let arr, ref = null, after = false;
+			if (t.into != null) { arr = T[t.into].items; }
+			else if (t.top != null) { arr = T; ref = T[t.top]; after = t.after; }
+			else { arr = t.at[0] < 0 ? T : T[t.at[0]].items; ref = arr[t.at[1]]; after = t.after; }
+			if (D.g != null && arr !== T) { ref = T[t.into != null ? t.into : t.at[0]]; arr = T; after = true; } /* csoport csak a főszintre */
+			if (ref === it || (D.g != null && t.into === D.g)) { D = null; draw(); return; }
+			src.splice(src.indexOf(it), 1);
+			arr.splice(ref ? arr.indexOf(ref) + (after ? 1 : 0) : arr.length, 0, it);
+			D = null; draw();
+		});
+		box.querySelector('[data-mng]').addEventListener('click', () => { sync(); const n = T.filter(e => e.t === 'grp').length + 1; T.push({ t: 'grp', id: 'g' + Date.now().toString(36), label: 'Új csoport ' + n, items: [] }); draw(); });
+		box.querySelector('[data-mnr]').addEventListener('click', e => { if (!window.confirm('Visszaállítod az alapértelmezett menüt? A saját sorrend és csoportok elvesznek.')) return; save(e.currentTarget, 'cp_set_admin', { sec: 'menu', menu: '[]' }, () => location.reload()); });
+		box.querySelector('[data-save]').addEventListener('click', e => { sync(); save(e.currentTarget, 'cp_set_admin', { sec: 'menu', menu: JSON.stringify(T) }, () => setTimeout(() => location.reload(), 600)); });
+	}
 	/* ------------------------------------------------------------ levelezés */
 	function secMail(box, d) {
 		const m = d.mail, s = m.send || {};
@@ -447,6 +519,7 @@
 		'.cs-cut{width:100%;border-collapse:collapse;font-size:13px}.cs-cut th{text-align:left;font:700 11.5px Inter,sans-serif;color:#656973;text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid #EEEAE4}.cs-cut td{padding:9px 8px;border-bottom:1px solid #F2EFEA;vertical-align:top}.cs-cut td small{display:block;color:#656973;font-size:12px;margin-top:2px}.cs-ok{color:#2F7D4F;font-weight:600}.cs-bad{color:#C0392B;font-weight:600}.cs-rr{display:flex;flex-wrap:wrap}.cs-code{width:100%;font:12px ui-monospace,monospace}' +
 		'.cs-cutl{list-style:none;margin:0;padding:0}.cs-cutl li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid #F2EFEA}.cs-cutl b{font-size:13.5px}.cs-cutl small{display:block;color:#656973;font-size:12px}.cs-cutl pre{white-space:pre-wrap;font:12px Inter,sans-serif;color:#7A3B2E;background:#FFF4F1;border-radius:6px;padding:4px 8px;margin:4px 0 0}.cs-st{flex:none;font:700 11.5px Inter,sans-serif;border-radius:6px;padding:2px 8px;background:#F1EDE7;color:#656973;min-width:64px;text-align:center}.cs-st.ok{background:#EEF6F0;color:#2F7D4F}.cs-st.bad{background:#FDECEA;color:#C0392B}' +
 		'@media (max-width:760px){.cs-cut thead{display:none}.cs-cut,.cs-cut tbody,.cs-cut tr,.cs-cut td{display:block;width:100%}.cs-cut tr{border-bottom:1px solid #EEEAE4;padding:6px 0}.cs-cut td{border:0;padding:3px 0}}' +
+		'.mn{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}.mn li{list-style:none}.mn-i,.mn-gh{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid #E6E3DE;border-radius:10px;background:#fff}.mn-g{border:1px solid #E6E3DE;border-radius:12px;background:#F7F5F2;padding:6px}.mn-gh{border:0;background:transparent;padding:2px 2px 6px}.mn-sub{list-style:none;margin:0 0 0 22px;padding:0;display:flex;flex-direction:column;gap:4px;min-height:34px}.mn-empty{padding:8px 10px;border:1.5px dashed #D8D0C5;border-radius:10px;color:#8A8478;font-size:13px}.mn-h{cursor:grab;color:#8A8478;font-size:16px;user-select:none}.mn-f{color:#8A8478}.mn-in{flex:1;min-width:0;border:1px solid transparent;border-radius:8px;padding:5px 8px;font:inherit;background:transparent}.mn-in:hover,.mn-in:focus{border-color:#D8D0C5;background:#fff;outline:none}.mn-gl{font-weight:700}.mn-i small{color:#8A8478;font-size:12px;white-space:nowrap}.mn-b{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#5B6275;cursor:pointer;font-size:14px}.mn-b:hover{background:#EFEBE5}.mn-drag{opacity:.4}.mn-before{box-shadow:0 -3px 0 #E8894A}.mn-after{box-shadow:0 3px 0 #E8894A}.mn-into{outline:2px solid #E8894A;outline-offset:2px}' +
 		'.cs-card{background:#fff;border:1px solid #E6E3DE;border-radius:12px;padding:14px 16px;margin:12px 0}.cs-note{font-size:13px;color:#4A4F5A;margin:0 0 10px;max-width:820px}.cs-muted{color:#656973;font-size:12.5px}.cs-warn{background:#FFF7E0;color:#7F5F01;border-radius:8px;padding:6px 10px;font-size:13px}' +
 		'.cs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 14px;margin:6px 0 10px}.cs-grid label,.cs-lbl{display:flex;flex-direction:column;gap:3px;font:600 12px Inter,sans-serif;color:#656973;margin-top:6px;min-width:0}.cs-grid label input,.cs-grid label select{width:100%}' +
 		'.cs input[type=text],.cs input[type=email],.cs input[type=number],.cs input[type=password],.cs select,.cs textarea{border:1px solid #E6E3DE;border-radius:8px;padding:7px 9px;font:13.5px Inter,sans-serif;background:#fff;color:#141C33;box-sizing:border-box;max-width:100%}.cs textarea{width:100%;resize:vertical}.cs input[type=password]{width:min(560px,100%)}.cs input:disabled{background:#F6F4F0;color:#656973}' +

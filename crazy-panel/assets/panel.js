@@ -51,10 +51,10 @@
   };
   /* kezdőoldal: a Statisztikák fül (ha a modul be van kapcsolva) */
   /* v1.37: felhasználónként beállítható, mely fülek és eszközök látszanak (C.tabs: az engedélyezettek) */
-  const CAN = id => (id === 'logisztika' ? !!C.logi : id === 'galeriak' ? !!C.gal : id === 'raktar' ? !!C.wh : id === 'aikredit' ? !!C.aic : id === 'sugo' ? !!(C.sup && C.sup.on) : (!Array.isArray(C.tabs) || C.tabs.includes(id))) || (id === 'naplo' && !!(C.au && C.au.on)) || (id === 'beallitasok' && !!(C.set && C.set.on)) || id === 'ertesitesek';
+  const CAN = id => (id === 'logisztika' ? !!C.logi : id === 'galeriak' ? !!C.gal : id === 'raktar' ? !!C.wh : id === 'aikredit' ? !!C.aic : id === 'sugo' ? !!(C.sup && C.sup.on) : (!Array.isArray(C.tabs) || C.tabs.includes(id))) || (id === 'naplo' && !!(C.au && C.au.on && C.au.full !== false)) || (id === 'szelfigepek' && !!(C.au && C.au.on)) || (id === 'beallitasok' && !!(C.set && C.set.on)) || id === 'ertesitesek';
   const HOME = C.dash && C.dash.on && CAN('kezdolap') ? 'kezdolap' : C.st && C.st.on ? 'stat' : (CAN('naptar') ? 'naptar' : ((C.tabs || [])[0] || 'naptar'));
   /* v1.28: a Statisztikák csak az admin fióknak (az irodai fióknál C.st.on hamis) */
-  if (!['naptar', 'kovetes', 'hatterek', 'hatterkat', 'beallitasok', 'ellenorzes', 'munkalap', 'elszamolas', 'tarca', 'sablon'].concat(C.st && C.st.on ? ['stat'] : [], C.crm && C.crm.on ? ['deals', 'kapcsolatok'] : [], C.mail && C.mail.on ? ['mail'] : [], C.kb && C.kb.on ? ['feladatok'] : [], C.fl && C.fl.on ? ['flows'] : [], C.au && C.au.on ? ['naplo'] : [], C.dash && C.dash.on ? ['kezdolap'] : [], C.gcal && C.gcal.on ? ['gnaptar'] : [], C.wl && C.wl.on ? ['munkanaplo'] : [], C.kz && C.kz.on ? ['kezelok'] : [], C.nt && C.nt.on ? ['ertesitesek'] : [], C.gal ? ['galeriak'] : [], C.wh ? ['raktar'] : [], C.aic ? ['aikredit'] : [], C.sup && C.sup.on ? ['sugo'] : []).filter(CAN).includes(S.tab)) S.tab = HOME;
+  if (!['naptar', 'kovetes', 'hatterek', 'hatterkat', 'beallitasok', 'ellenorzes', 'munkalap', 'elszamolas', 'tarca', 'sablon'].concat(C.st && C.st.on ? ['stat'] : [], C.crm && C.crm.on ? ['deals', 'kapcsolatok'] : [], C.mail && C.mail.on ? ['mail'] : [], C.kb && C.kb.on ? ['feladatok'] : [], C.fl && C.fl.on ? ['flows'] : [], C.au && C.au.on ? ['naplo', 'szelfigepek'] : [], C.dash && C.dash.on ? ['kezdolap'] : [], C.gcal && C.gcal.on ? ['gnaptar'] : [], C.wl && C.wl.on ? ['munkanaplo'] : [], C.kz && C.kz.on ? ['kezelok'] : [], C.nt && C.nt.on ? ['ertesitesek'] : [], C.gal ? ['galeriak'] : [], C.wh ? ['raktar'] : [], C.aic ? ['aikredit'] : [], C.sup && C.sup.on ? ['sugo'] : []).filter(CAN).includes(S.tab)) S.tab = HOME;
   const d0 = new Date();
   /* v2.9.378: mindig az aktuális hónap nyílik meg (korábban okt–dec között alapból a december) */
 
@@ -152,10 +152,7 @@
   /* ------------------------------------------------------------ shell */
   function shell() {
     app.innerHTML = '';
-    const DEALS = (C.crm && C.crm.on ? tabBtn('deals', 'Deal-ek') + tabBtn('kapcsolatok', 'Kapcsolatok') : '') + (C.mail && C.mail.on ? tabBtn('mail', 'Levelezés') : '') + (C.kb && C.kb.on ? tabBtn('feladatok', 'Feladatok') : '');
-    const TOOLS = (C.wl && C.wl.on ? [['munkanaplo', 'Munkanapló']] : []).concat((C.logi ? [['logisztika', 'Logisztika']] : []).concat([['munkalap', 'Napi munkalap'], ['ellenorzes', 'Gyors ellenőrzés'], ['sablon', 'Sablonkészítő'], ['hatterkat', 'Háttérkatalógus']], C.aic ? [['aikredit', 'AI-kredit']] : []).concat(C.fl && C.fl.on ? [['flows', 'Automatizmusok']] : [], C.au && C.au.on ? [['naplo', 'Napló']] : [])).filter(t => CAN(t[0]));
-    let toolsOpen = TOOLS.some(t => t[0] === S.tab);
-    try { if (localStorage.getItem('cpx_tools') === '1') toolsOpen = true; } catch (e) { /* privát mód */ }
+    const MN = menuModel();
     app.classList.add('cpx-shell');
     try { if (localStorage.getItem('cpx_mini') === '1') app.classList.add('cpx-mini'); } catch (e) { /* privát mód */ }
     const top = el('header', { class: 'cpx-top' });
@@ -164,12 +161,7 @@
       '<span class="cpx-cur" id="cpx-cur"></span>' +
       '<button class="cpx-burger" id="cpx-burger" type="button" aria-label="Menü" aria-expanded="false" aria-controls="cpx-menu"><span></span><span></span><span></span></button>' +
       '<div class="cpx-menu" id="cpx-menu">' +
-      '<nav class="cpx-tabs">' + (C.dash && C.dash.on ? tabBtn('kezdolap', 'Kezdőlap') : '') +
-      (HOME === 'stat' ? tabBtn('stat', 'Statisztikák') + DEALS : '') + (C.gcal && C.gcal.on ? tabBtn('gnaptar', 'Naptár') : '') + tabBtn('naptar', 'Kapacitás') + (HOME === 'stat' ? '' : DEALS) + tabBtn('kovetes', 'Követés') + tabBtn('hatterek', 'Hátterek') + (C.gal ? tabBtn('galeriak', 'Galériák') : '') + (C.wh ? tabBtn('raktar', 'Raktár') : '') + tabBtn('elszamolas', 'Elszámolás') + (C.kz && C.kz.on ? tabBtn('kezelok', 'Kezelők') : '') + tabBtn('tarca', 'Tárca') + (HOME === 'stat' || !(C.st && C.st.on) ? '' : tabBtn('stat', 'Statisztikák')) +
-      /* v1.29: Eszközök (lenyitható csoport) */
-      (!TOOLS.length ? '' : '<div class="cpx-grp' + (toolsOpen ? ' open' : '') + '" id="cpx-tools"><button type="button" class="cpx-grp-h" aria-expanded="' + (toolsOpen ? 'true' : 'false') + '" title="Eszközök">' + ico('tools') + '<span>Eszközök</span><svg class="cpx-ico cpx-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><div class="cpx-grp-b">' + TOOLS.map(t => tabBtn(t[0], t[1])).join('') + '</div></div>') +
-      (C.set && C.set.on ? tabBtn('beallitasok', C.set.full ? 'Beállítások' : 'Saját beállítások') : '') +
-      (C.sup && C.sup.on ? tabBtn('sugo', 'Segítség') : '') + /* v2.9.312: AI-segítség */
+      '<nav class="cpx-tabs">' + menuHtml(MN) +
       '</nav><div class="cpx-top-r"><span class="cpx-status" id="cpx-status"></span>' +
       '<button type="button" class="cpx-theme" id="cpx-theme" role="switch" aria-checked="' + (document.documentElement.getAttribute('data-theme') === 'dark') + '" title="Éjszakai mód be / ki"><span class="cpx-tg"><svg class="tg-s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="tg-m" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><i></i></span><span>Éjszakai mód</span></button>' +
       '<button class="cpx-btn ghost" id="cpx-refresh" title="Frissítés a Salesmate-ből">' + ico('refresh') + '<span>Frissítés</span></button>' +
@@ -186,11 +178,11 @@
     const main = el('main', { class: 'cpx-main', id: 'cpx-main' });
     app.appendChild(main);
     top.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => go(b.dataset.tab)));
-    if (top.querySelector('.cpx-grp-h')) top.querySelector('.cpx-grp-h').addEventListener('click', () => {
-      const g = top.querySelector('#cpx-tools'), on = g.classList.toggle('open');
-      g.querySelector('.cpx-grp-h').setAttribute('aria-expanded', on ? 'true' : 'false');
-      try { localStorage.setItem('cpx_tools', on ? '1' : '0'); } catch (e) { /* privát mód */ }
-    });
+    top.querySelectorAll('.cpx-grp-h').forEach(h => h.addEventListener('click', () => {
+      const g = h.parentElement, on = g.classList.toggle('open');
+      h.setAttribute('aria-expanded', on ? 'true' : 'false');
+      try { localStorage.setItem('cpx_grp_' + g.dataset.grp, on ? '1' : '0'); } catch (e) { /* privát mód */ }
+    }));
     top.querySelector('#cpx-refresh').addEventListener('click', () => { menu(false); refresh(); });
     top.querySelector('#cpx-theme').addEventListener('click', e => {
       const dark = document.documentElement.getAttribute('data-theme') !== 'dark';
@@ -261,10 +253,66 @@
     hatterkat: '<rect x="2.5" y="5" width="8.5" height="14" rx="1.5"/><rect x="13" y="5" width="8.5" height="14" rx="1.5"/><path d="M9 12h6M13 10l2 2-2 2"/>',
     beallitasok: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     naplo: '<path d="M6 3h10l3 3v15H6z"/><path d="M9 9h7M9 13h7M9 17h4"/>',
+    szelfigepek: '<rect x="5" y="3" width="14" height="11" rx="2"/><circle cx="12" cy="8.5" r="2.6"/><path d="M12 14v4M8 21h8M10 18h4"/>',
+    folder: '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
     flows: '<path d="M4 6h6v4H4zM14 14h6v4h-6zM7 10v4a2 2 0 0 0 2 2h5M17 14V10a2 2 0 0 0-2-2h-5"/>',
     feladatok: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16M5.5 8h2M11.5 8h2M17.5 8h2M5.5 11h2M11.5 11h2"/>',
     tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3.5 17.5a2.1 2.1 0 0 0 3 3l5.8-5.8a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.3-.6-.6-2.3z"/>'
   };
+  /* 2026-12-03: szerkeszthető menü (Beállítások → Menü). Szerkezet: [{t:'tab', id, label?} | {t:'grp', id, label, items:[{t:'tab', id, label?}]}]
+     A mentett menü (C.menu) sorrendje és csoportjai; ami benne nincs (új funkció), a végére kerül. Láthatóság: a jogosultság (CAN) dönt. */
+  function menuItems() {
+    const L = [];
+    const add = (on, id, label) => { if (on) L.push([id, label]); };
+    add(C.dash && C.dash.on, 'kezdolap', 'Kezdőlap');
+    add(C.st && C.st.on, 'stat', 'Statisztikák');
+    add(C.gcal && C.gcal.on, 'gnaptar', 'Naptár'); add(1, 'naptar', 'Kapacitás');
+    add(C.crm && C.crm.on, 'deals', 'Deal-ek'); add(C.crm && C.crm.on, 'kapcsolatok', 'Kapcsolatok');
+    add(C.mail && C.mail.on, 'mail', 'Levelezés'); add(C.kb && C.kb.on, 'feladatok', 'Feladatok'); add(1, 'kovetes', 'Követés'); add(1, 'hatterek', 'Hátterek');
+    add(C.gal, 'galeriak', 'Galériák'); add(C.wh, 'raktar', 'Raktár'); add(1, 'elszamolas', 'Elszámolás'); add(C.kz && C.kz.on, 'kezelok', 'Kezelők'); add(1, 'tarca', 'Tárca');
+    add(C.wl && C.wl.on, 'munkanaplo', 'Munkanapló'); add(C.logi, 'logisztika', 'Logisztika'); add(1, 'munkalap', 'Napi munkalap'); add(1, 'ellenorzes', 'Gyors ellenőrzés');
+    add(1, 'sablon', 'Sablonkészítő'); add(1, 'hatterkat', 'Háttérkatalógus'); add(C.aic, 'aikredit', 'AI-kredit'); add(C.fl && C.fl.on, 'flows', 'Automatizmusok');
+    add(C.au && C.au.on, 'szelfigepek', 'Szelfigépek'); add(C.au && C.au.on, 'naplo', 'Napló');
+    add(C.set && C.set.on, 'beallitasok', C.set && C.set.full ? 'Beállítások' : 'Saját beállítások'); add(C.sup && C.sup.on, 'sugo', 'Segítség');
+    return L;
+  }
+  const TOOL_IDS = ['munkanaplo', 'logisztika', 'munkalap', 'ellenorzes', 'sablon', 'hatterkat', 'aikredit', 'flows', 'szelfigepek', 'naplo'];
+  function menuDefault() {
+    const ids = menuItems().map(x => x[0]), top = [], tools = [];
+    /* a régi elrendezés: ha a Statisztika a kezdőoldal, elöl van */
+    const DL = ['deals', 'kapcsolatok', 'mail', 'feladatok'];
+    const order = HOME === 'stat' ? ['stat'].concat(ids.filter(i => DL.includes(i)), ids.filter(i => i !== 'stat' && !DL.includes(i))) : ids.filter(i => i !== 'stat').concat(ids.includes('stat') ? ['stat'] : []);
+    order.forEach(id => { if (TOOL_IDS.includes(id)) tools.push({ t: 'tab', id }); else if (id !== 'beallitasok' && id !== 'sugo') top.push({ t: 'tab', id }); });
+    if (tools.length) top.push({ t: 'grp', id: 'tools', label: 'Eszközök', items: tools });
+    ['beallitasok', 'sugo'].forEach(id => { if (ids.includes(id)) top.push({ t: 'tab', id }); });
+    return top;
+  }
+  /* a mentett menü kiegészítve: az ismeretlen / megszűnt fülek kimaradnak, a kimaradt elérhetők a végére (a Beállítások elé) */
+  function menuModel() {
+    const known = new Map(menuItems()), saved = Array.isArray(C.menu) && C.menu.length ? C.menu : null;
+    if (!saved) return { tree: menuDefault(), known };
+    const used = new Set(), clean = it => it && it.t === 'tab' && known.has(it.id) && !used.has(it.id) && used.add(it.id);
+    const tree = [];
+    saved.forEach(e => {
+      if (e && e.t === 'grp') { const items = (e.items || []).filter(clean).map(x => ({ t: 'tab', id: x.id, label: x.label || '' })); tree.push({ t: 'grp', id: String(e.id || 'g' + tree.length), label: e.label || 'Csoport', items }); }
+      else if (clean(e)) tree.push({ t: 'tab', id: e.id, label: e.label || '' });
+    });
+    const rest = [...known.keys()].filter(id => !used.has(id)).map(id => ({ t: 'tab', id }));
+    const at = tree.findIndex(e => e.t === 'tab' && (e.id === 'beallitasok' || e.id === 'sugo'));
+    tree.splice(at < 0 ? tree.length : at, 0, ...rest);
+    return { tree, known };
+  }
+  function menuHtml(M) {
+    const lab = it => it.label || M.known.get(it.id) || it.id;
+    return M.tree.map(e => {
+      if (e.t === 'tab') return tabBtn(e.id, lab(e));
+      const kids = e.items.filter(x => CAN(x.id)); if (!kids.length) return '';
+      let open = kids.some(x => x.id === S.tab);
+      try { if (localStorage.getItem('cpx_grp_' + e.id) === '1' || (e.id === 'tools' && localStorage.getItem('cpx_tools') === '1')) open = true; } catch (x) { /* privát mód */ }
+      return '<div class="cpx-grp' + (open ? ' open' : '') + '" data-grp="' + esc(e.id) + '"' + (e.id === 'tools' ? ' id="cpx-tools"' : '') + '><button type="button" class="cpx-grp-h" aria-expanded="' + open + '" title="' + esc(e.label) + '">' + ico(e.id === 'tools' ? 'tools' : 'folder') + '<span>' + esc(e.label) + '</span><svg class="cpx-ico cpx-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button><div class="cpx-grp-b">' + kids.map(x => tabBtn(x.id, lab(x))).join('') + '</div></div>';
+    }).join('');
+  }
+  window.CPXMenu = { items: () => menuItems(), model: () => menuModel(), def: () => menuDefault() };
   const ico = id => '<svg class="cpx-ico" viewBox="0 0 24 24" aria-hidden="true">' + (ICO[id] || '') + '</svg>';
   window.CPXIco = ico;
 
@@ -288,7 +336,7 @@
 	if (S.tab === 'flows') { if (window.CPFlows) window.CPFlows.status(s); return; }
 	if (S.tab === 'hatterkat') { if (window.CPBgCat) window.CPBgCat.status(s); return; }
 	if (S.tab === 'beallitasok') { if (window.CPSettings) window.CPSettings.status(s); return; }
-	if (S.tab === 'naplo') { if (window.CPAudit) window.CPAudit.status(s); return; }
+	if (S.tab === 'naplo' || S.tab === 'szelfigepek') { if (window.CPAudit) window.CPAudit.status(s); return; }
     if (S.loading) { s.textContent = 'Betöltés…'; s.className = 'cpx-status'; return; }
     if (S.err) { s.textContent = S.err; s.className = 'cpx-status err'; return; }
     const c = S.cache[S.month];
@@ -302,7 +350,7 @@
    * window.CPXHas('kanban') → elérhető-e a modul (betöltve vagy betölthető). */
   const LZ = C.lazy || {};
   const LZ_G = { stat: 'CPStat', settings: 'CPSettings', audit: 'CPAudit', flows: 'CPFlows', kanban: 'CPKanban', dash: 'CPDash', gcal: 'CPGcal', kezelok: 'CPKezelok', contacts: 'CPContacts', bgcat: 'CPBgCat', sablon: 'CPSablon', bill: 'CPBill', contract: 'CPContract', logi: 'CPLogi', galeriak: 'CPGal', raktar: 'CPRaktar', ai: 'CPAi', sup: 'CPSup' };
-  const LZ_TAB = { stat: 'stat', beallitasok: 'settings', naplo: 'audit', flows: 'flows', feladatok: 'kanban', kezdolap: 'dash', gnaptar: 'gcal', kezelok: 'kezelok', kapcsolatok: 'contacts', hatterkat: 'bgcat', sablon: 'sablon', logisztika: 'logi', galeriak: 'galeriak', raktar: 'raktar', aikredit: 'ai', sugo: 'sup' };
+  const LZ_TAB = { stat: 'stat', beallitasok: 'settings', naplo: 'audit', szelfigepek: 'audit', flows: 'flows', feladatok: 'kanban', kezdolap: 'dash', gnaptar: 'gcal', kezelok: 'kezelok', kapcsolatok: 'contacts', hatterkat: 'bgcat', sablon: 'sablon', logisztika: 'logi', galeriak: 'galeriak', raktar: 'raktar', aikredit: 'ai', sugo: 'sup' };
   const LZ_P = {};
   const lzReady = n => !!(LZ_G[n] && window[LZ_G[n]]);
   const lzHas = n => lzReady(n) || !!(LZ[n] && LZ[n].js);
@@ -544,7 +592,7 @@
 	if (S.tab === 'flows') { if (window.CPFlows) await window.CPFlows.refresh(); return; }
 	if (S.tab === 'hatterkat') { if (window.CPBgCat) await window.CPBgCat.refresh(); return; }
 	if (S.tab === 'beallitasok') { if (window.CPSettings) await window.CPSettings.refresh(); return; }
-	if (S.tab === 'naplo') { if (window.CPAudit) await window.CPAudit.refresh(); return; }
+	if (S.tab === 'naplo' || S.tab === 'szelfigepek') { if (window.CPAudit) await window.CPAudit.refresh(); return; }
     const ms = new Set([S.month, monthKey(S.day)]);
     for (const m of ms) { try { await load(m, true); } catch (e) { /* status */ } }
     render();
@@ -588,6 +636,7 @@
 	if (S.tab === 'tarca') { pollTrack(false); elPoll(false); viewTw(main); renderStatus(); return; }
 	if (S.tab === 'elszamolas') { pollTrack(false); viewEl(main); renderStatus(); return; }
 	if (S.tab === 'stat') { pollTrack(false); elPoll(false); if (window.CPStat) window.CPStat.view(main); else main.innerHTML = '<div class="cpx-empty err">A Statisztikák nem töltődtek be – töltsd újra az oldalt.</div>'; renderStatus(); return; }
+	if (S.tab === 'szelfigepek') { pollTrack(false); elPoll(false); if (window.CPAudit && window.CPAudit.gep) window.CPAudit.gep(main); else main.innerHTML = '<div class="cpx-empty err">A Szelfigépek nem töltődött be – töltsd újra az oldalt.</div>'; renderStatus(); return; }
 	if (S.tab === 'naplo') { pollTrack(false); elPoll(false); if (window.CPAudit) window.CPAudit.view(main); else main.innerHTML = '<div class="cpx-empty err">A Napló nem töltődött be – töltsd újra az oldalt.</div>'; renderStatus(); return; }
 	if (S.tab === 'beallitasok') { pollTrack(false); elPoll(false); if (window.CPSettings) window.CPSettings.view(main); else main.innerHTML = '<div class="cpx-empty err">A Beállítások nem töltődtek be – töltsd újra az oldalt.</div>'; renderStatus(); return; }
 	if (S.tab === 'hatterkat') { pollTrack(false); elPoll(false); if (window.CPBgCat) window.CPBgCat.view(main); else main.innerHTML = '<div class="cpx-empty err">A Háttérkatalógus nem töltődött be – töltsd újra az oldalt.</div>'; renderStatus(); return; }

@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.443');
+define('CP_PANEL_VER', '2.9.444');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -855,6 +855,7 @@ function cp_panel_render_app() {
 		'logi'       => function_exists('cp_logi_db_ok') && cp_logi_db_ok() && cp_panel_can_x('naptar') && cp_panel_can_x('logisztika') ? 1 : 0, /* v2.9.118: Logisztika fül */
 		'gal'        => function_exists('cp_booth_ajax_gal_list') && cp_panel_can_x('deals') ? 1 : 0, /* v2.9.255: Galériák gyűjtőoldal */
 		'sup'        => function_exists('cp_sup_cfg') ? cp_sup_cfg() : array('on' => 0), /* v2.9.312: Segítség-chat */
+		'menu'       => (function () { $m = get_option('cp_panel_menu', null); return is_array($m) && $m ? $m : null; })(), /* 2026-12-03: Beállítások → Menü */
 		'aic'        => function_exists('cp_booth_ajax_ai_credit') && cp_panel_can_x('aikredit') ? 1 : 0, /* v2.9.287: AI-kredit (Eszközök) */
 		'wh'         => function_exists('cp_wh_ajax_data') && cp_panel_can_x('deals') ? 1 : 0, /* v2.9.259: Raktár */
 		'dp'         => function_exists('cp_dp_cfg') && cp_panel_can_x('naptar') ? cp_dp_cfg() : array('on' => 0), /* v2.9.290: dinamikus ár – napi címkék */
