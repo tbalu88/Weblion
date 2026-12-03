@@ -346,7 +346,7 @@ function cp_ai_deal_extract($m, $t, $services, $all = null) {
 		'event_date' => array('type' => 'string', 'description' => 'A rendezvény pontos dátuma ÉÉÉÉ-HH-NN alakban, ha egyértelmű; különben ""'),
 		'year' => array('type' => 'string', 'description' => 'A rendezvény éve (ÉÉÉÉ), ha a pontos dátum nem ismert, de az év igen; különben ""'),
 		'month' => array('type' => 'integer', 'description' => 'A hónap (1–12), ha csak az év és a hónap ismert; különben 0'),
-		'start_time' => array('type' => 'string', 'description' => 'Kezdés ÓÓ:PP alakban, ha szerepel; különben ""'),
+		'start_time' => array('type' => 'string', 'description' => 'A szolgáltatás (a gép) kezdési időpontja ÓÓ:PP alakban – CSAK ha az ajánlatkérés kifejezetten megadja. Ha nincs konkrét kezdés (csak vendégérkezés, programidő, „este”, „délután” stb.), vagy bizonytalan: "". Soha ne találj ki időpontot, és ne adj 00:00-t.'),
 		'venue' => array('type' => 'string', 'description' => 'Helyszín vagy város, ahogy a levél írja; különben ""'),
 		'guests' => array('type' => 'integer', 'description' => 'Várható létszám (fő); különben 0'),
 		'hours' => array('type' => 'integer', 'description' => 'Kért időtartam órában (ha több lehetőséget ír, a rövidebb); különben 0'),
@@ -365,7 +365,7 @@ function cp_ai_deal_extract($m, $t, $services, $all = null) {
 		'event_d' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $j['event_date']) ? (string) $j['event_date'] : '',
 		'year' => preg_match('/^20\d{2}$/', (string) $j['year']) ? (string) $j['year'] : '',
 		'month' => max(0, min(12, (int) $j['month'])),
-		'start_at' => preg_match('/^\d{1,2}:\d{2}$/', (string) $j['start_time']) ? (string) $j['start_time'] : '',
+		'start_at' => preg_match('/^\d{1,2}:\d{2}$/', (string) $j['start_time']) && !preg_match('/^0?0:00$/', (string) $j['start_time']) ? (string) $j['start_time'] : '', /* v2.9.451: 00:00 = nincs megadva */
 		'venue' => $s($j['venue'], 200), 'guests' => max(0, (int) $j['guests']), 'hours' => max(0, min(48, (int) $j['hours'])),
 		'services_ec' => array_values(array_filter(array_map('strval', (array) $j['services']), function ($v) use ($ok) { return isset($ok[$v]); })),
 		'service' => $s($j['service_text'], 100), 'event_type' => $s($j['event_type'], 100), 'summary' => $s($j['summary'], 600),
