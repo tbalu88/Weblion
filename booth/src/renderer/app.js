@@ -592,7 +592,7 @@
     else if (act === 'close') { show('start'); if (!S.stream) initCam(); }
     else if (act === 'quit') { S.bye = 1; Promise.race([beat().catch(() => {}), new Promise(r => setTimeout(r, 2500))]).finally(() => B.quit()); } /* a panel tudja: szándékos kilépés, nem kiesés */
     else if (act === 'cancel') { cancelRun(); }
-    else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.logo = $('#sc-logo').checked; sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
+    else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.logo = $('#sc-logo').checked; sc.xmas = $('#sc-xmas').checked; sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
     else if (act === 'bgclear') { const sc = (await kvGet('screen')) || {}; delete sc.bg; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Háttér törölve.'; }
     else if (act === 'tpledit') { const e = S.cfg.event; if (!e || !e.deal) { $('[data-stmsg]').textContent = 'Előbb válassz rendezvényt (deal), és mentsd el.'; return; } window.open('https://eventcrazy.hu/crazy-panel/?szelfigep=1#sablon:' + e.deal, '_blank', 'width=1400,height=900'); S.tplEditing = true; $('[data-stmsg]').textContent = 'A panel Sablonkészítője új ablakban nyílt meg. A „Mentés a szelfigéphez” után magától visszatér ide (vagy a jobb felső „Vissza a szelfigéphez” gombbal).'; }
     else if (act === 'tplreload') { S.cfg.event && (S.cfg.event.template = true); await loadTemplate(); tplInfo(); modeInfo(); $('[data-stmsg]').textContent = S.tpl ? 'Sablon frissítve (' + S.tpl.shots + ' fotó).' : 'Ehhez a rendezvényhez nincs sablon – az alap keret marad.'; }
@@ -947,6 +947,7 @@
   const kvGet = async k => { const d = await idb(); return new Promise(res => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => res(undefined); }); };
   const kvSet = async (k, v) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction('kv', 'readwrite'); if (v === undefined) t.objectStore('kv').delete(k); else t.objectStore('kv').put(v, k); t.oncomplete = () => res(); t.onerror = () => rej(t.error); }); };
   let bgUrl = '';
+  const xmasOn = () => new Date().getMonth() === 11;
   async function screenApply() {
     let sc = {}; try { sc = (await kvGet('screen')) || {}; } catch (e) { sc = {}; }
     /* 2026-12-04: üres felirat / alcím nem jelenik meg (a helytartó csak a beállításnál látszik); a logó kikapcsolható, és az eredeti logó */
@@ -957,12 +958,16 @@
     document.documentElement.style.setProperty('--g', sc.color ? 'linear-gradient(120deg,' + sc.color + ' 0%,' + sc.color + ' 100%)' : 'linear-gradient(120deg,#E8894A 0%,#F2B35B 100%)');
     const box = $('[data-bgm]'); if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = ''; } box.innerHTML = '';
     if (sc.bg instanceof Blob) { bgUrl = URL.createObjectURL(sc.bg); box.innerHTML = /^video\//.test(sc.bg.type) ? '<video autoplay muted loop playsinline src="' + bgUrl + '"></video>' : '<img alt="" src="' + bgUrl + '">'; }
+    /* 2026-12-04: karácsonyi háttérvideó decemberben (dec. 31-ig) alapból – kikapcsolható; a saját háttér elsőbbséget kap */
+    else if (xmasOn() && sc.xmas !== false) {
+      try { if (!window.CB_XMAS_BG) await loadScript('xmas-bg.js'); if (!S.xmasUrl) { const b = atob(window.CB_XMAS_BG.split(',')[1]), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); S.xmasUrl = URL.createObjectURL(new Blob([u], { type: 'video/mp4' })); } if (!box.innerHTML) box.innerHTML = '<video autoplay muted loop playsinline src="' + S.xmasUrl + '"></video>'; } catch (e) { B.log('karácsonyi háttér: ' + e.message); }
+    }
     return sc;
   }
   async function screenForm() {
     const sc = await screenApply();
-    $('#sc-t1').value = sc.t1 || ''; $('#sc-t2').value = sc.t2 || ''; $('#sc-brand').value = sc.brand || ''; $('#sc-logo').checked = sc.logo !== false; $('#sc-color').value = sc.color || '#E8894A';
-    $('[data-bginfo]').textContent = sc.bg instanceof Blob ? 'Háttér: ' + (/^video/.test(sc.bg.type) ? 'videó' : 'kép') + ' (' + Math.round(sc.bg.size / 1048576 * 10) / 10 + ' MB)' : 'Háttér: alap (sötétkék)';
+    $('#sc-t1').value = sc.t1 || ''; $('#sc-t2').value = sc.t2 || ''; $('#sc-brand').value = sc.brand || ''; $('#sc-logo').checked = sc.logo !== false; $('#sc-xmas').checked = sc.xmas !== false; $('#sc-color').value = sc.color || '#E8894A';
+    $('[data-bginfo]').textContent = sc.bg instanceof Blob ? 'Háttér: ' + (/^video/.test(sc.bg.type) ? 'videó' : 'kép') + ' (' + Math.round(sc.bg.size / 1048576 * 10) / 10 + ' MB)' : (xmasOn() && sc.xmas !== false ? 'Háttér: karácsonyi videó (december 31-ig)' : 'Háttér: alap (sötétkék)');
   }
   $('[data-bgfile]').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1511,7 +1516,7 @@
       S.cfg = Object.assign(S.cfg, await call(B.saveConfig, o));
       if (c.screen) {
         const sc = (await kvGet('screen')) || {};
-        ['t1', 't2', 'brand', 'color', 'logo'].forEach(k => { if (c.screen[k] !== undefined) sc[k] = c.screen[k]; });
+        ['t1', 't2', 'brand', 'color', 'logo', 'xmas'].forEach(k => { if (c.screen[k] !== undefined) sc[k] = c.screen[k]; });
         if (/^#e8894a$/i.test(sc.color || '')) delete sc.color;   /* az alapszín = az eredeti színátmenet */
         await kvSet('screen', sc); await screenApply();
       }
