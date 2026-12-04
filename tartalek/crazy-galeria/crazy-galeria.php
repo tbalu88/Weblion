@@ -661,10 +661,7 @@ add_action('rest_api_init', function () {
 		$info = cg_ai_ev_info($ev);
 		if (!$info['on'] && !cg_ai_open()) { return $fail('off', 'Ezen a rendezvényen nincs bekapcsolva az AI.', 403); }
 		if ($info['limit'] > 0 && $info['used'] >= $info['limit']) { return $fail('limit', 'Elfogyott a rendezvény AI-kerete.', 429); }
-		/* 2026-12-04: rögzített 10 perces ablak (eddig minden kérés újraindította az 1 órás lejáratot → folyamatos rendezvényen 120 kép után végleg „túl sok kérés” lett) */
-		$rk = 'cg_ai_rate_' . md5($dev) . '_' . (int) floor(time() / 600); $rn = (int) get_transient($rk);
-		if ($rn >= 40) { return $fail('rate', 'Túl sok AI-kérés ebből a gépből – próbáld pár perc múlva.', 429); }
-		set_transient($rk, $rn + 1, 15 * MINUTE_IN_SECONDS);
+		/* 2026-12-04: a gépenkénti AI-darabszám-korlát a felhasználó kérésére megszűnt – csak a rendezvény AI-kerete (limit) korlátoz */
 		if ($wpdb->get_var($wpdb->prepare('SELECT id FROM ' . cg_t() . ' WHERE ev = %s AND photo = %s', $ev, $ph))) { return new WP_REST_Response(array('ok' => false, 'code' => 'dup', 'message' => 'Ez a kép már elkészült.'), 409); }
 		$prompt = trim(wp_strip_all_tags((string) $req->get_param('prompt')));
 		if ($prompt === '' || mb_strlen($prompt) > 2000) { return $fail('bad', 'Hiányzó vagy túl hosszú utasítás.', 400); }
