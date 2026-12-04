@@ -514,6 +514,8 @@ add_action('rest_api_init', function () {
 			'err' => mb_substr(sanitize_text_field((string) ($j['err'] ?? '')), 0, 160), 'err_at' => max(0, (int) ($j['err_at'] ?? 0)), 'cam' => array_key_exists('cam', $j) && $j['cam'] !== null ? (bool) $j['cam'] : null, 'net' => !empty($j['net']), 'station' => !empty($j['station']),
 			/* 2026-11-28: a panel csempéjéhez – a rendezvény galéria-azonosítója és a gép Áttekintésének aktuális hibái */
 			'ev' => preg_match('/^[a-z0-9]{6,32}$/', (string) ($j['ev'] ?? '')) ? (string) $j['ev'] : '',
+			/* 0.20.9: a DNP DS620 saját papírszámlálója (l: maradt, i: tekercs, a: mikor olvasta) */
+			'dnp' => isset($j['dnp']['l']) ? array('l' => max(0, (int) $j['dnp']['l']), 'i' => isset($j['dnp']['i']) ? max(0, (int) $j['dnp']['i']) : null, 'a' => max(0, (int) ($j['dnp']['a'] ?? 0))) : null,
 			'probs' => array_values(array_slice(array_filter(array_map(function ($x) { return mb_substr(sanitize_text_field((string) $x), 0, 180); }, is_array($j['probs'] ?? null) ? $j['probs'] : array())), 0, 8)));
 		$prev = cp_booth_beat_get($d['id']);
 		set_transient('cp_bb_' . $d['id'], $b, 3 * DAY_IN_SECONDS);

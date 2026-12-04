@@ -1130,6 +1130,7 @@
             add(left === 0 ? 'bad' : st[0] === 'bad' ? 'bad' : (st[0] === 'mid' || (left !== null && left <= 30)) ? 'mid' : 'ok', 'Nyomtató', p.name + (name ? '' : ' (alapértelmezett)') + (st[1] ? ' · ' + st[1] : '') + lp + (left === null ? ' · a papír nincs számolva (Nyomtatás fül)' : ''));
           });
         } catch (e) { add('bad', 'Nyomtató', e.message); }
+        if (B.dnp) { await dnpPoll(!S.dnp); if (S.dnp) add(S.dnp.left == null ? 'mid' : S.dnp.left <= 30 ? 'mid' : 'ok', 'DNP-számláló', S.dnp.left != null ? 'a nyomtató szerint ' + S.dnp.left + ' lap maradt' + (S.dnp.init ? ' (tekercs: ' + S.dnp.init + ')' : '') + ' · ' + new Date(S.dnp.at).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : S.dnp.why); }
       }
     }
     add(navigator.onLine ? 'ok' : 'mid', 'Internet', navigator.onLine ? 'van kapcsolat' : 'nincs – a képek a gépen várnak, később feltöltődnek');
@@ -1250,7 +1251,7 @@
       if (left !== null && left < copies && order.length > 1) { last = new Error(pName(name) + ': kevés a papír'); continue; }
       try {
         await call(B.print, dataUrl, Object.assign(prOpt(), { copies, printer: name || undefined, land }));
-        paperUse(name, copies); B.log('nyomtatva: ' + pName(name) + ' ×' + copies + (left !== null ? ' (papír: ' + Math.max(0, left - copies) + ')' : ''));
+        paperUse(name, copies); S.lastPrintAt = Date.now(); B.log('nyomtatva: ' + pName(name) + ' ×' + copies + (left !== null ? ' (papír: ' + Math.max(0, left - copies) + ')' : ''));
         return name;
       } catch (e) { last = e; B.log('nyomtatási hiba (' + pName(name) + '): ' + e.message); if (mode === 'one') break; }
     }
@@ -1464,6 +1465,26 @@
       if (r.shot && B.winShot && B.sendShot && !S.shotBusy) { S.shotBusy = true; try { const d = await call(B.winShot); await call(B.sendShot, d); B.log('képernyőkép elküldve a panelnek'); } catch (e) { B.log('képernyőkép: ' + e.message); } finally { S.shotBusy = false; } }
     } catch (e) { B.log('panelparancs: ' + e.message); }
   }
+  /* 0.20.9: a DNP DS620 saját papírszámlálója (CspStat.dll) – csak tétlen nyomtatónál (90 mp-cel az utolsó nyomtatás után, kezdőképernyőn),
+     legfeljebb 5 percenként; DS-RX1 mellett soha (a DLL ott megakaszthatja a nyomtatót). Egyelőre csak kijelzés + napló, a kézi számlálót nem írja felül. */
+  async function dnpPoll(force) {
+    if (WEB() || !B.dnp || remote() || S.dnpBusy) return;
+    if (S.busy || Date.now() - (S.lastPrintAt || 0) < 90000) return;
+    if (!force && (S.scr !== 'start' || Date.now() - (S.dnpAt || 0) < 5 * 60000)) return;
+    S.dnpBusy = true; S.dnpAt = Date.now();
+    try {
+      const pr = ((await B.printers()).v) || [];
+      if (pr.some(p => /rx-?1/i.test(p.name))) { S.dnp = { why: 'DS-RX1 mellett nem kérdezzük le' }; return; }
+      if (!pr.some(p => /ds-?620/i.test(p.name))) { S.dnp = null; return; }
+      const r = (await B.dnp()).v || {};
+      if (!r.ok) { if (!S.dnp || S.dnp.why !== r.why) B.log('DNP-számláló: ' + r.why); S.dnp = { why: r.why }; return; }
+      const p = (r.ports || [])[0];
+      if (!p) { S.dnp = { why: 'a nyomtató nem válaszolt (ki van kapcsolva?)' }; return; }
+      if (!S.dnp || S.dnp.left !== p.left) B.log('DNP-számláló: maradt ' + p.left + ' lap' + (p.init > 0 ? ' / ' + p.init : '') + ' · állapot ' + p.st + ' · ' + r.dll + ' (' + r.bits + ' bit)');
+      S.dnp = { left: p.left, init: p.init > 0 ? p.init : null, st: p.st, at: Date.now() };
+    } catch (e) { S.dnp = { why: e.message }; }
+    finally { S.dnpBusy = false; }
+  }
   async function beat() {
     if (!B.beat || !S.cfg || !S.cfg.boothKey) return;
     if (B.disk) { try { S.disk = (await call(B.disk)).pct; } catch (e) { /* */ } }
@@ -1471,7 +1492,8 @@
     let st = {}; try { const r = await B.cloudStatus(); if (r && r.ok) st = r.v || {}; } catch (e) { st = {}; }
     const cam = isStation() ? null : WEB() ? (S.stream ? S.stream.getVideoTracks().some(t => t.readyState === 'live') : null) : !(S.camBadAt && Date.now() - S.camBadAt < 10 * 60000);
     const pp = {}; if (!remote() || isStation()) printList().forEach(n => { pp[n || 'alapértelmezett'] = paperLeft(n); });
-    const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0,
+    dnpPoll().catch(() => {});
+    const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
     try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }

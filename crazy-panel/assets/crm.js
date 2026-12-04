@@ -162,7 +162,7 @@
 		const ml = b.machines.map(z => {
 			const live = z.ago < 180, err = z.err && now - z.err_at < 900, low = Object.values(z.paper || {}).some(v => v !== null && v <= 30);
 			const pp = Object.entries(z.paper || {}).filter(e => e[1] !== null).map(e => (Object.keys(z.paper).length > 1 ? e[0] + ': ' : '') + e[1] + ' lap').join(', ');
-			const st = [live ? 'működik' : Math.round(z.ago / 60) + ' perce nem jelentkezett', z.station ? 'nyomtatóállomás' : '', pp ? 'papír: ' + pp : '', z.queue ? 'feltöltésre vár: ' + z.queue : '', z.prints ? z.prints + ' nyomat' : '', !z.net ? 'nincs internet' : '', z.cam === false && !z.station ? 'kamera nem ad képet' : '', err ? 'hiba: ' + z.err : ''].filter(Boolean).join(' · ');
+			const st = [live ? 'működik' : Math.round(z.ago / 60) + ' perce nem jelentkezett', z.station ? 'nyomtatóállomás' : '', pp ? 'papír: ' + pp : '', z.dnp ? 'DNP szerint: ' + z.dnp.l + ' lap' : '', z.queue ? 'feltöltésre vár: ' + z.queue : '', z.prints ? z.prints + ' nyomat' : '', !z.net ? 'nincs internet' : '', z.cam === false && !z.station ? 'kamera nem ad képet' : '', err ? 'hiba: ' + z.err : ''].filter(Boolean).join(' · ');
 			return '<li><i class="bt-' + (!live ? 'off' : err || (z.cam === false && !z.station) ? 'bad' : low || z.queue > 5 || !z.net ? 'mid' : 'ok') + '"></i><b>' + esc(z.name) + '</b><span>' + esc(st) + '</span></li>';
 		}).join('');
 		const s = b.stats, hrs = s ? Object.entries(s.hours || {}) : [], mx = Math.max(1, ...hrs.map(h => h[1]));
