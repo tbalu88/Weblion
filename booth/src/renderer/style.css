@@ -549,3 +549,5 @@ body.win .corner{display:none}
 .qr{background:rgba(255,255,255,.05);color:var(--ink);border:1px solid rgba(255,255,255,.14)}
 .qr .qrc{border-radius:8px;overflow:hidden}
 .qr span{color:var(--mu)}
+/* 12-04: gombikon a betűmérethez igazítva (a ✉ karakter kisebb és máshogy ült) */
+.big .bi{width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:.45em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
