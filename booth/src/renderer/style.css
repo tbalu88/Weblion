@@ -491,8 +491,10 @@ body.win .corner{display:none}
   [data-s=start]{gap:4vw;padding:0 6vw}
   .brand{font-size:11vw;text-align:center}.brand .ec-logo{height:auto;width:min(62vw,520px)}
   .tap{text-align:center}.tap b{font-size:8.5vw;line-height:1.1}.tap span{font-size:4vw}
-  .mode{bottom:13vw;font-size:3.2vw;text-align:center;padding:0 6vw}
-  .galbtn{left:50%;bottom:3vw;transform:translateX(-50%);height:56px;padding:0 24px;font-size:18px}
+  .mode{bottom:calc(max(24px,5vw) + 72px);font-size:3.2vw;text-align:center;padding:0 6vw}
+  .galbtn,[data-s=start]>.evbtn{bottom:max(24px,5vw);height:56px;padding:0 24px;font-size:18px;box-sizing:border-box}
+  .galbtn{left:50%;transform:translateX(-50%)}[data-s=start]>.evbtn{right:max(16px,4vw)}
+  .fsbtn,[data-s=start]>.fsq{top:max(16px,4vw)}
   .warn{top:3vw;max-width:92vw}
   /* élőkép: a teljes kamerakép látszik (a fekvő kamera képét nem vágjuk le – a vendég lássa, mi kerül a fotóra) */
   .cd{font-size:42vw}.shotno{top:4vw;font-size:5vw;padding:.6vw 4vw}
