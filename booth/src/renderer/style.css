@@ -544,3 +544,5 @@ body.win .corner{display:none}
 .lv[data-rot="90"] :is(video,img){transform:translate(-50%,-50%) rotate(90deg)}.lv.mir[data-rot="90"] :is(video,img){transform:translate(-50%,-50%) scaleX(-1) rotate(90deg)}
 .lv[data-rot="270"] :is(video,img){transform:translate(-50%,-50%) rotate(-90deg)}.lv.mir[data-rot="270"] :is(video,img){transform:translate(-50%,-50%) scaleX(-1) rotate(-90deg)}
 .lv[data-rot="180"] :is(video,img){transform:translate(-50%,-50%) rotate(180deg)}.lv.mir[data-rot="180"] :is(video,img){transform:translate(-50%,-50%) scaleX(-1) rotate(180deg)}
+/* 2026-12-04: „Gombok a képernyő tetején” – földig érő álló kijelzőn az eredmény- és a galériaképnél a vezérlők felül, a kép alattuk */
+@media (orientation:portrait){body.ctltop .rv{flex-direction:column-reverse;justify-content:flex-end}}
