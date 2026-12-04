@@ -592,7 +592,7 @@
     else if (act === 'close') { show('start'); if (!S.stream) initCam(); }
     else if (act === 'quit') { S.bye = 1; Promise.race([beat().catch(() => {}), new Promise(r => setTimeout(r, 2500))]).finally(() => B.quit()); } /* a panel tudja: szándékos kilépés, nem kiesés */
     else if (act === 'cancel') { cancelRun(); }
-    else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
+    else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.logo = $('#sc-logo').checked; sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
     else if (act === 'bgclear') { const sc = (await kvGet('screen')) || {}; delete sc.bg; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Háttér törölve.'; }
     else if (act === 'tpledit') { const e = S.cfg.event; if (!e || !e.deal) { $('[data-stmsg]').textContent = 'Előbb válassz rendezvényt (deal), és mentsd el.'; return; } window.open('https://eventcrazy.hu/crazy-panel/?szelfigep=1#sablon:' + e.deal, '_blank', 'width=1400,height=900'); S.tplEditing = true; $('[data-stmsg]').textContent = 'A panel Sablonkészítője új ablakban nyílt meg. A „Mentés a szelfigéphez” után magától visszatér ide (vagy a jobb felső „Vissza a szelfigéphez” gombbal).'; }
     else if (act === 'tplreload') { S.cfg.event && (S.cfg.event.template = true); await loadTemplate(); tplInfo(); modeInfo(); $('[data-stmsg]').textContent = S.tpl ? 'Sablon frissítve (' + S.tpl.shots + ' fotó).' : 'Ehhez a rendezvényhez nincs sablon – az alap keret marad.'; }
@@ -949,9 +949,10 @@
   let bgUrl = '';
   async function screenApply() {
     let sc = {}; try { sc = (await kvGet('screen')) || {}; } catch (e) { sc = {}; }
-    $('[data-st1]').textContent = sc.t1 || 'Érints meg!';
-    $('[data-st2]').textContent = sc.t2 || 'és mosolyogj a kamerába';
-    const br = $('[data-brand]'); if (sc.brand) br.textContent = sc.brand; else br.innerHTML = 'Event<span>Crazy</span>';
+    /* 2026-12-04: üres felirat / alcím nem jelenik meg (a helytartó csak a beállításnál látszik); a logó kikapcsolható, és az eredeti logó */
+    $('[data-st1]').textContent = sc.t1 || '';
+    $('[data-st2]').textContent = sc.t2 || '';
+    const br = $('[data-brand]'); if (sc.brand) br.textContent = sc.brand; else br.innerHTML = sc.logo === false ? '' : '<i class="ec-logo" role="img" aria-label="EventCrazy"></i>';
     document.documentElement.style.setProperty('--o', sc.color || '#E8894A');
     document.documentElement.style.setProperty('--g', sc.color ? 'linear-gradient(120deg,' + sc.color + ' 0%,' + sc.color + ' 100%)' : 'linear-gradient(120deg,#E8894A 0%,#F2B35B 100%)');
     const box = $('[data-bgm]'); if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = ''; } box.innerHTML = '';
@@ -960,7 +961,7 @@
   }
   async function screenForm() {
     const sc = await screenApply();
-    $('#sc-t1').value = sc.t1 || ''; $('#sc-t2').value = sc.t2 || ''; $('#sc-brand').value = sc.brand || ''; $('#sc-color').value = sc.color || '#E8894A';
+    $('#sc-t1').value = sc.t1 || ''; $('#sc-t2').value = sc.t2 || ''; $('#sc-brand').value = sc.brand || ''; $('#sc-logo').checked = sc.logo !== false; $('#sc-color').value = sc.color || '#E8894A';
     $('[data-bginfo]').textContent = sc.bg instanceof Blob ? 'Háttér: ' + (/^video/.test(sc.bg.type) ? 'videó' : 'kép') + ' (' + Math.round(sc.bg.size / 1048576 * 10) / 10 + ' MB)' : 'Háttér: alap (sötétkék)';
   }
   $('[data-bgfile]').addEventListener('change', async e => {
@@ -1510,7 +1511,7 @@
       S.cfg = Object.assign(S.cfg, await call(B.saveConfig, o));
       if (c.screen) {
         const sc = (await kvGet('screen')) || {};
-        ['t1', 't2', 'brand', 'color'].forEach(k => { if (c.screen[k] !== undefined) sc[k] = c.screen[k]; });
+        ['t1', 't2', 'brand', 'color', 'logo'].forEach(k => { if (c.screen[k] !== undefined) sc[k] = c.screen[k]; });
         if (/^#e8894a$/i.test(sc.color || '')) delete sc.color;   /* az alapszín = az eredeti színátmenet */
         await kvSet('screen', sc); await screenApply();
       }
