@@ -498,6 +498,7 @@ body.win .corner{display:none}
   .galbtn{left:max(16px,4vw);right:auto;transform:none}[data-s=start]>.evbtn{left:auto;right:max(16px,4vw)}   /* mint nagy képernyőn: a két alsó sarokban */
   .fsbtn,[data-s=start]>.fsq{top:max(16px,4vw)}
   .warn{top:3vw;max-width:92vw}
+  .err{bottom:calc(max(24px,5vw) + 72px);padding:12px 18px;font-size:clamp(14px,2.4vw,20px);line-height:1.35;max-width:min(88vw,640px);border-radius:12px}   /* üzenet kompakt, a gombok fölött */
   /* élőkép: a teljes kamerakép látszik (a fekvő kamera képét nem vágjuk le – a vendég lássa, mi kerül a fotóra) */
   .cd{font-size:42vw}.shotno{top:4vw;font-size:5vw;padding:.6vw 4vw}
   .pose{bottom:14vw;font-size:6vw;padding:1.6vw 5vw;white-space:normal;text-align:center;width:max-content;max-width:88vw}
