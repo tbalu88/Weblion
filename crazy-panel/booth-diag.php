@@ -80,6 +80,13 @@ function cp_bdg_guard() {
 	if (!function_exists('cp_panel_can') || !(cp_panel_can('naplo') || cp_panel_can('gepnaplo'))) { cp_el_err('A szelfigép-naplók nincsenek engedélyezve a fiókodnak (Beállítások → Láthatóság).', 403); }
 	if (!cp_bdg_ok()) { cp_el_err('Az adatbázis még készül.', 503); }
 }
+function cp_bdg_ops($deal) {
+	static $c = array();
+	if (isset($c[$deal])) { return $c[$deal]; }
+	if (!$deal || !function_exists('cp_slot_t') || !function_exists('cp_kz_t')) { return $c[$deal] = array(); }
+	global $wpdb;
+	return $c[$deal] = array_values(array_unique(array_map('strval', (array) $wpdb->get_col($wpdb->prepare('SELECT k.name FROM ' . cp_slot_t() . ' p JOIN ' . cp_kz_t() . " k ON k.id = p.kz_id WHERE p.deal_id = %d AND p.status = 'final' ORDER BY p.id", $deal)))));
+}
 function cp_bdg_ajax_list() {
 	cp_bdg_guard();
 	global $wpdb;
@@ -102,7 +109,9 @@ function cp_bdg_ajax_list() {
 			'cam' => $b ? ($b['cam'] ?? null) : null, 'bnet' => $b ? !empty($b['net']) : null, 'queue' => $b ? (int) ($b['queue'] ?? 0) : 0, 'err' => $b && !empty($b['err']) && time() - (int) ($b['err_at'] ?? 0) < 1800 ? (string) $b['err'] : '',
 			'build' => $b && strpos((string) $b['ver'], '/') !== false ? (string) substr(strrchr((string) $b['ver'], '/'), 1) : '', 'build_new' => (function () use ($id) { $bl = cp_bdg_builds(); $t = $bl['stable']; if (!empty(cp_bdg_canary_all()[$id]) && $bl['canary'] > $t) { $t = $bl['canary']; } return $t; })(),
 			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
-			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)));
+			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)),
+			/* 2026-12-04: a Beosztásban erre a dealre véglegesített kezelő(k) – így látszik, ki van a gépnél */
+			'ops' => $b && !empty($b['deal']) ? cp_bdg_ops((int) $b['deal']) : array());
 	}
 	/* 2026-12-02: a legújabb kiadott program (minden [booth-release]-nél frissítendő) – vagy amit bármelyik gép már futtat */
 	$shell_new = CP_BOOTH_SHELL_LATEST; foreach ($devs as $dv) { $sv = cp_bdg_shell($dv['ver']); if ($sv !== '' && version_compare($sv, $shell_new, '>')) { $shell_new = $sv; } }
