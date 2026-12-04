@@ -208,6 +208,50 @@ function pqCheck(printer, kick) {
   return new Promise(res => require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', PQ_PS], { env: Object.assign({}, process.env, { CB_PRN: printer, CB_KICK: kick ? '1' : '' }), windowsHide: true, timeout: 30000 },
     (err, out) => { if (err) return res(null); const m = /^(\d+)\|(.*)$/m.exec(String(out || '').trim()); res(m ? { n: Number(m[1]), st: m[2] } : null); }));
 }
+/* 0.20.9: DNP DS620 papírszámláló a gyártó állapot-DLL-jéből (CspStat.dll – a DNP PrinterInfo / meghajtó telepíti; nem csomagoljuk).
+   Külön PowerShell-folyamatban fut, a DLL bitszámának megfelelő PowerShell-lel és időkorláttal – ha elakad, a program nem fagy le.
+   A felület csak DS620-nál (DS-RX1 mellett soha) és tétlen nyomtatónál hívja. */
+function dnpDll() {
+  const w = process.env.SystemRoot || 'C:\\Windows', pf = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', pf2 = process.env.ProgramFiles || 'C:\\Program Files';
+  const names = /^(cspstat|cspstat64|cx2stat64|cx2stat)\.dll$/i, roots = ['C:\\DNPIA', path.join(pf, 'DNP'), path.join(pf2, 'DNP'), path.join(pf, 'DNPIA'), path.join(pf2, 'DNPIA'), path.join(pf, 'DNP Photo Imaging'), path.join(pf2, 'DNP Photo Imaging')];
+  const direct = [path.join(app.getPath('userData'), 'CspStat.dll'), path.join(w, 'System32', 'CspStat.dll'), path.join(w, 'SysWOW64', 'CspStat.dll')];
+  for (const f of direct) { try { if (fs.statSync(f).isFile()) return f; } catch (e) { /* */ } }
+  const find = (d, depth) => { let L = []; try { L = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return null; } for (const x of L) if (x.isFile() && names.test(x.name)) return path.join(d, x.name); if (depth) for (const x of L) if (x.isDirectory()) { const r = find(path.join(d, x.name), depth - 1); if (r) return r; } return null; };
+  for (const r of roots) { const f = find(r, 3); if (f) return f; }
+  return null;
+}
+const DNP_PS = [
+  '$ErrorActionPreference = "Stop"',
+  '$d = $env:CB_DNP_DLL',
+  '$imp = { param($n) "[DllImport(@""$d"", CallingConvention = CallingConvention.StdCall)] public static extern int $n(int port);" }',
+  '$src = "using System; using System.Runtime.InteropServices; public static class CbDnp { " + (& $imp "GetMediaCounter") + " " + (& $imp "GetInitialMediaCount") + " " + (& $imp "GetStatus") + " }"',
+  'Add-Type -TypeDefinition $src',
+  '$o = @()',
+  'for ($p = 0; $p -lt 4; $p++) {',
+  '  try { $m = [CbDnp]::GetMediaCounter($p) } catch { continue }',
+  '  if ($m -lt 0) { continue }',
+  '  $i = -1; $s = -1',
+  '  try { $i = [CbDnp]::GetInitialMediaCount($p) } catch {}',
+  '  try { $s = [CbDnp]::GetStatus($p) } catch {}',
+  '  $o += ("{0}|{1}|{2}|{3}" -f $p, $m, $i, $s)',
+  '}',
+  'Write-Output ("DNP:" + ($o -join ";"))'
+].join('\r\n');
+function dnpRead() {
+  if (process.platform !== 'win32') return Promise.resolve({ ok: false, why: 'csak Windowson' });
+  const dll = dnpDll(); if (!dll) return Promise.resolve({ ok: false, why: 'nincs DNP állapot-DLL (CspStat.dll) a gépen' });
+  let bits = 32; try { const b = fs.readFileSync(dll), o = b.readUInt32LE(0x3c); bits = b.readUInt16LE(o + 4) === 0x8664 ? 64 : 32; } catch (e) { return Promise.resolve({ ok: false, why: 'a DLL nem olvasható: ' + e.message }); }
+  const w = process.env.SystemRoot || 'C:\\Windows', ps = path.join(w, bits === 32 ? 'SysWOW64' : 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const ps1 = path.join(app.getPath('userData'), 'cbdnp.ps1');
+  try { if (!fs.existsSync(ps1) || fs.readFileSync(ps1, 'utf8') !== '\ufeff' + DNP_PS) fs.writeFileSync(ps1, '\ufeff' + DNP_PS, 'utf8'); } catch (e) { return Promise.resolve({ ok: false, why: e.message }); }
+  return new Promise(res => require('child_process').execFile(fs.existsSync(ps) ? ps : 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], { env: Object.assign({}, process.env, { CB_DNP_DLL: dll }), windowsHide: true, timeout: 15000 }, (err, out, er) => {
+    const m = /DNP:(.*)$/m.exec(String(out || ''));
+    if (!m) return res({ ok: false, why: ((err && err.killed) ? 'időtúllépés' : (String(er || '').trim().split(/\r?\n/)[0] || (err && err.message) || 'nincs válasz')).slice(0, 200), dll: path.basename(dll), bits });
+    const ports = m[1].trim() ? m[1].trim().split(';').map(x => { const [port, left, init, st] = x.split('|').map(Number); return { port, left, init, st }; }) : [];
+    res({ ok: true, ports, dll: path.basename(dll), bits });
+  }));
+}
+ipcMain.handle('prn:dnp', wrap(async () => dnpRead()));
 let pqT = null;
 function printWatch(printer) {
   if (process.platform !== 'win32' || MOCK) return;
