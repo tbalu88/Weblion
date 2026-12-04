@@ -506,13 +506,14 @@ body.win .corner{display:none}
   [data-s=review],[data-s=photo]{padding:3vw 4vw 3vw}
   .rv{flex-direction:column;gap:2.4vw;justify-content:flex-start}
   .rv-img{flex:1 1 0;min-height:0;width:100%;height:0}
-  .rv-side{width:100%;max-width:560px;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:1.6vw;align-items:center}
+  .rv-side{width:100%;max-width:min(92vw,720px);flex:none;display:grid;grid-template-columns:1fr 1fr;gap:1.6vw;align-items:center}
   .rv-side>*{grid-column:1/-1}
   .rv-side>[data-act=again],.rv-side>[data-act=done],[data-s=photo] .rv-side>[data-act=gallery],[data-s=photo] .rv-side>[data-act=back]{grid-column:auto}
   .rv-side h2{display:none}   /* álló képernyőn a kép a lényeg – a cím helyét is megkapja */
   .big{height:auto;min-height:52px;padding:1.4vw 3vw;font-size:clamp(16px,3.2vw,30px)}
   .big.sm{min-height:48px;font-size:16px}
-  .printui{gap:1.6vw}
+  .printui{gap:2.4vw;flex-direction:row;align-items:center}.printui .prrow{flex:1 1 0;min-width:44%}.printui .copies{flex:none}   /* Nyomtatás és példányszám egy sorban */
+  [data-s=photo] .rv-side>[data-act=reprint],[data-s=photo] .rv-side>[data-phcopies]{grid-column:auto}
   .copies{font-size:clamp(15px,2.8vw,26px);gap:2.4vw}.copies span{font-size:clamp(22px,4.4vw,40px);min-width:4vw}.copies button{width:clamp(48px,8vw,72px);height:clamp(48px,8vw,72px);font-size:clamp(22px,4.4vw,40px)}
   .qr{justify-content:center;padding:1.2vw 2vw;gap:2.4vw}.qr .qrc{width:clamp(96px,15vw,150px);height:clamp(96px,15vw,150px);min-width:0;min-height:0}.qr span{font-size:clamp(14px,2.6vw,24px)}
   .thumbs p{font-size:clamp(13px,2.4vw,22px);text-align:center;margin-bottom:1vw}.thumbs div{justify-content:center}.thumbs button{flex:0 0 auto;width:clamp(72px,14vw,130px)}.thumbs span{width:clamp(22px,4vw,34px);height:clamp(22px,4vw,34px);font-size:clamp(13px,2.4vw,20px)}
