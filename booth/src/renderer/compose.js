@@ -45,12 +45,12 @@
     const L = out.filter(r => r[0] + r[2] / 2 < W0 / 2).sort((p, q) => p[1] - q[1]), R = out.filter(r => r[0] + r[2] / 2 >= W0 / 2).sort((p, q) => p[1] - q[1]);
     /* 2026-12-03: csak akkor dupla csík, ha az ablakok nem lógnak át a lap közepén (két egymás alatti, teljes szélességű ablakot eddig bal+jobb csíknak vett → 1 fotó, kétszer) */
     const tol = W0 * 0.02, side = L.every(r => r[0] + r[2] <= W0 / 2 + tol) && R.every(r => r[0] >= W0 / 2 - tol), tb = H0 * 0.02;
-    if (side && L.length && L.length === R.length) return { holes: L.concat(R), map: L.map((_, i) => i).concat(R.map((_, i) => i)), shots: L.length };
+    if (side && L.length && L.length === R.length) return { holes: L.concat(R), map: L.map((_, i) => i).concat(R.map((_, i) => i)), shots: L.length, pad: k };
     /* 2026-11-30: fekvő 2×6" csík – a felső és az alsó fél ugyanannyi ablakkal → ugyanazok a fotók, balról jobbra */
     const T = out.filter(r => r[1] + r[3] / 2 < H0 / 2).sort((p, q) => p[0] - q[0]), Bo = out.filter(r => r[1] + r[3] / 2 >= H0 / 2).sort((p, q) => p[0] - q[0]);
-    if (W0 > H0 && T.length > 1 && T.length === Bo.length && T.every(r => r[1] + r[3] <= H0 / 2 + tb) && Bo.every(r => r[1] >= H0 / 2 - tb)) return { holes: T.concat(Bo), map: T.map((_, i) => i).concat(Bo.map((_, i) => i)), shots: T.length };
+    if (W0 > H0 && T.length > 1 && T.length === Bo.length && T.every(r => r[1] + r[3] <= H0 / 2 + tb) && Bo.every(r => r[1] >= H0 / 2 - tb)) return { holes: T.concat(Bo), map: T.map((_, i) => i).concat(Bo.map((_, i) => i)), shots: T.length, pad: k };
     const all = out.sort((p, q) => p[1] - q[1] || p[0] - q[0]);
-    return { holes: all, map: all.map((_, i) => i), shots: Math.max(1, Math.min(4, all.length)) };
+    return { holes: all, map: all.map((_, i) => i), shots: Math.max(1, Math.min(4, all.length)), pad: k };
   }
   /* shots: Image/Canvas lista; opts: { title, date, tpl: { img, holes, map } } – visszaad: canvas */
   function compose(cv, shots, opts) {
@@ -59,7 +59,7 @@
     if (opts.tpl) {
       const t = opts.tpl; cv.width = t.img.naturalWidth; cv.height = t.img.naturalHeight;
       g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-      t.holes.forEach((r, i) => { const s = shots[t.map[i] % shots.length]; if (s) cover(g, s, r[0] - 2, r[1] - 2, r[2] + 4, r[3] + 4); });
+      const p = (t.pad || 1) + 2; t.holes.forEach((r, i) => { const s = shots[t.map[i] % shots.length]; if (s) cover(g, s, r[0] - p, r[1] - p, r[2] + 2 * p, r[3] + 2 * p); });   /* 12-04: a keresés k-szoros kicsinyítésen fut → a fotó k+2 pixellel a sablon alá nyúlik, hogy ne maradjon fehér csík */
       g.drawImage(t.img, 0, 0);
       return cv;
     }
