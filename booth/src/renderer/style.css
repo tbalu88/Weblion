@@ -472,7 +472,9 @@ body.win .corner{display:none}
 /* 2026-12-01: 11 fül – kiférnek egy sorba, görgetősáv nélkül (a gomb a hely szerint szűkül) */
 .st-tabs{overflow-x:visible}.st-tabs button{flex:1 1 0;min-width:0;padding:0 4px}.st-tabs button span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1250px){.st-tabs button{font-size:12.5px;letter-spacing:-.01em}}
-@media (max-width:900px){.st-tabs{overflow-x:auto}.st-tabs button{flex:0 0 auto;min-width:74px}}
+/* 2026-12-04: keskeny (álló) képernyőn nem görgetős a fülsor – az ikonok és a feliratok kisebbek, a legkeskenyebben csak az ikon marad */
+@media (max-width:900px){.st-tabs{overflow-x:visible}.st-tabs button{flex:1 1 0;min-width:0;height:58px;padding:0 2px;gap:3px;font-size:10.5px;letter-spacing:-.02em}.st-tabs button svg{width:20px;height:20px}}
+@media (max-width:560px){.st-tabs button{height:46px}.st-tabs button span{display:none}.st-tabs button svg{width:22px;height:22px}}
 /* 2026-12-03: egy rendezvény több sablonja – a kezelő itt választja az aktívat */
 .st-slots{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin-top:10px}.st-slots[hidden]{display:none!important}
 .st-slots>span{flex-basis:100%;color:var(--mu);font-size:14px}

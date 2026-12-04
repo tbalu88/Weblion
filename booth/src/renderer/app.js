@@ -1688,6 +1688,8 @@
   }
   function updUnprep() { const o = document.querySelector('.updov'); if (o) o.remove(); lsSet('cb_resume', null); }
   /* 2026-11-27: ablakos nézetben a bal felső sarokban teljes képernyő gomb */
+  /* 12-04: keskeny képernyőn a fülek csak ikonnal látszanak – a név súgóként és felolvasóknak megmarad */
+  document.querySelectorAll('.st-tabs button').forEach(b => { const t = b.textContent.trim(); if (t) { b.title = t; b.setAttribute('aria-label', t); } });
   async function fsSync() { try { const r = await B.isFullscreen(); const b = $('[data-act=fsgo]'), w = !!(r && r.ok && !r.v); if (b) b.hidden = !w; document.body.classList.toggle('win', w); /* ablakban a rejtett sarok-zóna nem takarja a gombot */ } catch (e) { /* */ } }
   window.addEventListener('resize', () => { clearTimeout(S.fsT); S.fsT = setTimeout(fsSync, 300); });
   async function remoteUpd() {
