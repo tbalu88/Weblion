@@ -63,6 +63,7 @@
   async function liveOn() {
     const v = $('[data-video]'), im = $('[data-lvimg]');
     document.querySelector('.lv').classList.toggle('mir', S.cfg.mirror !== false);
+    document.querySelector('.lv').dataset.rot = WEB() ? '0' : String(camRot());
     if (WEB()) {
       im.hidden = true; v.hidden = false;
       let st = null;
@@ -313,8 +314,16 @@
   const pose = t => { const p = $('[data-pose]'); if (U().getReady === false) t = ''; p.textContent = t || ''; p.hidden = !t; };
   const cdNext = () => Number(U().cdNext) || Number(S.cfg.countdown) || 3;
   const cdSec = mode => { const b = Number(S.cfg.countdown) || 3; return mode === 'group' ? Math.max(b, Number(U().groupCd) || 6) : mode === 'spin' ? Math.max(b, Number(U().spinCd) || 5) : b; };
+  /* 2026-12-04: elforgatott (álló) kamera – a kész fotót a beállított szöggel forgatjuk; az élőképet CSS forgatja (.lv[data-rot]) */
+  const camRot = () => Number(U().camRot) || 0;
+  async function rotImg(img) {
+    const r = camRot(); if (!r || WEB()) return img;
+    const w = img.naturalWidth, h = img.naturalHeight, q = r % 180 !== 0, c = document.createElement('canvas'); c.width = q ? h : w; c.height = q ? w : h;
+    const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(r * Math.PI / 180); g.drawImage(img, -w / 2, -h / 2);
+    return loadImg(c.toDataURL('image/jpeg', 0.95));
+  }
   async function shoot(mode) {
-    const img = await loadImg(await snap()); chk();
+    const img = await rotImg(await loadImg(await snap())); chk();
     B.saveShot(img.src);
     return mode === 'glam' ? glamify(img) : img;
   }
@@ -956,7 +965,10 @@
     const br = $('[data-brand]'); if (sc.brand) br.textContent = sc.brand; else br.innerHTML = sc.logo === false ? '' : '<i class="ec-logo" role="img" aria-label="EventCrazy"></i>';
     document.documentElement.style.setProperty('--o', sc.color || '#E8894A');
     document.documentElement.style.setProperty('--g', sc.color ? 'linear-gradient(120deg,' + sc.color + ' 0%,' + sc.color + ' 100%)' : 'linear-gradient(120deg,#E8894A 0%,#F2B35B 100%)');
-    const box = $('[data-bgm]'); if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = ''; } box.innerHTML = '';
+    /* 12-04: ugyanazt a hátteret nem rajzoljuk újra (a videó minden beállítás-frissítéskor elölről indult → szakadozott) */
+    const box = $('[data-bgm]'), bk = sc.bg instanceof Blob ? 'bg:' + sc.bg.size + ':' + sc.bg.type : (xmasOn() && sc.xmas !== false ? 'xmas' : '');
+    if (bk && bk === S.bgKey && box.firstChild) return sc;
+    S.bgKey = bk; if (bgUrl) { URL.revokeObjectURL(bgUrl); bgUrl = ''; } box.innerHTML = '';
     if (sc.bg instanceof Blob) { bgUrl = URL.createObjectURL(sc.bg); box.innerHTML = /^video\//.test(sc.bg.type) ? '<video autoplay muted loop playsinline src="' + bgUrl + '"></video>' : '<img alt="" src="' + bgUrl + '">'; }
     /* 2026-12-04: karácsonyi háttérvideó decemberben (dec. 31-ig) alapból – kikapcsolható; a saját háttér elsőbbséget kap */
     else if (xmasOn() && sc.xmas !== false) {
@@ -1033,11 +1045,11 @@
   $('[data-stq]').addEventListener('input', e => search(e.target.value));
 
   /* a felület saját beállításai (cfg.ui) */
-  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot'], UI_SEL = ['paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['questions', 'consentText', 'lanSsid'];
+  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot'], UI_SEL = ['camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['questions', 'consentText', 'lanSsid'];
   const UI_PRN = ['printScale', 'printDx', 'printDy'];
   const verGe = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
   const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.tpl && S.tpl.strip) }; };
-  const UI_DEF = { drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
+  const UI_DEF = { camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
   function uiForm() {
