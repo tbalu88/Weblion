@@ -316,8 +316,27 @@
   const cdSec = mode => { const b = Number(S.cfg.countdown) || 3; return mode === 'group' ? Math.max(b, Number(U().groupCd) || 6) : mode === 'spin' ? Math.max(b, Number(U().spinCd) || 5) : b; };
   /* 2026-12-04: elforgatott (álló) kamera – a kész fotót a beállított szöggel forgatjuk; az élőképet CSS forgatja (.lv[data-rot]) */
   const camRot = () => Number(U().camRot) || 0;
+  /* a JPEG EXIF-tájolása fokban (a fényképező a saját helyzetérzékelője szerint beírja; a betöltés ezt már alkalmazza) */
+  function exifDeg(src) {
+    try {
+      if (!/^data:image\/jpe?g;base64,/i.test(src)) return 0;
+      const b = atob(src.slice(src.indexOf(',') + 1, src.indexOf(',') + 1 + 87384)), u = i => b.charCodeAt(i) & 255;
+      for (let i = 2; i < b.length - 10;) {
+        if (u(i) !== 0xFF) return 0; const m = u(i + 1), len = (u(i + 2) << 8) | u(i + 3);
+        if (m === 0xE1 && b.substr(i + 4, 4) === 'Exif') {
+          const t = i + 10, le = b.substr(t, 2) === 'II', r16 = o => le ? u(o) | (u(o + 1) << 8) : (u(o) << 8) | u(o + 1), r32 = o => le ? (u(o) | (u(o + 1) << 8) | (u(o + 2) << 16)) + u(o + 3) * 16777216 : u(o) * 16777216 + ((u(o + 1) << 16) | (u(o + 2) << 8) | u(o + 3));
+          const ifd = t + r32(t + 4), n = r16(ifd);
+          for (let k = 0; k < n; k++) { const e = ifd + 2 + k * 12; if (r16(e) === 0x0112) { const o = r16(e + 8); return o === 6 ? 90 : o === 8 ? 270 : o === 3 ? 180 : 0; } }
+          return 0;
+        }
+        if (m === 0xDA) return 0; i += 2 + len;
+      }
+    } catch (e) { /* */ }
+    return 0;
+  }
   async function rotImg(img) {
-    const r = camRot(); if (!r || WEB()) return img;
+    /* 12-04: a fényképező EXIF-forgatását a betöltés már elvégezte – csak a hiányzó részt forgatjuk (különben kétszer fordult) */
+    const r = WEB() ? 0 : (camRot() - exifDeg(img.src) + 360) % 360; if (!r) return img;
     const w = img.naturalWidth, h = img.naturalHeight, q = r % 180 !== 0, c = document.createElement('canvas'); c.width = q ? h : w; c.height = q ? w : h;
     const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(r * Math.PI / 180); g.drawImage(img, -w / 2, -h / 2);
     return loadImg(c.toDataURL('image/jpeg', 0.95));
