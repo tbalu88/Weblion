@@ -1492,8 +1492,8 @@
     S.dnpBusy = true; S.dnpAt = Date.now();
     try {
       const pr = ((await B.printers()).v) || [];
-      if (pr.some(p => /rx-?1/i.test(p.name))) { S.dnp = { why: 'DS-RX1 mellett nem kérdezzük le' }; return; }
-      if (!pr.some(p => /ds-?620/i.test(p.name))) { S.dnp = null; return; }
+      if (!pr.some(p => /ds-?620/i.test(p.name))) { S.dnp = null; return; }   /* 12-04: DS620 nélkül (pl. csak DS-RX1) nem jelenik meg sor és figyelmeztetés */
+      if (pr.some(p => /rx-?1/i.test(p.name))) { S.dnp = { why: 'a gépre DS-RX1 is telepítve van – mellette nem kérdezzük le (megakaszthatja)' }; return; }
       const r = (await B.dnp()).v || {};
       if (!r.ok) { if (!S.dnp || S.dnp.why !== r.why) B.log('DNP-számláló: ' + r.why); S.dnp = { why: r.why }; return; }
       const p = (r.ports || [])[0];
