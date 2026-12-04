@@ -503,21 +503,21 @@ body.win .corner{display:none}
   .recstop{bottom:8vw;padding:0 8vw}
   .xbtn{top:3vw;right:3vw}
   /* eredmény / galériakép: felül a kép, alatta a vezérlők */
-  [data-s=review],[data-s=photo]{padding:4vw 5vw 5vw}
-  .rv{flex-direction:column;gap:3vw;justify-content:flex-start}
+  [data-s=review],[data-s=photo]{padding:3vw 4vw 3vw}
+  .rv{flex-direction:column;gap:2.4vw;justify-content:flex-start}
   .rv-img{flex:1 1 0;min-height:0;width:100%;height:0}
-  .rv-side{width:100%;max-width:640px;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:2vw;align-items:center}
+  .rv-side{width:100%;max-width:560px;flex:none;display:grid;grid-template-columns:1fr 1fr;gap:1.6vw;align-items:center}
   .rv-side>*{grid-column:1/-1}
   .rv-side>[data-act=again],.rv-side>[data-act=done],[data-s=photo] .rv-side>[data-act=gallery],[data-s=photo] .rv-side>[data-act=back]{grid-column:auto}
-  .rv-side h2{font-size:6vw;margin:0;text-align:center}
-  .big{height:auto;min-height:64px;padding:2vw 3vw;font-size:4.4vw}
+  .rv-side h2{display:none}   /* álló képernyőn a kép a lényeg – a cím helyét is megkapja */
+  .big{height:auto;min-height:52px;padding:1.4vw 3vw;font-size:clamp(16px,3.2vw,30px)}
   .big.sm{min-height:48px;font-size:16px}
-  .printui{gap:2.4vw}
-  .copies{font-size:3.8vw;gap:3vw}.copies span{font-size:6vw;min-width:5vw}.copies button{width:11vw;height:11vw;font-size:6vw}
-  .qr{justify-content:center}.qr .qrc{width:20vw;height:20vw}.qr span{font-size:3.4vw}
-  .thumbs p{font-size:3.2vw}.thumbs span{width:5vw;height:5vw;font-size:3vw}
+  .printui{gap:1.6vw}
+  .copies{font-size:clamp(15px,2.8vw,26px);gap:2.4vw}.copies span{font-size:clamp(22px,4.4vw,40px);min-width:4vw}.copies button{width:clamp(48px,8vw,72px);height:clamp(48px,8vw,72px);font-size:clamp(22px,4.4vw,40px)}
+  .qr{justify-content:center;padding:1.2vw 2vw;gap:2.4vw}.qr .qrc{width:clamp(96px,15vw,150px);height:clamp(96px,15vw,150px);min-width:0;min-height:0}.qr span{font-size:clamp(14px,2.6vw,24px)}
+  .thumbs p{font-size:clamp(13px,2.4vw,22px);text-align:center;margin-bottom:1vw}.thumbs div{justify-content:center}.thumbs button{flex:0 0 auto;width:clamp(72px,14vw,130px)}.thumbs span{width:clamp(22px,4vw,34px);height:clamp(22px,4vw,34px);font-size:clamp(13px,2.4vw,20px)}
   .shr .big{font-size:3.8vw}
-  .rv-t{font-size:3.2vw}
+  .rv-t{font-size:clamp(13px,2.4vw,22px)}
   /* választó képernyők: 2 oszlop */
   [data-s=modes],[data-s=tpls],[data-s=aistyle]{gap:6vw;padding:6vw 5vw;overflow:auto;justify-content:safe center}
   .md-h{font-size:8vw;text-align:center}
