@@ -534,7 +534,7 @@
     try { if (WEB()) await webStream().catch(() => null); cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { cams = []; }
     $('[data-spincam]').innerHTML = '<option value="">(ugyanaz, mint a fotózásnál)</option>' + cams.map((d, i) => '<option value="' + d.deviceId.replace(/"/g, '&quot;') + '">' + (d.label || ('Kamera ' + (i + 1))).replace(/</g, '&lt;') + '</option>').join('');
     f.elements.camId.innerHTML = '<option value="">(az első / beépített kamera)</option>' + cams.map((d, i) => '<option value="' + d.deviceId.replace(/"/g, '&quot;') + '"' + (d.deviceId === c.camId ? ' selected' : '') + '>' + (d.label || ('Kamera ' + (i + 1))).replace(/</g, '&lt;') + '</option>').join('');
-    camRows();
+    camFormRows();
     f.elements.boothKey.value = c.boothKey || '';
     const d0 = (c.event && c.event.date) || new Date().toISOString().slice(0, 10);
     $('[data-evdate]').value = d0; S.evList = null;
@@ -1006,8 +1006,9 @@
     if (f.size > 300 * 1048576) { $('[data-stmsg]').textContent = 'A fájl túl nagy (legfeljebb 300 MB).'; return; }
     try { const sc = (await kvGet('screen')) || {}; sc.bg = f; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Háttér beállítva.'; } catch (x) { $('[data-stmsg]').textContent = 'A háttér nem menthető: ' + x.message; }
   });
-  function camRows() { const f = $('[data-form]'), web = f.elements.camera.value !== 'dcc'; f.querySelectorAll('[data-web]').forEach(x => { x.hidden = !web; }); f.querySelectorAll('[data-dcc]').forEach(x => { x.hidden = web; }); }
-  $('[data-form]').elements.camera.addEventListener('change', camRows);
+  /* 12-04: átnevezve – a Kamera-panel azonos nevű függvénye felülírta, így DSLR-nél is látszottak a webkamerás mezők */
+  function camFormRows() { const f = $('[data-form]'), web = f.elements.camera.value !== 'dcc'; f.querySelectorAll('[data-web]').forEach(x => { x.hidden = !web; }); f.querySelectorAll('[data-dcc]').forEach(x => { x.hidden = web; }); }
+  $('[data-form]').elements.camera.addEventListener('change', camFormRows);
   function modeInfo() { $('[data-modeinfo]').textContent = S.cfg.boothKey ? '' : '⚠ nincs gépkulcs: QR és online galéria kikapcsolva (F2)'; }   /* 2026-12-01: a főképernyőre nem kell felirat (kamera, fotószám, deal, sablon) – csak a gépkulcs hiánya */
   /* ---------- kezelőpult: fülek a vendég útja szerint, keresés, indulás előtti ellenőrzés, szünet */
   function tab(t) {
