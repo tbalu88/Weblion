@@ -211,3 +211,8 @@
 
 .kb-cedit{margin-top:4px}.kb-cedit textarea{width:100%;box-sizing:border-box;border:1.5px solid #2F5BD8;border-radius:8px;padding:7px 10px;font:inherit;line-height:1.45;resize:vertical}.kb-cedit div{display:flex;gap:6px;margin-top:6px}
 .kb-coms p[data-cbody]{cursor:text}
+/* 2026-12-04: mobilon az oszlopok egyenként lapozhatók (oldalra húzva a következő oszlop a helyére ugrik) */
+@media (max-width:760px){
+	.kb-lists{scroll-snap-type:x mandatory;scroll-padding-left:12px;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
+	.kb-list{scroll-snap-align:start}
+}

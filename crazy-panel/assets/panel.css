@@ -821,3 +821,6 @@ html[data-theme="dark"] .cpx-top img,html[data-theme="dark"] .cpx-top [style*="b
   .cpx-mnav>.cpx-btn{flex:none}
   .cpx-mnav .seg.wkm{flex-basis:100%;margin-top:0}
 }
+/* 2026-12-04: mobilon nyitott adatlapnál a háttéroldal nem görög (iOS-en az ujj a mögötte lévő oldalt vitte – a csúszka mozgott, a tartalom nem) */
+html:has(#cpx-modal:not([hidden])),body:has(#cpx-modal:not([hidden])){overflow:hidden}
+.cpx-sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
