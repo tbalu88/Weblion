@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.457');
+define('CP_PANEL_VER', '2.9.458');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -3166,9 +3166,17 @@ function cp_el_render_form($tok) {
 	$dhx = isset($ev['hx']) ? (string) $ev['hx'] : '';
 	if ($dhx === '') { $dhx = cp_el_s($st, 'hx'); }
 	if ($dhx === '' || !in_array($dhx, cp_el_hx_values(), true)) { $dhx = '0'; }
+	/* 2026-12-04: ha a Beosztásban csak „alvállalkozó” kezelő van kiosztva erre a dealre → az adatlap alvállalkozós (nincs nyomtató / „jól működött a gép?”) */
+	$subOnly = false;
+	if (function_exists('cp_slot_t') && function_exists('cp_kz_t')) {
+		global $wpdb;
+		$kn = (array) $wpdb->get_col($wpdb->prepare('SELECT k.name FROM ' . cp_slot_t() . ' p JOIN ' . cp_kz_t() . " k ON k.id = p.kz_id WHERE p.deal_id = %d AND p.status = 'final'", (int) $id));
+		$subOnly = $kn && !array_filter($kn, function ($n) { return !preg_match('/alv[aá]llalkoz/iu', (string) $n); });
+	}
 	$data = array(
 		'ajax' => admin_url('admin-ajax.php'),
 		'k' => $tok,
+		'sub' => $subOnly,
 		'd' => $ev['date'],
 		'rows' => $list,
 		'gmOk' => $gmo ? $gmo[0] : '',
@@ -3271,7 +3279,7 @@ function cp_el_form_js() {
     document.getElementById('cpk-gmn').hidden = !(g && g.value !== D.gmOk);
   }
   /* 2026-12-04: alvállalkozónál nincs saját gépünk → a nyomtató típusa és a „Jól működött a gép?” kérdés elrejtve (és üresen megy) */
-  function isSub() { return /alv[aá]llalkoz/i.test(String(row().name || '')) || all('input[name=sv]').some(function (x) { return x.checked && /alv[aá]llalkoz/i.test(x.value); }); }   /* 12-04: a beosztásban „alvállalkozó” kezelő is */
+  function isSub() { return !!D.sub || /alv[aá]llalkoz/i.test(String(row().name || '')) || all('input[name=sv]').some(function (x) { return x.checked && /alv[aá]llalkoz/i.test(x.value); }); }   /* 12-04: a beosztásban „alvállalkozó” kezelő is */
   function subToggle() {
     var on = isSub(), pl = f.elements.pt.closest('label'), gb = f.querySelector('.cpk-gm');
     if (pl) pl.hidden = on; if (gb) gb.hidden = on;
@@ -3286,7 +3294,7 @@ function cp_el_form_js() {
     all('input[name=gm]').forEach(function (x) { x.checked = x.value === (r.gm || ''); });
     var sv = String(r.sv || '').split(',').map(function (x) { return x.trim().toLowerCase(); });
     all('input[name=sv]').forEach(function (x) { x.checked = sv.indexOf(x.value.toLowerCase()) >= 0; });
-    if (/alv[aá]llalkoz/i.test(String(r.name || '')) && !all('input[name=sv]').some(function (x) { return x.checked; })) all('input[name=sv]').forEach(function (x) { if (/alv[aá]llalkoz/i.test(x.value)) x.checked = true; });
+    if ((D.sub || /alv[aá]llalkoz/i.test(String(r.name || ''))) && !all('input[name=sv]').some(function (x) { return x.checked; })) all('input[name=sv]').forEach(function (x) { if (/alv[aá]llalkoz/i.test(x.value)) x.checked = true; });
     if (window.cpkSvSync) { window.cpkSvSync(); }
     gmToggle();
     subToggle();
