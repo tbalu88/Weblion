@@ -551,3 +551,5 @@ body.win .corner{display:none}
 .qr span{color:var(--mu)}
 /* 12-04: gombikon a betűmérethez igazítva (a ✉ karakter kisebb és máshogy ült) */
 .big .bi{width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:.45em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* 12-04: a −/+ jel rajzolt ikon – a betűs jel a betűtípus miatt elcsúszott a körben */
+.copies button{display:inline-flex;align-items:center;justify-content:center;padding:0}.copies .pm{width:44%;height:44%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
