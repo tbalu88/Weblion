@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.456');
+define('CP_PANEL_VER', '2.9.457');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -3271,7 +3271,7 @@ function cp_el_form_js() {
     document.getElementById('cpk-gmn').hidden = !(g && g.value !== D.gmOk);
   }
   /* 2026-12-04: alvállalkozónál nincs saját gépünk → a nyomtató típusa és a „Jól működött a gép?” kérdés elrejtve (és üresen megy) */
-  function isSub() { return all('input[name=sv]').some(function (x) { return x.checked && /alv[aá]llalkoz/i.test(x.value); }); }
+  function isSub() { return /alv[aá]llalkoz/i.test(String(row().name || '')) || all('input[name=sv]').some(function (x) { return x.checked && /alv[aá]llalkoz/i.test(x.value); }); }   /* 12-04: a beosztásban „alvállalkozó” kezelő is */
   function subToggle() {
     var on = isSub(), pl = f.elements.pt.closest('label'), gb = f.querySelector('.cpk-gm');
     if (pl) pl.hidden = on; if (gb) gb.hidden = on;
@@ -3286,6 +3286,7 @@ function cp_el_form_js() {
     all('input[name=gm]').forEach(function (x) { x.checked = x.value === (r.gm || ''); });
     var sv = String(r.sv || '').split(',').map(function (x) { return x.trim().toLowerCase(); });
     all('input[name=sv]').forEach(function (x) { x.checked = sv.indexOf(x.value.toLowerCase()) >= 0; });
+    if (/alv[aá]llalkoz/i.test(String(r.name || '')) && !all('input[name=sv]').some(function (x) { return x.checked; })) all('input[name=sv]').forEach(function (x) { if (/alv[aá]llalkoz/i.test(x.value)) x.checked = true; });
     if (window.cpkSvSync) { window.cpkSvSync(); }
     gmToggle();
     subToggle();
