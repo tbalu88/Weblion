@@ -78,7 +78,8 @@ class CbCam
         ManualResetEvent ready = new ManualResetEvent(false);
         Thread ct = new Thread(() => { camD = Dispatcher.CurrentDispatcher; try { Connect(); } catch (Exception e) { Log("indulás: " + e.Message); } ready.Set(); Dispatcher.Run(); });
         ct.SetApartmentState(ApartmentState.STA); ct.IsBackground = true; ct.Start();
-        ready.WaitOne();
+        // 0.20.10: legfeljebb 4 mp-et várunk a fényképezőre – beragadt gépnél is elindul a HTTP (a program nem fagy le percekre, a kapcsolódás a háttérben folytatódik)
+        if (!ready.WaitOne(4000)) Log("a fényképező még nem válaszol – a kamerakezelő elindul, a kapcsolódás a háttérben folytatódik");
         new Thread(LiveLoop) { IsBackground = true }.Start();
         TcpListener srv = new TcpListener(IPAddress.Loopback, port);
         try { srv.Start(); }
@@ -156,9 +157,20 @@ class CbCam
         }
     }
 
+    // 0.20.10: a „foglalt” (MTP device busy) leállítást pár tizedmásodpercenként újrapróbáljuk – különben a gép élőképben marad,
+    // és az exponálást „Invalid status”-szal elutasítja (Nikon D5200, 12-04)
     static void LiveStop()
     {
-        try { OnCam(() => { ICameraDevice d = Cam(); if (d != null && lvOn) d.StopLiveView(); }); } catch (Exception e) { Log("élőkép leállítása: " + e.Message); }
+        for (int i = 0; i < 5; i++)
+        {
+            try { OnCam(() => { ICameraDevice d = Cam(); if (d != null && lvOn) d.StopLiveView(); }); break; }
+            catch (Exception e)
+            {
+                Log("élőkép leállítása: " + e.Message + (i < 4 && e.Message.IndexOf("busy", StringComparison.OrdinalIgnoreCase) >= 0 ? " – újra" : ""));
+                if (i >= 4 || e.Message.IndexOf("busy", StringComparison.OrdinalIgnoreCase) < 0) break;
+                Thread.Sleep(300);
+            }
+        }
         lvOn = false;
     }
 
@@ -175,8 +187,8 @@ class CbCam
             {
                 bool wasLv = lvOn;
                 bool fromLv = wasLv && keepLv && lvCapMode != 3;
-                if (wasLv && !fromLv) { LiveStop(); Thread.Sleep(250); }
-                if (!keepLv) { lvWanted = false; lvHoldUntil = DateTime.Now.AddSeconds(4); }
+                if (!keepLv) { lvWanted = false; lvHoldUntil = DateTime.Now.AddSeconds(4); }   // 0.20.10: előbb az élőkép-képkockák lekérése áll le (azok tartották „foglaltan” a gépet)
+                if (wasLv && !fromLv) { Thread.Sleep(150); LiveStop(); Thread.Sleep(250); }
                 Log("exponálás " + (fromLv ? "élőképből" : "élőkép nélkül"));
                 bool done = false;
                 if (fromLv)
