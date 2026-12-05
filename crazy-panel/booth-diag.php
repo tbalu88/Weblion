@@ -141,7 +141,7 @@ function cp_bdg_ajax_ask() {
  * A kérés a gép következő állapotjelentésére (1 percen belül) megy ki; a gép csak tétlen kezdőképernyőn frissít. Az állapotot
  * (keresés / letöltés / telepítés / hiba / naprakész) a jelentésekben küldi; a sikert az jelzi, hogy a gép újabb verzióval jelentkezik. */
 function cp_bdg_upd_all() { $u = get_option('cp_bdg_upd', array()); return is_array($u) ? $u : array(); }
-if (!defined('CP_BOOTH_SHELL_LATEST')) { define('CP_BOOTH_SHELL_LATEST', '0.20.9'); } /* a legutóbbi Crazy Booth programkiadás (booth-v…) */
+if (!defined('CP_BOOTH_SHELL_LATEST')) { define('CP_BOOTH_SHELL_LATEST', '0.20.10'); } /* a legutóbbi Crazy Booth programkiadás (booth-v…) */
 function cp_bdg_shell($ver) { return preg_replace('/\/.*$/', '', (string) $ver); }
 add_action('wp_ajax_nopriv_cp_bdg_upd', 'cp_bdg_ajax_upd'); add_action('wp_ajax_cp_bdg_upd', 'cp_bdg_ajax_upd');
 function cp_bdg_ajax_upd() {
