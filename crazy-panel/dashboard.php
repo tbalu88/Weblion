@@ -112,12 +112,13 @@ function cp_dash_ajax_data() {
 			FROM $D WHERE deleted_at IS NULL", cp_dash_utc($m0), cp_dash_utc($m0), cp_dash_utc($m0), cp_dash_utc($m0)), ARRAY_A);
 			/* aláírt szerződéses dealek (Open + Won) a hónapban, a deal kezdő napja alapján; a „signed_stages” beállítás szakaszai */
 			$sigL = array_values(array_filter(array_map('mb_strtolower', cp_panel_lines(cp_panel_opts()['signed_stages']))));
-			$k['e_n'] = 0;
+			$k['e_n'] = 0; $k['e_v'] = 0;
 			if ($sigL) {
 				$ph = implode(',', array_fill(0, count($sigL), '%s'));
-				$k['e_n'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $D WHERE deleted_at IS NULL AND status IN ('Open', 'Won') AND LOWER(stage) IN ($ph) AND event_d BETWEEN %s AND %s", array_merge($sigL, array(wp_date('Y-m-01'), wp_date('Y-m-t')))));
+				$ev = $wpdb->get_row($wpdb->prepare("SELECT COUNT(*) n, COALESCE(SUM(value), 0) v FROM $D WHERE deleted_at IS NULL AND status IN ('Open', 'Won') AND LOWER(stage) IN ($ph) AND event_d BETWEEN %s AND %s", array_merge($sigL, array(wp_date('Y-m-01'), wp_date('Y-m-t')))), ARRAY_A);
+				$k['e_n'] = (int) $ev['n']; $k['e_v'] = (float) $ev['v'];
 			}
-		$out['kpi'] = array('open_n' => (int) $k['o_n'], 'open_v' => (float) $k['o_v'], 'won_n' => (int) $k['w_n'], 'won_v' => (float) $k['w_v'], 'new_n' => (int) $k['c_n'], 'lost_n' => (int) $k['l_n'], 'ev_n' => (int) $k['e_n']);
+		$out['kpi'] = array('open_n' => (int) $k['o_n'], 'open_v' => (float) $k['o_v'], 'won_n' => (int) $k['w_n'], 'won_v' => (float) $k['w_v'], 'new_n' => (int) $k['c_n'], 'lost_n' => (int) $k['l_n'], 'ev_n' => (int) $k['e_n'], 'ev_v' => (float) $k['e_v']);
 	}
 	$out['can'] = array('deals' => cp_panel_can_x('deals'), 'mail' => cp_panel_can_x('mail'), 'feladatok' => cp_panel_can_x('feladatok'), 'naptar' => cp_panel_can_x('naptar'), 'gnaptar' => function_exists('cp_gcal_ok') && cp_panel_can_x('gnaptar'));
 	wp_send_json_success($out);
