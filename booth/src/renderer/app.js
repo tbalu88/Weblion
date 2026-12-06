@@ -185,7 +185,8 @@
       /* 0.20.0: önjavítás – egyszer újracsatlakoztatjuk a kamerát és újra exponálunk */
       /* 2026-11-30: foglalt kamera („busy”) → nem indítjuk újra, csak várunk és újra exponálunk; különben újracsatlakozás.
          Az élőképet az újrapróbálás előtt NEM indítjuk (az élőkép-indítás és az exponálás ütközött: „Device is busy”) */
-      const isBusy = /busy|foglalt|még tart/i.test(e.message);
+      /* 0.20.11: a fókuszhiba („Unable to focus”) nem kamera-összeomlás: a fényképező a következő próbára élesít – ilyenkor nem indítjuk újra a kamerakezelőt */
+      const isBusy = /busy|foglalt|még tart|focus|fókusz/i.test(e.message);
       /* 2026-11-30: az élőképből exponálást nem minden gép tudja (Nikon D5100: „Invalid status”) → a beállítást kikapcsoljuk, és élőkép nélkül exponálunk */
       if (/invalid status/i.test(e.message) && U().lvShoot) {
         B.log('ez a fényképezőgép nem tud élőképből exponálni – „Exponálás élőképből” kikapcsolva');

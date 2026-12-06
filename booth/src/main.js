@@ -181,7 +181,11 @@ const WINPRINT_PS = [
   '    $e.HasMorePages = $false',
   '  })',
   '  $pd.Print()',
-  '  Write-Output ($script:info + $(if ($script:cut) { "; " + $script:cut } else { "" }))',
+  /* 0.20.11: ha a Windows nem hívta meg az oldal-rajzolót, nem készült nyomat – ez eddig sikernek látszott (csak „ok”) */
+  '  if (-not $script:info) { throw "nem készült nyomtatási oldal (a Windows nem küldte a nyomatot)" }',
+  /* 0.20.11: naplóba: megjelent-e a feladat a Windows nyomtatási sorában (csak tájékoztató) */
+  '  $seen = $false; for ($i = 0; $i -lt 6 -and -not $seen; $i++) { Start-Sleep -Milliseconds 500; try { $seen = [bool](Get-PrintJob -PrinterName $pd.PrinterSettings.PrinterName -ErrorAction Stop | Where-Object { $_.DocumentName -eq "Crazy Booth" }) } catch { break } }',
+  '  Write-Output ($script:info + $(if ($script:cut) { "; " + $script:cut } else { "" }) + "; sor: " + $(if ($seen) { "igen" } else { "nincs látható feladat" }))',
   '} finally { $im.Dispose() }'
 ].join('\r\n');
 function winPrint(dataUrl, o) {
