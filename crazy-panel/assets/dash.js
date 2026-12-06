@@ -61,9 +61,15 @@
 		if (x.kpi) {
 			const k = x.kpi, tile = (n, l, s, tab) => '<button type="button" class="dh-kpi" data-go="' + tab + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</button>';
 			html += '<div class="dh-kpis">' + tile(k.new_n, 'Új deal ebben a hónapban', k.lost_n ? k.lost_n + ' elvesztett' : '', 'deals') + tile(k.won_n, 'Megnyert ebben a hónapban', k.won_v ? ft(k.won_v) : '', 'deals') +
-				tile(k.open_n, 'Nyitott deal', k.open_v ? ft(k.open_v) : '', 'deals') + tile(k.ev_n, 'Aláírt szerződés ebben a hónapban', k.ev_v ? ft(k.ev_v) : '', x.can.gnaptar ? 'gnaptar' : x.can.naptar ? 'naptar' : 'deals') + '</div>';
+				tile(k.open_n, 'Nyitott deal', k.open_v ? ft(k.open_v) : '', 'deals') + tile(k.ev_n, 'Rendezvény ebben a hónapban (aláírt szerződéssel)', k.ev_v ? ft(k.ev_v) : '', x.can.gnaptar ? 'gnaptar' : x.can.naptar ? 'naptar' : 'deals') + '</div>';
 		}
 		html += '<div class="dh-grid">';
+		/* a hónap rendezvényei szakaszonként (aláírt szerződéstől, a lement és a megnyert is) */
+		if (x.ev_by && x.kpi) {
+			const sr = r => '<tr><td>' + esc(r.st) + '</td><td>' + r.n + '</td><td>' + ft(r.v) + '</td></tr>';
+			html += card('dh-sum', 'A hónap rendezvényei – összesítés', ico('naptar'), x.ev_by.length ? '<table class="dh-st"><thead><tr><th>Szakasz</th><th>db</th><th>Érték</th></tr></thead><tbody>' + x.ev_by.map(sr).join('') +
+				'</tbody><tfoot><tr><td>Összesen</td><td>' + x.kpi.ev_n + '</td><td>' + ft(x.kpi.ev_v) + '</td></tr></tfoot></table>' : empty('Ebben a hónapban még nincs aláírt szerződéses rendezvény.'));
+		}
 		/* figyelmet igényel – javaslatok */
 		const att = [];
 		const evSeen = new Set(); /* v2.9.71: többnapos rendezvény: a figyelmeztetés dealenként egyszer (a legközelebbi napjánál) */
@@ -191,6 +197,7 @@
 		'.dh-ck{display:flex;align-items:center;padding:10px 0 0 16px}.dh-ck input{width:18px;height:18px;accent-color:#2F7D4F;cursor:pointer}.dh-ti button{padding-left:10px}.dh-late{color:#C0392B}' +
 		'.dh-day{padding:8px 16px 4px!important;font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#8A8F99;border-top:0!important}.dh-tm{font-style:normal;color:#2F6FDB;margin-right:6px}.dh-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:3px}.dh-tag{font-style:normal;font-size:11.5px;font-weight:600;border-radius:6px;padding:1px 7px;background:#EEF6F0;color:#2F7D4F}.dh-tag.warn{background:#FFF4E0;color:#8A5A00}' +
 		'.dh-mc{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:2px 16px 10px}.dh-mc button{border:1px solid #E6E3DE;border-radius:12px;background:#FAF8F5;padding:8px;cursor:pointer;font:12.5px Inter,sans-serif;color:#4A5163}.dh-mc b{display:block;font:700 20px Inter,sans-serif;color:#141C33}' +
+		'.dh-st{width:100%;border-collapse:collapse;font:14px Inter,sans-serif;margin:0 0 8px}.dh-st th,.dh-st td{padding:7px 16px;text-align:left;border-top:1px solid #EFEDE9}.dh-st th{font-size:12px;font-weight:700;color:#8A8F99;text-transform:uppercase;letter-spacing:.04em;border-top:0}.dh-st td+td,.dh-st th+th{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.dh-st tfoot td{font-weight:700;border-top:2px solid #E6E3DE}' +
 		'.dh-card h4{margin:8px 16px 2px;font:700 12px Inter,sans-serif;text-transform:uppercase;letter-spacing:.04em;color:#8A8F99}.dh-ml b{display:flex;justify-content:space-between;gap:8px}.dh-ml em{font-style:normal;font-weight:500;color:#8A8F99;font-size:12px;flex:none}.dh-ml .un b{color:#1F3F99}.dh-ml .un span{font-weight:600}' +
 		'.dh-tg{display:flex;align-items:center;background:#FAF8F5}.dh-tg label{display:flex;align-items:center;padding:0 0 0 16px}.dh-tg input{width:16px;height:16px;accent-color:#2F6FDB}.dh-tg button{flex-direction:row!important;gap:6px!important;align-items:center;font:700 12px Inter,sans-serif!important;text-transform:uppercase;letter-spacing:.04em;color:#656973;padding:8px 10px!important}.dh-tg em{font-style:normal;background:#EEE9E2;border-radius:999px;padding:0 7px;color:#4A5163}.dh-ti.sel{background:#EEF3FD}' +
 		'.dh-bulk{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 12px 8px;padding:8px 10px;background:#1F3F99;color:#fff;border-radius:10px;font-size:13px}.dh-bulk b{margin-right:4px}.dh-bulk button{border:0;border-radius:7px;background:rgba(255,255,255,.16);color:#fff;font:600 12.5px Inter,sans-serif;padding:5px 10px;cursor:pointer}.dh-bulk button:hover{background:rgba(255,255,255,.28)}.dh-bulk .dh-x{background:transparent;text-decoration:underline}.dh-later{position:relative}.dh-lpop{position:absolute;top:110%;left:0;z-index:5;background:#fff;border-radius:10px;box-shadow:0 12px 30px -10px rgba(0,0,0,.4);display:flex;flex-direction:column;padding:4px;min-width:170px}.dh-lpop button{background:transparent!important;color:#1A1F2B!important;text-align:left}.dh-lpop button:hover{background:#F6F4F0!important}' +
