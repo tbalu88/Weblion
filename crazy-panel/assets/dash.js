@@ -61,7 +61,7 @@
 		if (x.kpi) {
 			const k = x.kpi, tile = (n, l, s, tab) => '<button type="button" class="dh-kpi" data-go="' + tab + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</button>';
 			html += '<div class="dh-kpis">' + tile(k.new_n, 'Új deal ebben a hónapban', k.lost_n ? k.lost_n + ' elvesztett' : '', 'deals') + tile(k.won_n, 'Megnyert ebben a hónapban', k.won_v ? ft(k.won_v) : '', 'deals') +
-				tile(k.open_n, 'Nyitott deal', k.open_v ? ft(k.open_v) : '', 'deals') + tile(k.ev_n, 'Rendezvény ebben a hónapban', '', x.can.gnaptar ? 'gnaptar' : x.can.naptar ? 'naptar' : 'deals') + '</div>';
+				tile(k.open_n, 'Nyitott deal', k.open_v ? ft(k.open_v) : '', 'deals') + tile(k.ev_n, 'Aláírt szerződés ebben a hónapban', '', x.can.gnaptar ? 'gnaptar' : x.can.naptar ? 'naptar' : 'deals') + '</div>';
 		}
 		html += '<div class="dh-grid">';
 		/* figyelmet igényel – javaslatok */

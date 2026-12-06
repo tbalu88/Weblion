@@ -108,15 +108,15 @@ function cp_dash_ajax_data() {
 		$k = $wpdb->get_row($wpdb->prepare("SELECT
 			SUM(status = 'Open') o_n, SUM(IF(status = 'Open', value, 0)) o_v,
 			SUM(status = 'Won' AND closed_at >= %s) w_n, SUM(IF(status = 'Won' AND closed_at >= %s, value, 0)) w_v,
-			SUM(created_at >= %s) c_n, SUM(status = 'Lost' AND closed_at >= %s) l_n,
-			SUM(status IN ('Open', 'Won') AND event_d BETWEEN %s AND %s AND event_end_d IS NULL) e_n
-			FROM $D WHERE deleted_at IS NULL", cp_dash_utc($m0), cp_dash_utc($m0), cp_dash_utc($m0), cp_dash_utc($m0), wp_date('Y-m-01'), wp_date('Y-m-t')), ARRAY_A);
-		/* v2.9.71: a hónap rendezvényei napra számolva – a többnapos deal minden hónapbeli napja egy (a napok táblájából, day index) */
-		if (function_exists('cp_mday_db_ok') && cp_mday_db_ok()) {
-			$k['e_n'] = (int) $k['e_n'] + (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . cp_mday_t() . " x JOIN $D d ON d.id = x.deal_id WHERE x.day BETWEEN %s AND %s AND d.deleted_at IS NULL AND d.status IN ('Open', 'Won') AND d.event_end_d IS NOT NULL", wp_date('Y-m-01'), wp_date('Y-m-t')));
-		} else {
-			$k['e_n'] = (int) $k['e_n'] + (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $D WHERE deleted_at IS NULL AND status IN ('Open', 'Won') AND event_end_d IS NOT NULL AND event_d BETWEEN %s AND %s", wp_date('Y-m-01'), wp_date('Y-m-t')));
-		}
+			SUM(created_at >= %s) c_n, SUM(status = 'Lost' AND closed_at >= %s) l_n
+			FROM $D WHERE deleted_at IS NULL", cp_dash_utc($m0), cp_dash_utc($m0), cp_dash_utc($m0), cp_dash_utc($m0)), ARRAY_A);
+			/* aláírt szerződéses dealek (Open + Won) a hónapban, a deal kezdő napja alapján; a „signed_stages” beállítás szakaszai */
+			$sigL = array_values(array_filter(array_map('mb_strtolower', cp_panel_lines(cp_panel_opts()['signed_stages']))));
+			$k['e_n'] = 0;
+			if ($sigL) {
+				$ph = implode(',', array_fill(0, count($sigL), '%s'));
+				$k['e_n'] = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $D WHERE deleted_at IS NULL AND status IN ('Open', 'Won') AND LOWER(stage) IN ($ph) AND event_d BETWEEN %s AND %s", array_merge($sigL, array(wp_date('Y-m-01'), wp_date('Y-m-t')))));
+			}
 		$out['kpi'] = array('open_n' => (int) $k['o_n'], 'open_v' => (float) $k['o_v'], 'won_n' => (int) $k['w_n'], 'won_v' => (float) $k['w_v'], 'new_n' => (int) $k['c_n'], 'lost_n' => (int) $k['l_n'], 'ev_n' => (int) $k['e_n']);
 	}
 	$out['can'] = array('deals' => cp_panel_can_x('deals'), 'mail' => cp_panel_can_x('mail'), 'feladatok' => cp_panel_can_x('feladatok'), 'naptar' => cp_panel_can_x('naptar'), 'gnaptar' => function_exists('cp_gcal_ok') && cp_panel_can_x('gnaptar'));
