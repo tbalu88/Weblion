@@ -1,5 +1,10 @@
 # Crazy panel – munkaszabályok
 
+## Munkamenet-indítás (kötelező)
+- Minden új beszélgetés és minden érdemi kérés ELŐTT olvasd el a közös memóriát (Claude Docs: „Claude memória”, doc id: 26d6a638-2117-4bcd-a626-8b794811b201; a „Projekt: Crazy panel” és az „Általános” szakasz). Csak utána válaszolj vagy nyúlj a kódhoz.
+- Ha egy kérdés régebbi döntésre, szkriptre, beállításra vagy rendezvényre vonatkozik, a válasz előtt a memóriában keress rá. Ha nincs ott, mondd meg, és csak utána feltételezz.
+- Ha a Docs eszköz nem elérhető, mondd meg egy sorban, és ne állítsd, hogy nincs róla információ.
+
 ## Felhasználói útmutató (kötelező karbantartás)
 - A kollégáknak szóló felhasználói útmutató egy Claude Docs dokumentum: „Crazy panel – felhasználói útmutató”
   https://claude.ai/artifact/HfLeD1Sh5MPMqhaxW4JMvd (doc id: 86ec9619-5e10-490d-801e-dfad7391842e).
