@@ -61,7 +61,8 @@
 		if (x.kpi) {
 			const k = x.kpi, tile = (n, l, s, tab) => '<button type="button" class="dh-kpi" data-go="' + tab + '"><b>' + n + '</b><span>' + l + '</span>' + (s ? '<small>' + s + '</small>' : '') + '</button>';
 			html += '<div class="dh-kpis">' + tile(k.new_n, 'Új deal ebben a hónapban', k.lost_n ? k.lost_n + ' elvesztett' : '', 'deals') + tile(k.won_n, 'Megnyert ebben a hónapban', k.won_v ? ft(k.won_v) : '', 'deals') +
-				tile(k.open_n, 'Nyitott deal', k.open_v ? ft(k.open_v) : '', 'deals') + tile(k.ev_n, 'Rendezvény ebben a hónapban (aláírt szerződéssel)', k.ev_v ? ft(k.ev_v) : '', x.can.gnaptar ? 'gnaptar' : x.can.naptar ? 'naptar' : 'deals') + '</div>';
+				tile(k.open_n, 'Nyitott deal', k.open_v ? ft(k.open_v) : '', 'deals') + tile(k.ev_n, 'Rendezvény ebben a hónapban (aláírt szerződéssel)', k.ev_v ? ft(k.ev_v) : '', x.can.gnaptar ? 'gnaptar' : x.can.naptar ? 'naptar' : 'deals') +
+				tile(k.ev_n ? ft(k.ev_avg) : '–', 'Átlagos deal-érték (kiszállás nélkül)', k.ev_n ? 'a hónap ' + k.ev_n + ' rendezvénye alapján' : '', 'deals') + '</div>';
 		}
 		html += '<div class="dh-grid">';
 		/* a hónap rendezvényei szakaszonként (aláírt szerződéstől, a lement és a megnyert is) */
@@ -188,7 +189,7 @@
 
 	const css = document.createElement('style');
 	css.textContent = '.dh{max-width:1400px;color:#141C33}.dh-top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 16px}.dh-top h2{margin:0;font:700 24px Inter,sans-serif}.dh-top p{margin:4px 0 0;color:#656973;font-size:14px}' +
-		'.dh-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}.dh-kpi{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#fff;border:1px solid #E6E3DE;border-radius:14px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit}.dh-kpi:hover{border-color:#C9C3B8}.dh-kpi b{font:700 26px Inter,sans-serif}.dh-kpi span{color:#4A5163;font-size:13px}.dh-kpi small{color:#2F7D4F;font-weight:600;font-size:12.5px}' +
+		'.dh-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}.dh-kpi{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:#fff;border:1px solid #E6E3DE;border-radius:14px;padding:14px 16px;cursor:pointer;text-align:left;font:inherit;color:inherit}.dh-kpi:hover{border-color:#C9C3B8}.dh-kpi b{font:700 26px Inter,sans-serif}.dh-kpi span{color:#4A5163;font-size:13px}.dh-kpi small{color:#2F7D4F;font-weight:600;font-size:12.5px}' +
 		'.dh-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:14px;align-items:start}.dh-card{background:#fff;border:1px solid #E6E3DE;border-radius:16px;padding:6px 0 10px;min-width:0}' +
 		'.dh-card>header{display:flex;align-items:center;gap:8px;padding:10px 16px 8px}.dh-card h3{display:flex;align-items:center;gap:8px;margin:0;flex:1;font:700 15.5px Inter,sans-serif}.dh-card h3 .cpx-ico{width:19px;height:19px;fill:none;stroke:#E8833A;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
 		'.dh-n{background:#F1EDE7;border-radius:999px;padding:1px 9px;font-size:12.5px;font-weight:700;color:#4A5163}.dh-dot{width:10px;height:10px;border-radius:50%;background:#C53A24;display:inline-block}.dh-att{border-color:#F3C9BE}' +
@@ -203,7 +204,7 @@
 		'.dh-bulk{position:sticky;top:0;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 12px 8px;padding:8px 10px;background:#1F3F99;color:#fff;border-radius:10px;font-size:13px}.dh-bulk b{margin-right:4px}.dh-bulk button{border:0;border-radius:7px;background:rgba(255,255,255,.16);color:#fff;font:600 12.5px Inter,sans-serif;padding:5px 10px;cursor:pointer}.dh-bulk button:hover{background:rgba(255,255,255,.28)}.dh-bulk .dh-x{background:transparent;text-decoration:underline}.dh-later{position:relative}.dh-lpop{position:absolute;top:110%;left:0;z-index:5;background:#fff;border-radius:10px;box-shadow:0 12px 30px -10px rgba(0,0,0,.4);display:flex;flex-direction:column;padding:4px;min-width:170px}.dh-lpop button{background:transparent!important;color:#1A1F2B!important;text-align:left}.dh-lpop button:hover{background:#F6F4F0!important}' +
 		'.dh-empty{padding:12px 16px;color:#656973;font-size:13.5px}.dh-hint{margin:8px 16px 0;font-size:12px;color:#8A5A00;background:#FFF8EC;border-radius:8px;padding:6px 10px}.dh-banner{display:block;width:calc(100% - 32px);margin:0 16px 8px;border:0;border-radius:10px;background:#EEF3FD;color:#1F3F99;font:600 13px Inter,sans-serif;padding:8px 10px;text-align:left;cursor:pointer}' +
 		'.dh-more{display:block;border:0;background:none;color:#2F6FDB;font:600 13px Inter,sans-serif;padding:8px 16px 0;cursor:pointer;margin:0}.dh-link{border:0;background:none;color:#2F6FDB;font:600 13px Inter,sans-serif;cursor:pointer}.dh-mine{font-size:12.5px;color:#4A5163;display:flex;align-items:center;gap:4px;cursor:pointer}' +
-		'@media (max-width:1100px){.dh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}' +
+		'@media (max-width:1100px){.dh-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.dh-kpi:last-child:nth-child(odd){grid-column:1/-1}}' +
 		'@media (max-width:760px){.dh-top h2{font-size:21px}.dh-top .cpx-btn span{display:none}.dh-grid{grid-template-columns:1fr}.dh-kpi{padding:10px 12px}.dh-kpi b{font-size:22px}.dh-list button{font-size:14.5px;padding:11px 14px}.dh-list small{font-size:13px}.dh-card>header{padding:10px 14px 8px}}';
 	document.head.appendChild(css);
 	window.CPDash = { view, status, refresh: () => load() };
