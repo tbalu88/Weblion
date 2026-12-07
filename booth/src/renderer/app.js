@@ -336,6 +336,42 @@
     } catch (e) { /* */ }
     return 0;
   }
+  /* 2026-12-07: a DSLR-fotó adatai a naplóba (minőségi hibák kereséséhez): pixelméret, fájlméret és a kamera EXIF-adatai */
+  function exifInfo(src) {
+    const o = {};
+    try {
+      if (!/^data:image\/jpe?g;base64,/i.test(src)) return o;
+      const b = atob(src.slice(src.indexOf(',') + 1, src.indexOf(',') + 1 + 87384)), u = i => b.charCodeAt(i) & 255;
+      for (let i = 2; i < b.length - 10;) {
+        if (u(i) !== 0xFF) return o; const m = u(i + 1), len = (u(i + 2) << 8) | u(i + 3);
+        if (m === 0xE1 && b.substr(i + 4, 4) === 'Exif') {
+          const t = i + 10, le = b.substr(t, 2) === 'II', r16 = x => le ? u(x) | (u(x + 1) << 8) : (u(x) << 8) | u(x + 1), r32 = x => le ? (u(x) | (u(x + 1) << 8) | (u(x + 2) << 16)) + u(x + 3) * 16777216 : u(x) * 16777216 + ((u(x + 1) << 16) | (u(x + 2) << 8) | u(x + 3));
+          const s16 = x => { const q = r16(x); return q > 32767 ? q - 65536 : q; }, s32 = x => { const q = r32(x); return q > 2147483647 ? q - 4294967296 : q; };
+          /* törtszám: RATIONAL (5) / SRATIONAL (10) az adatterületen; egyes programok két rövid számként (3 / 8) helyben írják */
+          const rat = (ty, v) => { let n, d; if (ty === 5 || ty === 10) { const x = t + r32(v); n = ty === 10 ? s32(x) : r32(x); d = ty === 10 ? s32(x + 4) : r32(x + 4); } else { n = ty === 8 ? s16(v) : r16(v); d = ty === 8 ? s16(v + 2) : r16(v + 2); } return d ? n / d : 0; }, str = (x, c) => b.substr(c > 4 ? t + x : 0, c).replace(/\0.*$/, '').trim();
+          const walk = (ifd, fn) => { const n = r16(ifd); for (let k = 0; k < n; k++) { const e = ifd + 2 + k * 12; fn(r16(e), r16(e + 2), r32(e + 4), e + 8); } };
+          let sub = 0;
+          walk(t + r32(t + 4), (tag, ty, cnt, v) => { if (tag === 0x0110) o.model = str(r32(v), cnt); if (tag === 0x8769) sub = r32(v); });
+          if (sub) walk(t + sub, (tag, ty, cnt, v) => {
+            if (tag === 0x829A) { const x = rat(ty, v); o.exp = x >= 1 ? x + ' s' : x ? '1/' + Math.round(1 / x) : ''; }
+            if (tag === 0x829D) o.f = 'f/' + rat(ty, v).toFixed(1);
+            if (tag === 0x8827) o.iso = r16(v);
+            if (tag === 0x9204) o.ev = rat(ty, v).toFixed(1);
+            if (tag === 0x9209) o.flash = r16(v) & 1 ? 'igen' : 'nem';
+          });
+          return o;
+        }
+        if (m === 0xDA) return o; i += 2 + len;
+      }
+    } catch (e) { /* */ }
+    return o;
+  }
+  function shotLog(img) {
+    try {
+      const s = img.src || '', kb = Math.round((s.length - s.indexOf(',') - 1) * 3 / 4 / 1024), x = exifInfo(s);
+      B.log('fotó: ' + img.naturalWidth + '×' + img.naturalHeight + ' px, ' + kb + ' kB' + (x.model ? ' · ' + x.model : '') + (x.iso ? ' · ISO ' + x.iso : '') + (x.exp ? ' · ' + x.exp : '') + (x.f ? ' · ' + x.f : '') + (x.ev && x.ev !== '0.0' ? ' · ' + x.ev + ' EV' : '') + (x.flash ? ' · vaku: ' + x.flash : ''));
+    } catch (e) { /* */ }
+  }
   async function rotImg(img) {
     /* 12-04: a fényképező EXIF-forgatását a betöltés már elvégezte – csak a hiányzó részt forgatjuk (különben kétszer fordult) */
     const r = WEB() ? 0 : (camRot() - exifDeg(img.src) + 360) % 360; if (!r) return img;
@@ -344,7 +380,7 @@
     return loadImg(c.toDataURL('image/jpeg', 0.95));
   }
   async function shoot(mode) {
-    const img = await rotImg(await loadImg(await snap())); chk();
+    const img0 = await loadImg(await snap()); if (!WEB()) shotLog(img0); const img = await rotImg(img0); chk();
     B.saveShot(img.src);
     return mode === 'glam' ? glamify(img) : img;
   }
