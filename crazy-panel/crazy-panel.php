@@ -917,7 +917,7 @@ function cp_panel_render_app() {
 function cp_bg_frozen() {
 	static $f = null;
 	if ($f === null) {
-		$f = true /* 2026-12-01: még mindig nem érkeztek meg – visszakapcsolás kézzel */
+		$f = false /* 2026-12-07: megérkeztek – feloldva (újrajegelés: true) */
 			? array('karácsony 6', 'karácsony 7', 'art deco 2', 'bokeh 6', 'bokeh 7', 'bokeh 8', 'eukaliptusz', 'vintage', 'zöld 2', 'városi 2') : array();
 	}
 	return $f;

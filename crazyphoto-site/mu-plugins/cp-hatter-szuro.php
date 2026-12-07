@@ -28,7 +28,7 @@ add_action('wp_footer', function () {
     var CATS = [['all', en ? 'All' : 'Összes'], ['xmas', en ? 'Christmas & winter' : 'Karácsony és tél'], ['glitter', en ? 'Glitter & lights' : 'Csillogó és fények'], ['elegant', en ? 'Elegant & gala' : 'Elegáns és gála'], ['flower', en ? 'Floral & wedding' : 'Virágos és esküvő'], ['urban', en ? 'Urban & modern' : 'Városi és modern'], ['party', en ? 'Colourful & party' : 'Színes és party']];
     /* jegelt hátterek (2026-11-24: még nem érkeztek meg) – 2026-12-01: határidő nélkül rejtve, amíg meg nem érkeznek */
     var ICE = ['karácsony 6', 'karácsony 7', 'christmas 6', 'christmas 7', 'art deco 2', 'bokeh 6', 'bokeh 7', 'bokeh 8', 'eukaliptusz', 'eucalyptus', 'vintage', 'zöld 2', 'green 2', 'városi 2', 'city 2'];
-    if (true) {
+    if (false) { /* 2026-12-07: megérkeztek – feloldva (újrajegelés: true) */
       caps = caps.filter(function (c) { if (ICE.indexOf(c.textContent.trim().toLowerCase()) < 0) return true; var col = c.closest('.elementor-column'); if (col) col.classList.add('cpbg-ice'); return false; });
     }
     var cells = [], first = null;
