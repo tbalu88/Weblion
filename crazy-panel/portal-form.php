@@ -108,7 +108,9 @@ function cp_portal_save_field($portal, $key, $raw, $by) {
 	}
 	$res = cp_portal_recompute($portal, $extra);
 
-	if ($key === 'template_mode' && $new === 'custom' && $old !== 'custom' && $by === 'ugyfel') {
+	/* 2026-12-07: ha az ügyfél ide-oda kattintgat („egyedi” ↔ más), a Pumble-jelzés portálonként 24 órán belül csak egyszer megy */
+	if ($key === 'template_mode' && $new === 'custom' && $old !== 'custom' && $by === 'ugyfel' && !get_transient('cp_pt_ctpl_' . (int) $portal->id)) {
+		set_transient('cp_pt_ctpl_' . (int) $portal->id, 1, DAY_IN_SECONDS);
 		$pp = $portal;
 		cp_portal_defer(function () use ($pp) { cp_portal_pumble_custom_tpl($pp); });
 	}
