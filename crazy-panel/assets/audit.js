@@ -235,30 +235,21 @@
 		}));
 		return out;
 	}
-	/* 2026-12-02: egyértelmű frissességjelzés – program (a legutóbbi kiadáshoz) és felület (a stabil buildhez, próbagépnél a próbához) */
-	function gVer(d, r) {
-		const ver = String(d.ver || '').split('/')[0]; if (!ver) return '';
-		const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
-		const bd = v => /^\d{14}$/.test(v || '') ? v.slice(4, 6) + '.' + v.slice(6, 8) + '. ' + v.slice(8, 10) + ':' + v.slice(10, 12) : (v || '?');
-		const shOk = !r.shell_new || cmp(ver, r.shell_new) >= 0, uiOk = !d.build_new || !d.build || d.build >= d.build_new;
-		if (shOk && uiOk) return '<div class="gp-ver ok">✓ Naprakész · program ' + esc(ver) + ' · felület ' + esc(bd(d.build)) + '</div>';
-		const L = [];
-		if (!shOk) L.push('program ' + esc(ver) + ' → <b>' + esc(r.shell_new) + '</b> (Program frissítése)');
-		if (!uiOk) L.push('felület ' + esc(bd(d.build)) + ' → <b>' + esc(bd(d.build_new)) + '</b>' + (d.canary ? ' (próba)' : '') + ' (magától frissül indításkor / rendezvényen kívül)');
-		return '<div class="gp-ver new">Frissítés elérhető: ' + L.join(' · ') + '</div>';
+	/* 2026-12-07: egyszerűsített csempe – frissesség egy verziójelvényben + egy rövid sorban; távparancsok a „Továbbiak” alatt (az „Előző build” megszűnt) */
+	const gCmp = (a, b) => { const x = String(a).split('.').map(v => parseInt(v, 10)), y = String(b).split('.').map(v => parseInt(v, 10)); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+	function gFresh(d, r) {
+		const ver = String(d.ver || '').split('/')[0];
+		return { ver, shOk: !ver || !r.shell_new || gCmp(ver, r.shell_new) >= 0, uiOk: !d.build_new || !d.build || d.build >= d.build_new };
 	}
-	/* 2026-11-28: távparancsok a 0.20-as programhoz – képernyőkép, felület most / előző, próbagép */
 	function gMore(d) {
-		if (!d.v20) return '<small class="gp-hint">Képernyőkép és build-visszalépés: a 0.20-as programtól</small>';
+		if (!d.v20) return '';
 		const pend = c => (d.cmd || []).indexOf(c) >= 0, open = G.more && G.more[d.id] ? ' open' : '';
 		const btn = (c, t) => '<button type="button" class="cpx-btn ghost sm" data-gcmd="' + esc(d.id) + '|' + c + '"' + (pend(c) ? ' disabled' : '') + '>' + (pend(c) ? 'Kérve – vár a gépre' : t) + '</button>';
-		const bd = v => /^\d{14}$/.test(v || '') ? v.slice(0, 4) + '.' + v.slice(4, 6) + '.' + v.slice(6, 8) + '. ' + v.slice(8, 10) + ':' + v.slice(10, 12) : (v || '?');
 		const fresh = !d.build_new || !d.build || d.build >= d.build_new;
-		const bl = '<small class="gp-bld' + (fresh ? '' : ' new') + '">Build: ' + esc(bd(d.build)) + (fresh ? ' · naprakész' : ' · újabb elérhető: ' + esc(bd(d.build_new)) + (d.canary ? ' (próba)' : '')) + '</small>';
-		return '<details class="gp-more" data-gm="' + esc(d.id) + '"' + open + '><summary>Távoli műveletek</summary>' + bl + '<div class="gp-mb">' +
-			btn('shot', 'Képernyőkép') + (d.shot ? '<button type="button" class="cpx-btn ghost sm" data-gshotv="' + esc(d.id) + '">Utolsó kép (' + esc(ago(d.shot)) + ')</button>' : '') +
-			(fresh ? '' : btn('uinow', 'Build frissítése most')) + btn('uiback', 'Előző build') +
-			'<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>(az új buildet előbb ez kapja)</small></label></div></details>';
+		return '<details class="gp-more" data-gm="' + esc(d.id) + '"' + open + '><summary>Továbbiak</summary><div class="gp-mb">' +
+			(d.shot ? '<button type="button" class="cpx-btn ghost sm" data-gshotv="' + esc(d.id) + '">Utolsó képernyőkép (' + esc(ago(d.shot)) + ')</button>' : '') +
+			(fresh ? '' : btn('uinow', 'Új felület betöltése most')) +
+			'<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>– az új felületet előbb ez kapja</small></label></div></details>';
 	}
 	async function gShotWait(dev, b, t0) {
 		const end = Date.now() + 120000;
@@ -298,20 +289,32 @@
 			if (d.on && d.queue > 0 && !pr.some(t => /feltölt/i.test(t))) pr.push('Feltöltésre vár: ' + d.queue + ' kép');
 			if (m.keybad || (m.key && m.key !== 'van')) pr.push('Gépkulcs: ' + (m.keybad ? 'a panel nem fogadta el' : 'nincs'));
 			if (d.on && d.err && !pr.some(t => t.indexOf(d.err) >= 0)) pr.push(d.err);
-			const ver = String(d.ver || '').split('/')[0];
-			return '<div class="gp-d' + (d.off ? ' off' : '') + (d.on ? ' live' : '') + '"><b><i class="' + (d.on ? 'on' : '') + '"></i>' + esc(d.name) + '</b>' +
-				'<small class="gp-ago">' + (d.on ? 'fut · utolsó jel: ' + (r.now - d.beat) + ' mp-e' : 'nem fut · ' + (d.lastAt ? esc(dt(d.lastAt)) + ' (' + esc(ago(d.lastAt)) + ')' : 'még nem jelentkezett')) + (ver ? ' · v' + esc(ver) : '') + '</small>' + gVer(d, r) +
-				(d.title ? '<div class="gp-evt">' + (d.deal ? '<button type="button" class="gp-deal" data-gdeal="' + d.deal + '">' + esc(d.title) + '</button>' : '<span>' + esc(d.title) + '</span>') + (d.gal ? '<a class="gp-gal" href="' + esc(d.gal) + '" target="_blank" rel="noopener">Galéria ↗</a>' : '') + (d.ops && d.ops.length ? '<small class="gp-ops">Kezelő: ' + esc(d.ops.join(', ')) + '</small>' : '') + '</div>' : '') +
-				(pr.length ? '<ul class="gp-pr">' + pr.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : (d.on ? '<small class="gp-okk">Nincs hiba</small>' : '')) +
-				(d.upd ? '<small class="gp-upd ' + (d.upd.done === 1 && /^sikeres/.test(d.upd.res) ? 'ok' : d.upd.done === 2 ? 'bad' : '') + '">Frissítés: ' + esc(d.upd.res) + ' · ' + esc(ago(d.upd.at)) + '</small>' : '') +
-				(d.off ? '<small>letiltva</small>' : '<span class="gp-btns"><button type="button" class="cpx-btn ghost sm" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + (d.req ? 'Bekérve – vár a gépre' : 'Napló bekérése') + '</button><button type="button" class="cpx-btn ghost sm" data-gupd="' + esc(d.id) + '"' + (d.upd && !d.upd.done ? ' disabled' : '') + '>' + (d.upd && !d.upd.done ? 'Frissítés folyamatban' : 'Program frissítése') + '</button></span>') + (d.off ? '' : gMore(d)) + '</div>';
+			/* ugyanaz a hiba két megfogalmazásban (pl. nyomtató a gép áttekintéséből és a jelentésből) csak egyszer */
+			const key = t => String(t).toLowerCase().replace(/[^a-záéíóöőúüű]+/g, '').slice(0, 28), seen = {}, prs = [];
+			pr.slice().sort((x, y) => y.length - x.length).forEach(t => { const k = key(t); if (!seen[k]) { seen[k] = 1; prs.push(t); } });
+			const f = gFresh(d, r), up = d.upd && !d.upd.done, upBad = d.upd && d.upd.done === 2, upNew = d.upd && d.upd.done === 1 && r.now - d.upd.at < 86400;
+			const state = d.off ? 'letiltva' : d.on ? 'fut · ' + (r.now - d.beat) + ' mp-e jelzett' : 'nem fut · ' + (d.lastAt ? esc(dt(d.lastAt)) + ' · ' + esc(ago(d.lastAt)) : 'még nem jelentkezett');
+			const note = !f.shOk ? '<p class="gp-note new">Új program: <b>' + esc(r.shell_new) + '</b></p>' : !f.uiOk ? '<p class="gp-note">Új felület vár – a gép indításkor magától betölti</p>' : '';
+			const updLine = upBad ? '<p class="gp-note bad">Frissítés sikertelen: ' + esc(d.upd.res) + '</p>' : upNew ? '<p class="gp-note ok">Frissítve: ' + esc(d.upd.res) + ' · ' + esc(ago(d.upd.at)) + '</p>' : '';
+			const acts = d.off ? '' : '<div class="gp-btns">' +
+				(!f.shOk || up ? '<button type="button" class="cpx-btn sm gp-upbtn" data-gupd="' + esc(d.id) + '"' + (up ? ' disabled' : '') + '>' + (up ? 'Frissítés folyamatban' : 'Program frissítése') + '</button>' : '') +
+				'<button type="button" class="cpx-btn ghost sm" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</button>' +
+				(d.v20 ? '<button type="button" class="cpx-btn ghost sm" data-gcmd="' + esc(d.id) + '|shot"' + ((d.cmd || []).indexOf('shot') >= 0 ? ' disabled' : '') + '>' + ((d.cmd || []).indexOf('shot') >= 0 ? 'Képernyőkép kérve' : 'Képernyőkép') + '</button>' : '') +
+				'</div>' + gMore(d);
+			return '<article class="gp-d' + (d.off ? ' off' : '') + (d.on ? ' live' : '') + (prs.length ? ' warn' : '') + '">' +
+				'<header class="gp-dh"><i class="gp-dot' + (d.on ? ' on' : '') + '" aria-hidden="true"></i><b>' + esc(d.name) + '</b>' + (f.ver ? '<span class="gp-vb' + (f.shOk ? '' : ' new') + '" title="' + (f.shOk ? 'Naprakész program' : 'Frissíthető') + '">v' + esc(f.ver) + '</span>' : '') + '</header>' +
+				'<small class="gp-ago">' + state + '</small>' +
+				(d.title ? '<div class="gp-evt">' + (d.deal ? '<button type="button" class="gp-deal" data-gdeal="' + d.deal + '">' + esc(d.title) + '</button>' : '<span class="gp-deal">' + esc(d.title) + '</span>') +
+					'<span class="gp-evm">' + (d.ops && d.ops.length ? '<span>Kezelő: ' + esc(d.ops.join(', ')) + '</span>' : '') + (d.gal ? '<a class="gp-gal" href="' + esc(d.gal) + '" target="_blank" rel="noopener">Galéria</a>' : '') + '</span></div>' : '') +
+				(prs.length ? '<ul class="gp-pr">' + prs.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : (d.on ? '<p class="gp-note ok">Nincs hiba</p>' : '')) +
+				note + updLine + acts + '</article>';
 		}).join('') || '<div class="cpx-empty">Nincs még szelfigép a panelben.</div>';
 		tiles.querySelectorAll('[data-gdeal]').forEach(b => b.addEventListener('click', () => go('deal', Number(b.dataset.gdeal))));
 		tiles.querySelectorAll('[data-gupd]').forEach(b => b.addEventListener('click', async () => { if (!window.confirm('Frissíted a gépen a Crazy Booth programot a legújabb változatra? A gép csak akkor frissít, ha épp nem fotóznak, a program pár másodpercre bezárul és újraindul.')) return; b.disabled = true; b.textContent = 'Frissítés kérve'; try { await post('cp_bdg_upd', { dev: b.dataset.gupd }); G.sig = ''; gLoad(true); } catch (e) { b.disabled = false; b.textContent = e.message; } }));
 		tiles.querySelectorAll('details.gp-more').forEach(x => x.addEventListener('toggle', () => { G.more = G.more || {}; G.more[x.dataset.gm] = x.open; }));
 		tiles.querySelectorAll('[data-gcmd]').forEach(b => b.addEventListener('click', async () => {
 			const [dev, cmd] = b.dataset.gcmd.split('|');
-			const Q = { uinow: 'A gép most letölti és betölti a legújabb buildet – akkor is, ha épp rendezvényen van (csak tétlen kezdőképernyőn cserél, fotózás közben soha). Mehet?', uiback: 'A gép visszaáll az előző buildre, és azt használja, amíg nem jön újabb. Mehet?' };
+			const Q = { uinow: 'A gép most letölti és betölti a legújabb buildet – akkor is, ha épp rendezvényen van (csak tétlen kezdőképernyőn cserél, fotózás közben soha). Mehet?' };
 			if (Q[cmd] && !window.confirm(Q[cmd])) return;
 			b.disabled = true; const t0 = b.textContent; b.textContent = 'Kérve – vár a gépre';
 			try { await post('cp_bdg_cmd', { dev, cmd }); if (cmd === 'shot') gShotWait(dev, b, t0); }
@@ -592,15 +595,20 @@
 		'.an-two{display:grid;grid-template-columns:3fr 2fr;gap:14px;background:#fff;border:1px solid var(--li);border-radius:12px;padding:12px}.an-l{font-size:12px;color:var(--mu)}.an-cols{display:flex;gap:4px;align-items:flex-end;height:150px;margin-top:6px}.an-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;height:100%}.an-cb{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:1px}.an-cb i{display:block;width:30%;border-radius:2px 2px 0 0;min-height:1px}.an-cb .in,.an-lg .in{background:#2F5BD8}.an-cb .out,.an-lg .out{background:#7FA2F0}.an-cb .act,.an-lg .act{background:#F2A33A}.an-col small{font-size:10.5px;color:var(--mu)}' +
 		'.an-h4{font:700 13px Inter,sans-serif;margin:12px 0 2px}.an-pairs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0}.an-pairs span{background:#fff;border:1px solid var(--li);border-radius:999px;padding:3px 10px;font-size:12px}.an-one{grid-template-columns:1fr}.an-cb .op,.an-lg .op{background:#BFD0F6}.an-cb .ac,.an-lg .ac{background:#2F5BD8}.an-col .an-pc{font-size:9.5px}.an-cb .op .ac{width:auto;border-radius:0}.an-hr{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:12.5px;padding:3px 0}.an-hr span{overflow-wrap:anywhere}.an-hr small{color:var(--mu)}.an-lw{grid-template-columns:3fr 2fr}.an-lw>div:last-child .an-hr{grid-template-columns:minmax(0,1fr) auto auto}.an-sm{height:70px}.cpx-main:has(.au-ut),.cpx-main:has(.au.an){max-width:none}.au:has(.au-ut),.au.an{max-width:min(1600px,100%)}.au-ut .au-dc{max-width:520px}.au-ut td.au-who small.au-dom{display:none}@media (max-width:760px){.au-ut td.au-who small.au-dom{display:block}}.an-wk{grid-template-columns:repeat(4,minmax(0,1fr))}.an-wk b{font-size:19px}.an-wk b i{font-style:normal;font-size:11px;margin-left:6px;vertical-align:3px}.an-wk i.up{color:#1F9D55}.an-wk i.dn{color:#B42318}.an-wk small{display:block;font-size:11px;color:var(--mu);margin-top:2px}' +
 		'.srv-st{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;border-radius:12px;padding:10px 14px;margin-bottom:8px;font-size:13px}.srv-st b{font:800 15px \"Plus Jakarta Sans\",sans-serif}.srv-st.ok{background:#E6F4EA;color:#1E5B34}.srv-st.mid{background:#FFF4DE;color:#7A4A0B}.srv-st.bad{background:#FBE3E1;color:#8E2A22}' +
-		'.gp-ver{margin:6px 0 2px;padding:5px 10px;border-radius:8px;font-size:13px;font-weight:600}.gp-ver.ok{background:#E8F5EC;color:#1E6B3A}.gp-ver.new{background:#FFF4DB;color:#8A4B00}.gp-ver.new b{font-weight:800}' +
-		'.gp-more{width:100%;margin-top:6px}.gp-bld{display:block;color:var(--mu);font-size:12px;margin-top:4px}.gp-bld.new{color:#B45309;font-weight:600}.gp-more summary{cursor:pointer;font-size:12px;color:var(--mu)}.gp-mb{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.gp-mb .cpx-btn{margin-top:0}.gp-can{font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.gp-can small{color:var(--mu)}.gp-hint{color:var(--mu);font-size:11px}.gp-shot{position:fixed;inset:0;background:rgba(14,18,32,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.gp-shot figure{margin:0;max-width:min(1280px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px}.gp-shot img{max-width:100%;max-height:calc(100vh - 90px);object-fit:contain;border-radius:8px;background:#000}.gp-shot figcaption{color:#fff;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}' +
-		'.gp-devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin:0 0 10px}.gp-d{background:#fff;border:1px solid var(--li);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;align-items:flex-start;min-width:0}.gp-d.off{opacity:.55}.gp-d b{font-size:14px;overflow-wrap:anywhere}.gp-d b i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#C9C4BB;margin-right:6px;vertical-align:1px}.gp-d b i.on{background:#17A34A;box-shadow:0 0 0 3px #DDF3E6}.gp-d small{color:var(--mu);font-size:12px}.gp-d .cpx-btn{margin-top:4px}' +
-		'.gp-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.gp-upd{font-weight:600}.gp-upd.ok{color:#1E5B34!important}.gp-upd.bad{color:#9B2C1F!important}.gp-t td{vertical-align:top}.gp-at{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}.gp-at small{display:block;font-weight:400;color:var(--mu);font-size:11.5px}.gp-r div{font-size:13px;overflow-wrap:anywhere}.gp-r .bad{color:#9B2C1F;font-weight:600}.gp-cs{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 2px}.gp-c{background:#F1EFEA;border-radius:999px;padding:1px 8px;font-size:11.5px;color:#4A5163;overflow-wrap:anywhere}.gp-c.ok{background:#E6F4EA;color:#1E5B34}.gp-c.bad{background:#FDECEA;color:#9B2C1F}' +
+		'.gp-shot{position:fixed;inset:0;background:rgba(14,18,32,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px}.gp-shot figure{margin:0;max-width:min(1280px,100%);max-height:100%;display:flex;flex-direction:column;gap:8px}.gp-shot img{max-width:100%;max-height:calc(100vh - 90px);object-fit:contain;border-radius:8px;background:#000}.gp-shot figcaption{color:#fff;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:8px}' +
+		'.gp-devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;margin:0 0 10px}' +
+		'.gp-d{background:#fff;border:1px solid var(--li);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0;box-shadow:0 1px 2px rgba(20,24,36,.04)}.gp-d.live{border-color:#BFE3CC}.gp-d.warn{border-color:#F0C9C4}.gp-d.off{opacity:.55}' +
+		'.gp-dh{display:flex;align-items:flex-start;gap:8px;min-width:0}.gp-dh b{font:700 15px Inter,sans-serif;flex:1;min-width:0;overflow-wrap:anywhere}.gp-dot{flex:none;width:8px;height:8px;margin-top:7px;border-radius:50%;background:#C9C4BB}.gp-dot.on{background:#17A34A;box-shadow:0 0 0 3px #DDF3E6}' +
+		'.gp-vb{flex:none;margin-top:1px;font:600 11.5px Inter,sans-serif;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:999px;background:#E8F5EC;color:#1E6B3A}.gp-vb.new{background:#FFF1D6;color:#8A4B00}' +
+		'.gp-d small.gp-ago{color:var(--mu);font-size:12.5px;margin-top:-4px;font-variant-numeric:tabular-nums}' +
+		'.gp-note{margin:0;font-size:12.5px;color:var(--mu);line-height:1.4}.gp-note b{font-weight:700}.gp-note.new{color:#8A4B00}.gp-note.ok{color:#1E6B3A;font-weight:600}.gp-note.bad{color:#9B2C1F;font-weight:600}' +
+		'.gp-more{margin-top:-2px}.gp-more summary{cursor:pointer;font-size:12.5px;color:var(--mu);width:max-content}.gp-more summary:hover{color:var(--ink,#1A1F2B)}.gp-mb{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}.gp-mb .cpx-btn{margin-top:0}.gp-can{font-size:12.5px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.gp-can small{color:var(--mu);font-size:12px}' +
+		'.gp-btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}.gp-btns .cpx-btn{margin:0}.gp-upbtn{background:#1A1F2B;color:#fff;border-color:#1A1F2B}.gp-upd{font-weight:600}.gp-upd.ok{color:#1E5B34!important}.gp-upd.bad{color:#9B2C1F!important}.gp-t td{vertical-align:top}.gp-at{white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:600}.gp-at small{display:block;font-weight:400;color:var(--mu);font-size:11.5px}.gp-r div{font-size:13px;overflow-wrap:anywhere}.gp-r .bad{color:#9B2C1F;font-weight:600}.gp-cs{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0 2px}.gp-c{background:#F1EFEA;border-radius:999px;padding:1px 8px;font-size:11.5px;color:#4A5163;overflow-wrap:anywhere}.gp-c.ok{background:#E6F4EA;color:#1E5B34}.gp-c.bad{background:#FDECEA;color:#9B2C1F}' +
 		'.gp-t details summary{cursor:pointer;font-size:12.5px;color:#2F5BD8;margin-top:4px}.gp-log{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#F7F6F3;border:1px solid var(--li);border-radius:8px;padding:8px 10px;margin:6px 0 0}.gp-log mark{background:#FDECEA;color:#9B2C1F}' +
 		'@media (max-width:760px){.gp-t th:nth-child(2),.gp-t td:nth-child(2){display:none}}' +
 		/* v2.9.408: gépenkénti sávok */
-		'.gp-ops{flex-basis:100%;color:var(--ink);font-weight:600}.gp-h{font:700 15px Inter,sans-serif;margin:18px 0 8px}.gp-d.live{border-color:#CFE9D8}.gp-ago{font-variant-numeric:tabular-nums}.gp-evt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:2px}.gp-deal{border:0;background:none;padding:0;font:600 13px Inter,sans-serif;color:#2F5BD8;text-align:left;cursor:pointer;overflow-wrap:anywhere}.gp-deal:hover{text-decoration:underline}.gp-gal{font-size:12.5px;font-weight:600;color:#2F5BD8;text-decoration:none;white-space:nowrap}.gp-gal:hover{text-decoration:underline}' +
-		'.gp-pr{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:3px}.gp-pr li{background:#FDECEA;color:#9B2C1F;border-radius:8px;padding:3px 8px;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}.gp-okk{color:#1E5B34!important;font-weight:600}' +
+		'.gp-ops{flex-basis:100%;color:var(--ink);font-weight:600}.gp-h{font:700 15px Inter,sans-serif;margin:18px 0 8px}.gp-d.live{border-color:#CFE9D8}.gp-ago{font-variant-numeric:tabular-nums}.gp-evt{display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:#F7F6F3;border-radius:10px}.gp-evm{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--mu)}.gp-deal{border:0;background:none;padding:0;font:600 13px Inter,sans-serif;color:#2F5BD8;text-align:left;cursor:pointer;overflow-wrap:anywhere}.gp-deal:hover{text-decoration:underline}.gp-gal{font-size:12.5px;font-weight:600;color:#2F5BD8;text-decoration:none;white-space:nowrap;margin-left:auto}.gp-gal:hover{text-decoration:underline}' +
+		'.gp-pr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}.gp-pr li{background:#FDECEA;color:#9B2C1F;border-radius:8px;padding:3px 8px;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}.gp-okk{color:#1E5B34!important;font-weight:600}' +
 		'.gp-sum{font-size:13.5px;color:var(--mu);margin-right:auto}.gp-sum b{color:var(--ink,#1A1F2B)}.gp-sum b.bad{color:#9B2C1F}' +
 		'.gp-list{display:flex;flex-direction:column;gap:10px}.gp-m{background:#fff;border:1px solid var(--li);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}.gp-m.off{background:#FBFAF8}.gp-m.hasbad{border-color:#F0C9C4}' +
 		'.gp-mh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}.gp-mh>b{font-size:15px;display:flex;align-items:center;overflow-wrap:anywhere}.gp-mh>b i{display:inline-block;flex-shrink:0;width:9px;height:9px;border-radius:50%;background:#C9C4BB;margin-right:8px}.gp-mh>b i.on{background:#17A34A;box-shadow:0 0 0 3px #DDF3E6}' +
