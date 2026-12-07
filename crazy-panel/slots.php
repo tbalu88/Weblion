@@ -531,7 +531,6 @@ function cp_slot_info($aid) {
 /* v2.9.298: egy beosztás naptárbejegyzése átveheti a napi meghívásét (ugyanaz a bejegyzés frissül, nem jön létre második) */
 function cp_slot_uid_map() { $m = get_option('cp_slot_uidmap', array()); return is_array($m) ? $m : array(); }
 function cp_slot_uid_link($aid, $uid) { $m = cp_slot_uid_map(); $m[(int) $aid] = (string) $uid; if (count($m) > 3000) { $m = array_slice($m, -2000, null, true); } update_option('cp_slot_uidmap', $m, false); }
-function cp_slot_uid_unlink($aid) { $m = cp_slot_uid_map(); if (isset($m[(int) $aid])) { unset($m[(int) $aid]); update_option('cp_slot_uidmap', $m, false); } }
 function cp_slot_uid_shared($aid) { return isset(cp_slot_uid_map()[(int) $aid]); }
 function cp_slot_ics_uid($r) { if (!empty($r['id'])) { $m = cp_slot_uid_map(); if (isset($m[(int) $r['id']])) { return $m[(int) $r['id']]; } } return 'cpslot-' . (int) $r['deal_id'] . '-' . str_replace('-', '', (string) $r['day']) . '-' . (int) $r['kz_id'] . '@eventcrazy.hu'; }
 function cp_slot_ics_esc($v) { return str_replace(array('\\', ';', ',', "\r\n", "\n", "\r"), array('\\\\', '\\;', '\\,', '\\n', '\\n', ''), (string) $v); }
@@ -591,17 +590,15 @@ function cp_slot_ics_cancel($aid) {
 }
 /* IDEIGLENES (a felhasználó döntése, 2026-12-07, januárig – az iroda még nem áll át minden funkcióra):
  *  – „Ráér” után nincs köszönő levél, csak a „foglalt nap” naptármeghívó;
- *  – véglegesítéskor / rendezvényhez rendeléskor nem megy véglegesítő levél és új naptárbejegyzés: a „foglalt nap” bejegyzés törlődik,
- *    a rendezvény naptárbejegyzésére az iroda vagy Ákos hívja meg a kezelőt kézzel.
+ *  – véglegesítéskor / rendezvényhez rendeléskor nem megy semmi (se levél, se naptárbejegyzés): a „foglalt nap” bejegyzés MARAD
+ *    (2026-12-07: a törlésnél a Gmail „Esemény lemondva” jelzést mutatott – félreérthető volt), a rendezvény naptárbejegyzésére
+ *    az iroda vagy Ákos hívja meg a kezelőt kézzel.
  * Lejárat után magától visszaáll a teljes működés. */
 function cp_slot_lite() { return wp_date('Y-m-d') < '2027-01-01'; }
 function cp_slot_mail($aid, $what) {
 	$x = cp_slot_info($aid);
 	if (!$x || !$x['k']) { return 'nincs ilyen meghívás'; }
-	if ($what === 'final' && cp_slot_lite()) {
-		if (!cp_slot_ics_sent($aid) && !cp_slot_uid_shared($aid)) { return 'lite'; } /* nem volt „foglalt nap” bejegyzése – nincs mit törölni */
-		$what = 'lite_del';
-	}
+	if ($what === 'final' && cp_slot_lite()) { return 'lite'; }
 	$em = (string) $x['k']['email'];
 	if (!is_email($em)) { return 'noemail'; }
 	if (!function_exists('cp_send_mailer')) { return 'a levélküldés nincs bekötve'; }
@@ -613,15 +610,12 @@ function cp_slot_mail($aid, $what) {
 	/* v2.9.298: napi meghívásnál csak a nap – a rendezvény adatait a beosztáskor küldjük */
 	if (!empty($x['daylvl'])) { $rows = '<tr><td style="padding:4px 12px 4px 0;color:#666">Nap</td><td><b>' . $e($x['day']) . '</b></td></tr>'; }
 	$hi = 'Szia ' . $e(trim((string) preg_replace('/^\S+\s+/u', '', (string) $x['k']['name'])) ?: $x['k']['name']) . '!';
-	$cal = in_array($what, array('accepted', 'final', 'cancel', 'storno', 'lite_del'), true) ? cp_slot_ics($x, $what === 'accepted' ? 'early' : ($what === 'storno' || $what === 'lite_del' ? 'cancel' : $what)) : null;
+	$cal = in_array($what, array('accepted', 'final', 'cancel', 'storno'), true) ? cp_slot_ics($x, $what === 'accepted' ? 'early' : ($what === 'storno' ? 'cancel' : $what)) : null;
 	$calBtns = $cal && $what !== 'cancel' && $what !== 'storno' ? '<p style="margin:18px 0"><a href="' . esc_url(cp_slot_gcal_link($x, $cal)) . '" style="background:#1A73E8;color:#fff;text-decoration:none;padding:10px 16px;border-radius:8px;font-weight:bold;margin-right:8px;display:inline-block">📅 Hozzáadás a Google Naptárhoz</a> <a href="' . esc_url($x['url'] . '&ics=1') . '" style="color:#1A73E8;font-weight:bold;display:inline-block;padding:10px 4px">Letöltés (Apple / Outlook naptár)</a></p><p style="color:#666;font-size:13px">A legtöbb levelezőprogram (Gmail, Outlook, iPhone) a levélben lévő meghívóból magától is felajánlja a naptárba tételt.' . ($what === 'final' ? ' Ha korábban már betetted a naptáradba, az a bejegyzés most frissül a pontos részletekkel.' : ' A véglegesítéskor ez a bejegyzés frissül a pontos részletekkel.') . '</p>' : '';
 	if ($what === 'back') { /* v2.9.298: levették a rendezvényről, de a napi körben marad */
 		$cal = cp_slot_ics($x, 'early');
 		$subj = 'Módosult a beosztásod – ' . $x['day'];
 		$body = '<p>' . $hi . '</p><p>Az erre a napra szóló rendezvény-beosztásod <b>módosult</b>: most nem erre a rendezvényre mész. Továbbra is számítunk rá, hogy aznap ráérsz – hamarosan jelentkezünk a végleges beosztással. A naptárbejegyzésed visszaáll „foglalt nap”-ra.</p><table style="border-collapse:collapse;font-size:14px">' . $rows . '</table>';
-	} elseif ($what === 'lite_del') {
-		$subj = 'Foglalt nap törölve – ' . $x['day'];
-		$body = '<p>' . $hi . '</p><p>A(z) <b>' . $e($x['day']) . '</b> „foglalt nap” bejegyzésed törlődik a naptáradból. A rendezvény naptárbejegyzését külön meghívóban kapod.</p>';
 	} elseif ($what === 'accepted' && cp_slot_lite()) {
 		$subj = 'Foglalt nap: ' . $x['day'] . ' – EventCrazy';
 		$body = '<p>' . $hi . '</p><p>Naptárbejegyzés: <b>' . $e($x['day']) . '</b> – foglalt nap. Ez még nem végleges beosztás.</p>' . $calBtns;
@@ -659,11 +653,10 @@ function cp_slot_mail($aid, $what) {
 		$m->AltBody = trim(html_entity_decode(wp_strip_all_tags(preg_replace('#<\s*(br|/p|/tr)\b[^>]*>#i', "\n", $body)), ENT_QUOTES, 'UTF-8')) . "\n\n" . $x['url'];
 		$m->XMailer = 'Crazy panel';
 		/* v2.9.162: naptárbejegyzés – a levelezők felismerik (Gmail, Outlook, iPhone), és csatolmányként is megy */
-		if ($cal) { $m->Ical = $cal['ics']; $m->addStringAttachment($cal['ics'], $what === 'cancel' || $what === 'lite_del' ? 'lemondas.ics' : 'rendezveny.ics', 'base64', 'text/calendar; charset=utf-8; method=' . $cal['method']); }
+		if ($cal) { $m->Ical = $cal['ics']; $m->addStringAttachment($cal['ics'], $what === 'cancel' ? 'lemondas.ics' : 'rendezveny.ics', 'base64', 'text/calendar; charset=utf-8; method=' . $cal['method']); }
 		$m->send();
 	} catch (\Throwable $ex) { return mb_substr($ex->getMessage(), 0, 160); }
-	if ($cal && $what === 'lite_del') { cp_slot_ics_sent($aid, false); cp_slot_uid_unlink($aid); }
-	elseif ($cal && $what !== 'cancel' && $what !== 'storno') { cp_slot_ics_sent($aid, true); }
+	if ($cal && $what !== 'cancel' && $what !== 'storno') { cp_slot_ics_sent($aid, true); }
 	return true;
 }
 
