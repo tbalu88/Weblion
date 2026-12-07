@@ -747,7 +747,7 @@
     await sbSet();
     const loc = e && e.ev ? await kvGet(sbKey()).catch(() => null) : null;
     if (loc && loc.png) {
-      try { const img = await loadImg(loc.png), h = BoothCompose.holes(img); if (h.holes.length) { S.tpl = Object.assign({ img, strip: !!(loc.doc && loc.doc.strip) }, h); S.tplName = 'a gépen szerkesztett' + (S.tpl.strip ? ' (2×6" csík)' : ''); return; } } catch (x) { B.log('a gépen mentett sablon nem tölthető be: ' + x.message); }
+      try { const img = await loadImg(loc.png), h = docHoles(img, loc.doc) || BoothCompose.holes(img); if (h.holes.length) { S.tpl = Object.assign({ img, strip: !!(loc.doc && loc.doc.strip) }, h); S.tplName = 'a gépen szerkesztett' + (S.tpl.strip ? ' (2×6" csík)' : ''); return; } } catch (x) { B.log('a gépen mentett sablon nem tölthető be: ' + x.message); }
     }
     if (!e || !e.deal) return;   /* v: a sablon a panelből később is jöhet – mindig megkérdezzük */
     /* 2026-11-30: lassú netnél a letöltés percekig tarthat – felül jelezzük, hogy folyamatban van (becsült sáv, eltelt idő) */
@@ -765,6 +765,15 @@
       if (!h.holes.length) { err('A sablonban nem találtam fotóablakot – alap keret marad.'); return; }
       S.tpl = Object.assign({ img }, h);
     } catch (x) { done(''); err('Sablon: ' + x.message); }
+  }
+  /* 2026-12-07: a gépen szerkesztett sablonnál a fotó helye a „Fotó a gépről” rétegekből jön (nem az átlátszóság kitalálásából) –
+     a félig átlátszó keretrész (pl. felül sötét átmenet) eddig kiszorította a fotót, és a helyén szürke sáv maradt.
+     Csík (2×6") és elforgatott fotóréteg esetén marad a régi felismerés. */
+  function docHoles(img, doc) {
+    const L = doc && !doc.strip && Array.isArray(doc.layers) ? doc.layers.filter(l => l.type === 'photo' && l.vis !== false) : [];
+    if (!L.length || L.some(l => (l.rot || 0) % 360) || !doc.w) return null;
+    const k = (img.naturalWidth || img.width) / doc.w, n = L.map(l => Math.max(1, Number(l.n) || 1));
+    return { holes: L.map(l => [l.x * k, l.y * k, l.w * k, l.h * k]), map: n.map(v => v - 1), shots: Math.min(4, Math.max(...n)), pad: -2 };
   }
   async function evLoad() {
     const box = $('[data-evlist]'), msg = $('[data-evmsg]'), date = $('[data-evdate]').value;
