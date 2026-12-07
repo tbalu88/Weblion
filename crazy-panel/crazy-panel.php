@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.469');
+define('CP_PANEL_VER', '2.9.470');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -1694,6 +1694,62 @@ function cp_el_kez_find($id) {
 	return null;
 }
 
+/* 2026-12-07: a Kapacitás → Beosztásban véglegesített kezelők átkerülnek az elszámolásba (eddig nem vette át).
+   Ha a fő sorban nincs kezelő (és a deal Gépkezelő mezője is üres), oda; a többiek új sort kapnak („sl” jel).
+   Csak hozzáad; lezárt hónapot nem érint; a beosztásból levett, még üres („sl”) sor kikerül. */
+function cp_el_slot_sync($deals, &$store) {
+	if (!function_exists('cp_slot_t') || !function_exists('cp_kz_t') || !function_exists('cp_slot_db_ok') || !cp_slot_db_ok()) { return; }
+	global $wpdb;
+	$byBase = array();
+	foreach ($deals as $d) { if (empty($d['manual'])) { $byBase[(string) (isset($d['deal']) ? $d['deal'] : $d['id'])][] = $d; } }
+	if (!$byBase) { return; }
+	$ids = implode(',', array_map('intval', array_keys($byBase)));
+	$fin = array();
+	foreach ((array) $wpdb->get_results('SELECT s.deal_id, s.day, k.el_id, k.id kid FROM ' . cp_slot_t() . ' s JOIN ' . cp_kz_t() . " k ON k.id = s.kz_id WHERE s.status = 'final' AND s.deal_id IN ($ids) ORDER BY s.id", ARRAY_A) as $r) {
+		$eid = (string) $r['el_id'] !== '' ? (string) $r['el_id'] : 'kz' . (int) $r['kid'];
+		if (cp_el_kez_find($eid)) { $fin[$r['deal_id'] . '|' . $r['day']][] = $eid; }
+	}
+	foreach ($byBase as $base => $list) {
+		foreach ($list as $d) {
+			$id = (string) $d['id']; $want = array_values(array_unique($fin[$base . '|' . $d['date']] ?? array()));
+			if (cp_el_lock_of(substr((string) $d['date'], 0, 7))) { continue; }
+			$st = isset($store[$id]) ? (array) $store[$id] : array();
+			$rows = isset($st['r']) && is_array($st['r']) ? array_values($st['r']) : array();
+			$has = array(); $r0k = '';
+			foreach ($rows as $rw) { if (!empty($rw['k'])) { $has[(string) $rw['k']] = 1; } if (($rw['i'] ?? '') === 'r0') { $r0k = (string) ($rw['k'] ?? ''); } }
+			$gk = isset($d['gk']) ? (string) $d['gk'] : '';
+			$gkK = $gk !== '' ? cp_el_kez_by_label($gk) : null;
+			if ($gkK) { $has[(string) $gkK['id']] = 1; }
+			$ch = false;
+			foreach ($want as $eid) {
+				if (isset($has[$eid])) { continue; }
+				if ($r0k === '' && $gk === '') {
+					$n = -1; foreach ($rows as $j => $rw) { if (($rw['i'] ?? '') === 'r0') { $n = $j; } }
+					if ($n < 0) { array_unshift($rows, array('i' => 'r0')); $n = 0; }
+					$rows[$n]['k'] = $eid; $rows[$n]['sl'] = 1; $r0k = $eid;
+				} else {
+					if (count($rows) >= 12) { break; }
+					$rows[] = array('i' => 'r' . strtolower(wp_generate_password(6, false, false)), 'x' => 1, 'k' => $eid, 'sl' => 1);
+				}
+				$has[$eid] = 1; $ch = true;
+			}
+			/* a beosztásból levett kezelő automatikusan felvett, még üres sora kikerül (a fő sorban csak a kezelő törlődik) */
+			foreach ($rows as $j => $rw) {
+				if (empty($rw['sl']) || in_array((string) ($rw['k'] ?? ''), $want, true)) { continue; }
+				$busy = array_diff(array_keys($rw), array('i', 'x', 'k', 'sl'));
+				if ($busy) { continue; }
+				if (($rw['i'] ?? '') === 'r0') { $rows[$j] = array('i' => 'r0'); } else { unset($rows[$j]); }
+				$ch = true;
+			}
+			if (!$ch) { continue; }
+			$st['r'] = array_values($rows);
+			if (empty($st['d'])) { $st['d'] = (string) $d['date']; }
+			if (function_exists('cp_el_log')) { cp_el_log($st, 'panel', 'r0', 'row', '', 'kezelő a Beosztásból'); }
+			$store[$id] = cp_el_st_put($id, $st);
+		}
+	}
+}
+
 function cp_el_kez_by_label($label) {
 	$n = cp_panel_lc($label);
 	if ($n === '') { return null; }
@@ -2144,6 +2200,7 @@ function cp_el_ajax_data() {
 		}
 	}
 	usort($deals, function ($a, $b) { return strcmp($a['date'] . ($a['time'] !== '' ? $a['time'] : '99'), $b['date'] . ($b['time'] !== '' ? $b['time'] : '99')); });
+	cp_el_slot_sync($deals, $store);
 	$track = cp_panel_track_all();
 	$gc = get_option(CP_EL_GEO, array());
 	if (!is_array($gc)) { $gc = array(); }
@@ -2241,6 +2298,7 @@ function cp_el_ajax_save() {
 		list($ok, $x) = cp_el_clean_field($f, $v);
 		if (!$ok) { cp_el_err($x); }
 		$row = $st['r'][$n];
+		if ($f === 'k') { unset($st['r'][$n]['sl'], $row['sl']); } /* kézi kezelőválasztás: a Beosztásból jött jel megszűnik */
 		cp_el_log($st, 'panel', $i, $f, isset($row[$f]) ? $row[$f] : (($f === 'h' && $i === 'r0' && isset($_POST['smv'])) ? (string) wp_unslash($_POST['smv']) : ''), $x);
 
 		if ($isSm && $i === 'r0' && $f === 'k' && !empty($o['gk_write']) && $o['f_gk'] !== '') {
