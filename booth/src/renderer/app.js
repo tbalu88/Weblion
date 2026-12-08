@@ -1143,11 +1143,18 @@
   }
   function aiSelRender() {
     const box = $('[data-aisel]'); if (!box) return; const c = aiCat(), sel = aiSelKeys(), cur = sel || aiStyles().map(x => x.k);
-    box.innerHTML = c.length ? c.map(x => '<label class="chk"><input type="checkbox" data-aik="' + esc(x.k) + '"' + (cur.includes(x.k) ? ' checked' : '') + '> ' + esc(x.label) + '</label>').join('') : '<p class="st-up">A stílusok listája a panelkapcsolat után jelenik meg (gépkulcs és internet kell).</p>';
+    const cu = aiCus() || {};
+    box.innerHTML = (c.length ? c.map(x => '<label class="chk"><input type="checkbox" data-aik="' + esc(x.k) + '"' + (cur.includes(x.k) ? ' checked' : '') + '> ' + esc(x.label) + '</label>').join('') : '<p class="st-up">A stílusok listája a panelkapcsolat után jelenik meg (gépkulcs és internet kell).</p>') +
+      /* 2026-12-08: egyéni utasítás (prompt) erre a rendezvényre, a meglévő stílusok mellé */
+      '<div class="st-aicus"><label class="chk"><input type="checkbox" data-aicus' + (cu.on ? ' checked' : '') + '> Egyéni</label>' +
+      '<input type="text" data-aicusl maxlength="30" placeholder="A gomb felirata, pl. Sonic" value="' + esc(cu.label || '') + '">' +
+      '<textarea data-aicusp rows="4" maxlength="1500" placeholder="Az AI-nak szóló utasítás angolul, pl.: Turn the person into a playful cartoon caricature … Keep the face recognizable.">' + esc(cu.prompt || '') + '</textarea>' +
+      '<small>Angolul írd – a modellek így a legpontosabbak. {nev}, {rendezveny}, {datum} helyettesítők használhatók. Szöveg a képre nem kerül.</small></div>';
   }
   function uiCollect() {
     const u = Object.assign({}, U());
-    { const ev = S.cfg.event && S.cfg.event.ev, cbs = document.querySelectorAll('[data-aisel] [data-aik]'); if (ev && cbs.length) { u.aiSel = Object.assign({}, u.aiSel || {}); u.aiSel[ev] = [...cbs].filter(x => x.checked).map(x => x.dataset.aik); const ks = Object.keys(u.aiSel); if (ks.length > 30) delete u.aiSel[ks[0]]; } }
+    { const ev = S.cfg.event && S.cfg.event.ev, cbs = document.querySelectorAll('[data-aisel] [data-aik]'); if (ev && cbs.length) { u.aiSel = Object.assign({}, u.aiSel || {}); u.aiSel[ev] = [...cbs].filter(x => x.checked).map(x => x.dataset.aik); const ks = Object.keys(u.aiSel); if (ks.length > 30) delete u.aiSel[ks[0]]; }
+      const cb = $('[data-aicus]'); if (ev && cb) { u.aiCus = Object.assign({}, u.aiCus || {}); const p = $('[data-aicusp]').value.trim(); u.aiCus[ev] = { on: cb.checked && !!p, label: $('[data-aicusl]').value.trim().slice(0, 30) || 'Egyéni', prompt: p.slice(0, 1500) }; const kc = Object.keys(u.aiCus); if (kc.length > 30) delete u.aiCus[kc[0]]; } }
     UI_NUM.forEach(k => { const v = Number($('#u-' + k).value); if (v > 0) u[k] = v; });
     UI_CHK.forEach(k => { u[k] = $('#u-' + k).checked; });
     UI_SEL.forEach(k => { u[k] = $('#u-' + k).value; });
@@ -1622,7 +1629,9 @@
      a panelben a dealen beállított stílusok érvényesek. Jogosultság a dealen nem kell (a galéria szerver visszaállításig engedi). */
   const aiCat = () => ((S.aip || lsGet('cb_aip', null) || {}).list) || [];
   const aiSelKeys = () => { const ev = S.cfg && S.cfg.event && S.cfg.event.ev, m = U().aiSel || {}; return ev && Array.isArray(m[ev]) ? m[ev] : null; };
-  const aiStyles = () => { const sel = aiSelKeys(); if (sel) { const c = aiCat(); return sel.map(k => c.find(x => x.k === k)).filter(Boolean); } const c = aiCat(); const dl = (U().ai && U().ai.styles) || []; if (!dl.length) return aiCat(); /* 2026-11-28: se gépi választás, se deal-beállítás → az összes stílus (nem kell a dealen bekapcsolni) */ return dl.map(x => Object.assign({}, x, (c.find(y => y.k === x.k) || {}).prompt ? { prompt: c.find(y => y.k === x.k).prompt } : {})); }; /* a dealen mentett stílus is a friss (felirat nélküli) promptot kapja */
+  const aiCus = () => { const ev = S.cfg && S.cfg.event && S.cfg.event.ev, m = U().aiCus || {}; return ev && m[ev] ? m[ev] : null; };
+  const aiStyles = () => { const cu = aiCus(), add = L => cu && cu.on && cu.prompt ? L.concat([{ k: 'egyeni', label: cu.label || 'Egyéni', prompt: cu.prompt }]) : L; return add(aiStyles0()); };
+  const aiStyles0 = () => { const sel = aiSelKeys(); if (sel) { const c = aiCat(); return sel.map(k => c.find(x => x.k === k)).filter(Boolean); } const c = aiCat(); const dl = (U().ai && U().ai.styles) || []; if (!dl.length) return aiCat(); /* 2026-11-28: se gépi választás, se deal-beállítás → az összes stílus (nem kell a dealen bekapcsolni) */ return dl.map(x => Object.assign({}, x, (c.find(y => y.k === x.k) || {}).prompt ? { prompt: c.find(y => y.k === x.k).prompt } : {})); }; /* a dealen mentett stílus is a friss (felirat nélküli) promptot kapja */
   const aiReady = () => !!(B.ai && S.cfg && S.cfg.boothKey && aiStyles().length && S.cfg.event && S.cfg.event.ev);
   const aiWait = (scr, ms) => new Promise(res => { S.aiRes = res; clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (S.scr === scr && S.aiRes) { const r = S.aiRes; S.aiRes = null; r(null); } }, ms); });
   const aiDone = v => { clearTimeout(S.idleT); const r = S.aiRes; S.aiRes = null; if (r) r(v); };

@@ -448,6 +448,7 @@ button{font:inherit;cursor:pointer}
 body.win .corner{display:none}
 .evp-sl{grid-column:1/-1;width:100%;height:36px;accent-color:var(--o,#E8894A);cursor:pointer}
 .st-aisel{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 8px}
+.st-aicus{flex-basis:100%;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:center;margin-top:6px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}.st-aicus textarea{grid-column:1/-1;width:100%;box-sizing:border-box;resize:vertical;font:inherit;font-size:14px;line-height:1.4}.st-aicus small{grid-column:1/-1;opacity:.65;font-size:12.5px}.st-aicus input[type=text],.st-aicus textarea{border-radius:10px;border:1px solid rgba(255,255,255,.2);background:var(--n);color:#fff;font-size:16px;padding:0 12px;min-width:0}.st-aicus input[type=text]{height:44px}.st-aicus textarea{padding:10px 12px}.st-aicus input[type=text]:focus-visible,.st-aicus textarea:focus-visible{outline:2px solid var(--o);outline-offset:1px}.st-aicus ::placeholder{color:rgba(255,255,255,.4)}
 /* 2026-11-30: Kamera panel – Élőkép / Fotó kapcsoló: mindkét fül csak a saját beállításait állítja */
 .evp-tabs{display:grid;grid-template-columns:1fr 1fr;padding:4px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
 .evp-tabs button{height:48px;border:0;border-radius:10px;background:transparent;color:var(--mu);font-size:18px;font-weight:700;cursor:pointer;transition:background-color .16s ease,color .16s ease}
