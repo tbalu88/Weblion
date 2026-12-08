@@ -444,7 +444,19 @@ app.whenReady().then(() => {
   let unr = null;
   win.on('unresponsive', () => { log('a felület nem válaszol'); clearTimeout(unr); unr = setTimeout(() => { log('a felület 30 mp-e nem válaszol – újratöltés'); try { win.webContents.forcefullyCrashRenderer(); } catch (x) { /* */ } }, 30000); });
   win.on('responsive', () => { if (unr) { clearTimeout(unr); unr = null; log('a felület újra válaszol'); } });
+  /* 0.20.12: az ablak bezárása (X, Alt+F4) előtt a felület rákérdez a kezelői adatlapra; ha 2 mp-en belül nem jelez vissza
+     (régi felület, lefagyás), a bezárás a megszokott módon megy. A program saját kilépése (gomb, Ctrl+Shift+Q, frissítés) nem kérdez. */
+  win.on('close', e => {
+    if (quitOk || MOCK) return;
+    e.preventDefault();
+    if (askT) return;
+    askAck = false; win.webContents.send('app:askquit');
+    askT = setTimeout(() => { askT = null; if (!askAck) { log('bezárás: a felület nem kérdezett – kilépés'); quitOk = true; app.quit(); } }, 2000);
+  });
 });
+let quitOk = false, askAck = false, askT = null;
+app.on('before-quit', () => { quitOk = true; });
+ipcMain.handle('app:askquit:ack', wrap(async () => { askAck = true; clearTimeout(askT); askT = null; return true; }));
 app.on('window-all-closed', () => app.quit());
 app.on('will-quit', () => { if (dccRun) dccRun.stop(); });
 process.on('uncaughtException', e => log('KRITIKUS ' + (e && e.stack || e)));

@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('booth', {
   reloadUi: () => ipcRenderer.invoke('ui:reload'),
   uiInfo: () => ipcRenderer.invoke('ui:info'),
   onUiReady: cb => ipcRenderer.on('ui:ready', () => cb()),
+  onAskQuit: cb => ipcRenderer.on('app:askquit', () => cb()),   /* 0.20.12: ablakbezárás előtti kérdés */
+  askQuitAck: () => ipcRenderer.invoke('app:askquit:ack'),
   updCheck: () => ipcRenderer.invoke('upd:check'),
   updDownload: () => ipcRenderer.invoke('upd:download'),
   updInstall: () => ipcRenderer.invoke('upd:install'),

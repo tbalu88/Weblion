@@ -42,3 +42,4 @@ A gépre telepített program csak a „keret” (kamera, nyomtató, fájlok, fel
 - 0.20.9: DNP DS620 papírszámláló a nyomtató saját állapot-DLL-jéből (CspStat.dll, ha a gépen van) – csak tétlen nyomtatónál, külön folyamatban; kijelzés az Áttekintésen és a panelben, a kézi számlálót még nem írja felül.
 - 0.20.10: kamerakezelő – beragadt fényképezőnél is 4 mp-en belül elindul (a kapcsolódás a háttérben folytatódik, a program nem fagy le); a „foglalt” élőkép-leállítást exponálás előtt újrapróbálja (Nikon „Invalid status”).
 - 0.20.11: nyomtatás – ha a Windows nem készít oldalt, hiba (eddig sikernek látszott); a naplóba kerül, látszik-e a feladat a sorban. Fókuszhiba („Unable to focus”) után nem indul újra a kamerakezelő, egyszer újrapróbál.
+- 0.20.12: az ablak bezárása (X, Alt+F4) előtt rákérdez a kezelői adatlapra (QR-kóddal); ha a felület 2 mp-en belül nem válaszol, a bezárás a megszokott módon megy. A Ctrl+Shift+Q vészkilépés marad kérdés nélkül.

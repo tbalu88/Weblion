@@ -26,6 +26,17 @@
   /* v0.11: semleges (nem hiba) visszajelzés ugyanott */
   function note(m) { const e = $('[data-err]'); e.classList.add('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; e.classList.remove('ok'); }, 7000); B.log(m); }
   /* v0.11: megerősítő ablak nagy gombokkal; btns: [[érték, felirat, osztály]] → a választott érték, vagy null (Mégse, Esc, háttér) */
+  /* 2026-12-08: kilépés előtt emlékeztető a kezelői adatlapra (QR-kóddal, ha a rendezvényhez van) – a menü gombja és (0.20.12-től) az ablak bezárása is */
+  async function quitAsk() {
+    if (S.quitAsking) return; S.quitAsking = 1;
+    try {
+      const ev = S.cfg.event, el = ev && ev.deal && ev.el;
+      const v = await ask('Kitöltötted a kezelői adatlapot?', el ? 'Ha még nem, olvasd be a QR-kódot a telefonoddal, és töltsd ki most – utána léphetsz ki.' : 'Ha még nem, töltsd ki a kezelői adatlapot (a linket e-mailben kaptad), mielőtt elmész.', [['go', 'Igen, kilépek', 'del'], [null, 'Mégse']], el || '');
+      if (v !== 'go') return;
+      S.bye = 1; Promise.race([beat().catch(() => {}), new Promise(r => setTimeout(r, 2500))]).finally(() => B.quit());
+    } finally { S.quitAsking = 0; }
+  }
+  if (B.onAskQuit) B.onAskQuit(() => { if (B.askQuitAck) B.askQuitAck().catch(() => {}); quitAsk(); });
   function ask(title, text, btns, qrUrl) {
     const box = $('[data-ask]');
     $('[data-askt]').textContent = title; $('[data-askp]').textContent = text;
@@ -657,12 +668,7 @@
     else if (act === 'defaults') { if (!window.confirm('Visszaállítod a fotózási, nyomtatási és mód-beállításokat az alapértékekre? (A gépkulcs, a PIN, a rendezvény és a kamera marad.)')) return; try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { countdown: 3, shots: 1, copies: 1, autoPrint: false, reviewSec: 25, mirror: true, ui: {} })); await fillForm(); $('[data-stmsg]').textContent = 'Alapértékek visszaállítva.'; } catch (x) { $('[data-stmsg]').textContent = x.message; } }
     else if (act === 'done') { clearTimeout(S.idleT); show('start'); }
     else if (act === 'close') { show('start'); if (!S.stream) initCam(); if (S.fsWas) { S.fsWas = false; B.fullscreen(true).then(() => setTimeout(fsSync, 300)).catch(() => {}); } }   /* 12-04: a Menü előtti teljes képernyő visszaáll (álló tükrön a tálca ott maradt) */
-    else if (act === 'quit') {
-      /* 2026-12-08: kilépés előtt emlékeztető a kezelői adatlapra (QR-kóddal, ha a rendezvényhez van) */
-      const ev = S.cfg.event, el = ev && ev.deal && ev.el;
-      const v = await ask('Kitöltötted a kezelői adatlapot?', el ? 'Ha még nem, olvasd be a QR-kódot a telefonoddal, és töltsd ki most – utána léphetsz ki.' : 'Ha még nem, töltsd ki a kezelői adatlapot (a linket e-mailben kaptad), mielőtt elmész.', [['go', 'Igen, kilépek', 'del'], [null, 'Mégse']], el || '');
-      if (v !== 'go') return;
-      S.bye = 1; Promise.race([beat().catch(() => {}), new Promise(r => setTimeout(r, 2500))]).finally(() => B.quit()); } /* a panel tudja: szándékos kilépés, nem kiesés */
+    else if (act === 'quit') { quitAsk(); } /* a panel tudja: szándékos kilépés, nem kiesés */
     else if (act === 'cancel') { cancelRun(); }
     else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.logo = $('#sc-logo').checked; sc.xmas = $('#sc-xmas').checked; sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
     else if (act === 'bgclear') { const sc = (await kvGet('screen')) || {}; delete sc.bg; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Háttér törölve.'; }
