@@ -52,7 +52,7 @@ add_action('rest_api_init', function () {
 			$p = function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null;
 			$tpl = (bool) cp_booth_tpl_get((int) $deal);
 			if (!$tpl && $p) { $a = cp_portal_answers($p->id); $tpl = !empty($a['photo_template']['png']); }
-			$out[] = array('deal' => (int) $deal, 'title' => $e['title'], 'time' => $e['time'] ?: (is_array($e['win'] ?? null) ? sprintf('%02d:%02d', intdiv($e['win'][0], 60), $e['win'][0] % 60) : ''), 'kind' => $e['kind'], 'loc' => $e['loc'], 'template' => $tpl, 'ev' => cp_booth_gal_tok($deal), 'gallery' => cp_booth_gal_url($deal));
+			$out[] = array('deal' => (int) $deal, 'title' => $e['title'], 'time' => $e['time'] ?: (is_array($e['win'] ?? null) ? sprintf('%02d:%02d', intdiv($e['win'][0], 60), $e['win'][0] % 60) : ''), 'kind' => $e['kind'], 'loc' => $e['loc'], 'template' => $tpl, 'ev' => cp_booth_gal_tok($deal), 'gallery' => cp_booth_gal_url($deal), 'el' => function_exists('cp_el_link') ? cp_el_link((string) $e['id']) : '');  /* 2026-12-08: a kezelői adatlap (kilépéskori emlékeztető QR-kódja) */
 		}
 		return array('ok' => true, 'date' => $date, 'events' => $out);
 	}));

@@ -138,6 +138,7 @@ button{font:inherit;cursor:pointer}
 .ask-c{width:min(620px,100%);background:var(--n2);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
 .ask-c h3{margin:0 0 10px;font-size:26px}
 .ask-c p{margin:0 0 22px;color:var(--mu);font-size:17px;line-height:1.45}
+.ask-q{display:flex;flex-direction:column;align-items:center;gap:8px;margin:0 0 22px}.ask-q[hidden]{display:none}.ask-q .qrc{width:220px;height:220px;background:#fff;border-radius:12px;padding:10px;box-sizing:border-box}.ask-q .qrc svg{width:100%;height:100%;display:block}.ask-q span{color:var(--mu);font-size:14px}
 .ask-b{display:flex;flex-direction:column;gap:12px}
 .ask-b .big{width:100%;height:60px;min-height:60px;font-size:18px;flex:none}
 /* ---------- v0.11: offline sablonszerkesztő (a panel Sablonkészítője, világos felületen, mint a panelben) */

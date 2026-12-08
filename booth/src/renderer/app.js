@@ -26,9 +26,10 @@
   /* v0.11: semleges (nem hiba) visszajelzés ugyanott */
   function note(m) { const e = $('[data-err]'); e.classList.add('ok'); e.textContent = m; e.hidden = false; clearTimeout(err.t); err.t = setTimeout(() => { e.hidden = true; e.classList.remove('ok'); }, 7000); B.log(m); }
   /* v0.11: megerősítő ablak nagy gombokkal; btns: [[érték, felirat, osztály]] → a választott érték, vagy null (Mégse, Esc, háttér) */
-  function ask(title, text, btns) {
+  function ask(title, text, btns, qrUrl) {
     const box = $('[data-ask]');
     $('[data-askt]').textContent = title; $('[data-askp]').textContent = text;
+    const qb = $('[data-askq]'); if (qb) { qb.hidden = !qrUrl; qb.querySelector('.qrc').innerHTML = ''; if (qrUrl) call(B.qr, qrUrl).then(q => drawQr(qb.querySelector('.qrc'), q)).catch(() => { qb.hidden = true; }); }
     $('[data-askb]').innerHTML = btns.map((b, i) => '<button type="button" class="big' + (b[2] ? ' ' + b[2] : '') + '" data-askv="' + i + '">' + esc(b[1]) + '</button>').join('');
     box.hidden = false;
     return new Promise(res => {
@@ -656,7 +657,12 @@
     else if (act === 'defaults') { if (!window.confirm('Visszaállítod a fotózási, nyomtatási és mód-beállításokat az alapértékekre? (A gépkulcs, a PIN, a rendezvény és a kamera marad.)')) return; try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { countdown: 3, shots: 1, copies: 1, autoPrint: false, reviewSec: 25, mirror: true, ui: {} })); await fillForm(); $('[data-stmsg]').textContent = 'Alapértékek visszaállítva.'; } catch (x) { $('[data-stmsg]').textContent = x.message; } }
     else if (act === 'done') { clearTimeout(S.idleT); show('start'); }
     else if (act === 'close') { show('start'); if (!S.stream) initCam(); if (S.fsWas) { S.fsWas = false; B.fullscreen(true).then(() => setTimeout(fsSync, 300)).catch(() => {}); } }   /* 12-04: a Menü előtti teljes képernyő visszaáll (álló tükrön a tálca ott maradt) */
-    else if (act === 'quit') { S.bye = 1; Promise.race([beat().catch(() => {}), new Promise(r => setTimeout(r, 2500))]).finally(() => B.quit()); } /* a panel tudja: szándékos kilépés, nem kiesés */
+    else if (act === 'quit') {
+      /* 2026-12-08: kilépés előtt emlékeztető a kezelői adatlapra (QR-kóddal, ha a rendezvényhez van) */
+      const ev = S.cfg.event, el = ev && ev.deal && ev.el;
+      const v = await ask('Kitöltötted a kezelői adatlapot?', el ? 'Ha még nem, olvasd be a QR-kódot a telefonoddal, és töltsd ki most – utána léphetsz ki.' : 'Ha még nem, töltsd ki a kezelői adatlapot (a linket e-mailben kaptad), mielőtt elmész.', [['go', 'Igen, kilépek', 'del'], [null, 'Mégse']], el || '');
+      if (v !== 'go') return;
+      S.bye = 1; Promise.race([beat().catch(() => {}), new Promise(r => setTimeout(r, 2500))]).finally(() => B.quit()); } /* a panel tudja: szándékos kilépés, nem kiesés */
     else if (act === 'cancel') { cancelRun(); }
     else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.logo = $('#sc-logo').checked; sc.xmas = $('#sc-xmas').checked; sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
     else if (act === 'bgclear') { const sc = (await kvGet('screen')) || {}; delete sc.bg; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Háttér törölve.'; }
@@ -702,7 +708,7 @@
       const pick = f.querySelector('input[name=evpick]:checked');
       if (pick && S.evList) {
         const e = Number(pick.value) >= 0 ? S.evList[Number(pick.value)] : null;
-        if (e) o.event = { deal: e.deal, title: e.title, date: e.date, ev: e.ev, template: !!e.template };
+        if (e) o.event = { deal: e.deal, title: e.title, date: e.date, ev: e.ev, template: !!e.template, el: e.el || '' };
         else if (S.cfg.event && S.cfg.event.deal) o.event = null;
       }
       ['shots', 'countdown', 'copies', 'reviewSec'].forEach(k => { o[k] = Number(f.elements[k].value) || S.cfg[k]; });
