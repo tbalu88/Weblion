@@ -2362,7 +2362,7 @@
 					q('[data-subj]').value = r.subject; ed.set(r.body);
 					if (r.miss && r.miss.length) toast('Kitöltve a deal adataival. Hiányzik a dealből: ' + r.miss.join(', ') + ' – sárgával jelölve, írd be kézzel, vagy töltsd ki a dealen.', true);
 					else if (why) toast('Kitöltve a deal adataival.');
-				} catch (e) { toast(e.message, true); }
+				} catch (e) { toast(e.message + ' A deal adatai nem töltődtek be – válaszd ki újra a dealt a deal-mezőben, és kitöltöm.', true); }
 				finally { filling = null; }
 			})();
 			return filling;
@@ -2421,6 +2421,8 @@
 		if (sendBtn) sendBtn.addEventListener('click', () => doSend(false));
 		if (testBtn) testBtn.addEventListener('click', () => doSend(true));
 		dealPicker(q('[data-dp]'), x => { deal = x; if (x.ce) to.add(x.ce); pbSync(); fillNow(true); });
+		/* 2026-12-09: a dealből indított levélnél a kapcsolt deal neve a mezőben is látszik (eddig üresen maradt, mintha nem lenne kapcsolva) */
+		if (deal && deal.id) { const di = q('[data-dp] input'); if (di) { di.value = deal.title || ('Deal #' + deal.id); di.title = 'Kapcsolt deal: ' + di.value + ' – másikhoz kattints ide és keress'; } }
 		/* v2.9.163: ha nincs deal, de a levélben sablonváltozó van: a levelezés alapján javasolt deal – egy nyitottnál automatikusan,
 		   többnél a deal-választó nyílik meg (telefonon is látható) */
 		const showDp = () => { const c = q('.ml-compose'); if (c) c.classList.add('dp-on'); const i = q('[data-dp] input'); if (i) { i.scrollIntoView({ block: 'center' }); i.focus(); } };
