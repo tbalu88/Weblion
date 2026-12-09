@@ -30,7 +30,14 @@
 		try { r = await fetch(C.ajax, { method: 'POST', body: fd, credentials: 'same-origin' }); } catch (e) { if (RO.includes(action) && !again) { await new Promise(res => setTimeout(res, 1500)); return post(action, params, true); } throw e; }
 		let j = null;
 		/* v2.9.224: ha a tárhely túlterhelés miatt hibaoldalt küld, az olvasó kérés egyszer magától újrapróbál */
-		try { j = await r.json(); } catch (e) { if (RO.includes(action) && !again) { await new Promise(res => setTimeout(res, 1500)); return post(action, params, true); } throw new Error('A szerver most nem válaszolt rendesen (' + r.status + ') – próbáld újra pár másodperc múlva.'); }
+		const rc = r.clone();
+		try { j = await r.json(); } catch (e) {
+			/* 2026-12-09: a tárhely bot-szűrője („One moment, please…”) – a kérés el sem jutott a panelhez, így bármelyik kérés egyszer biztonságosan újrapróbálható */
+			let tx = ''; try { tx = await rc.text(); } catch (e2) { /* */ }
+			const wall = /One moment, please|imunify|captcha|challenge/i.test(tx);
+			if ((RO.includes(action) || wall) && !again) { await new Promise(res => setTimeout(res, wall ? 3000 : 1500)); return post(action, params, true); }
+			throw new Error(wall ? 'A tárhely biztonsági ellenőrzése közbeszólt. Töltsd újra az oldalt (a levél szövegét előtte másold ki, ha még nincs mentve), és próbáld újra.' : 'A szerver most nem válaszolt rendesen (' + r.status + ') – próbáld újra pár másodperc múlva.');
+		}
 		if (!j || !j.success) { const er = new Error((j && j.data && j.data.msg) === 'auth' ? 'Lejárt a belépés – töltsd újra az oldalt.' : ((j && j.data && j.data.msg) || 'Hiba')); er.code = j && j.data && j.data.code; throw er; }
 		return j.data;
 	}
