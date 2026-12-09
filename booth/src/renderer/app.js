@@ -1715,6 +1715,8 @@
     /* 2026-11-27: csak az AI-kép marad meg (az eredeti nem kerül a galériába – a felhasználó kérése); helyben is megvan (újranyomtatáshoz) */
     call(B.keep, ev.ev, ev.deal || 0, ev.date || '', S.lastPhoto, r.img, { kind: 'ai' }).catch(() => {});
     if (S.guestPre) { const d = S.guestPre; S.guestPre = null; submitGuest(d, S.lastPhoto, !!d.email && !!U().shareEmail).catch(() => {}); }
+    /* 12-09: az élő megrajzolás csak az AI-karikatúránál (a többi stílusnál, pl. céges portré, a kész kép jön) */
+    if (draw && st.k !== 'karikatura') { draw = false; S.mode = 'ai'; }
     if (draw) await drawAi(img, ai); else reviewAi(img, ai);
   }
   function reviewAi(orig, ai) { aiOut(orig, ai); aiReview(false); }
