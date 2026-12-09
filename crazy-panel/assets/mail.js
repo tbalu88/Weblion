@@ -35,6 +35,8 @@
 			/* 2026-12-09: a tárhely bot-szűrője („One moment, please…”) – a kérés el sem jutott a panelhez, így bármelyik kérés egyszer biztonságosan újrapróbálható */
 			let tx = ''; try { tx = await rc.text(); } catch (e2) { /* */ }
 			const wall = /One moment, please|imunify|captcha|challenge/i.test(tx);
+			/* 2026-12-09: bizonyíték a következő alkalomra – mit kaptunk válaszként (a panel hibagyűjtőjébe, Beállítások → hibák) */
+			if (window.CPXrep) { const rep = () => window.CPXrep('levelezés ' + action + (again ? ' (újra)' : '') + ' → ' + r.status + ' ' + (r.headers.get('content-type') || '') + ': ' + (tx.replace(/\s+/g, ' ').trim().slice(0, 200) || '(üres válasz)')); setTimeout(rep, 2500); }
 			if ((RO.includes(action) || wall) && !again) { await new Promise(res => setTimeout(res, wall ? 3000 : 1500)); return post(action, params, true); }
 			throw new Error(wall ? 'A tárhely biztonsági ellenőrzése közbeszólt. Töltsd újra az oldalt (a levél szövegét előtte másold ki, ha még nincs mentve), és próbáld újra.' : 'A szerver most nem válaszolt rendesen (' + r.status + ') – próbáld újra pár másodperc múlva.');
 		}
