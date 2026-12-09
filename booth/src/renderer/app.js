@@ -56,6 +56,8 @@
   /* ---------- élőkép */
   const WEB = () => S.cfg.camera !== 'dcc';
   /* webkamera (Mac / PC): a választott kamera, a kért felbontásban; a folyam nyitva marad a fotózások között (gyorsabb indulás) */
+  /* 2026-12-09: a kamera indítása nem várhat örökké (Surface Pro: a getUserMedia nem tér vissza) – időkorlát, a későn érkező folyamot leállítjuk */
+  const gum = (c, ms) => { const p = navigator.mediaDevices.getUserMedia(c); return Promise.race([p, sleep(ms || 8000).then(() => { p.then(x => x.getTracks().forEach(t => t.stop())).catch(() => {}); const e = new Error('a kamera nem válaszolt ' + Math.round((ms || 8000) / 1000) + ' mp alatt'); e.name = 'TimeoutError'; throw e; })]); };
   async function webStream() {
     const h = Number(S.cfg.camRes) || 1080, w = Math.round(h * 16 / 9);
     const key = (S.cfg.camId || '') + '|' + h;
@@ -64,15 +66,15 @@
     S.stream = null;
     const v = { width: { ideal: w }, height: { ideal: h } };
     if (S.cfg.camId) v.deviceId = { exact: S.cfg.camId };
-    try { S.stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false }); }
+    try { S.stream = await gum({ video: v, audio: false }); }
     catch (e) {
-      if (S.cfg.camId && e.name === 'OverconstrainedError') { delete v.deviceId; S.stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false }).catch(() => null); }
+      if (S.cfg.camId && e.name === 'OverconstrainedError') { delete v.deviceId; S.stream = await gum({ video: v, audio: false }).catch(() => null); }
       /* 2026-12-09: „Could not start video source” (pl. Surface Pro): a többi kamera sorban, az infravörös (arcfelismerő) kihagyásával, majd kisebb felbontással */
       if (!S.stream && e.name !== 'NotAllowedError') {
         let L = []; try { L = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && !/\bIR\b|infra/i.test(d.label || '')); } catch (x) { /* */ }
         L.sort((a, b) => (b.deviceId === S.cfg.camId) - (a.deviceId === S.cfg.camId) || (/front|elüls/i.test(b.label) - /front|elüls/i.test(a.label)));
         outer: for (const res of [h, 720]) for (const d of L) {
-          try { const gp = navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId }, width: { ideal: Math.round(res * 16 / 9) }, height: { ideal: res } }, audio: false }); S.stream = await Promise.race([gp, sleep(4000).then(() => { gp.then(x => x.getTracks().forEach(t => t.stop())).catch(() => {}); throw new Error('időtúllépés'); })]); B.log('webkamera: a(z) „' + (d.label || 'kamera') + '” indult el (' + res + 'p) – a beállított nem indult: ' + (e.message || e.name)); break outer; } catch (x) { /* következő */ }
+          try { S.stream = await gum({ video: { deviceId: { exact: d.deviceId }, width: { ideal: Math.round(res * 16 / 9) }, height: { ideal: res } }, audio: false }, 4000); B.log('webkamera: a(z) „' + (d.label || 'kamera') + '” indult el (' + res + 'p) – a beállított nem indult: ' + (e.message || e.name)); break outer; } catch (x) { /* következő */ }
         }
       }
       if (!S.stream) throw new Error(e.name === 'NotAllowedError' ? 'Nincs engedély a kamerához – Macen: Rendszerbeállítások → Adatvédelem és biztonság → Kamera → Crazy Booth bekapcsolása.' : 'A webkamera nem indul (' + (e.message || e.name) + '). Zárd be a kamerát használó programokat (Kamera, Teams, Zoom), és Windowsban: Beállítások → Adatvédelem és biztonság → Kamera → „Hozzáférés a kamerához” és „Asztali alkalmazások hozzáférése” legyen bekapcsolva.');
