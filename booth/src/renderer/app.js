@@ -67,7 +67,15 @@
     try { S.stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false }); }
     catch (e) {
       if (S.cfg.camId && e.name === 'OverconstrainedError') { delete v.deviceId; S.stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: false }).catch(() => null); }
-      if (!S.stream) throw new Error(e.name === 'NotAllowedError' ? 'Nincs engedély a kamerához – Macen: Rendszerbeállítások → Adatvédelem és biztonság → Kamera → Crazy Booth bekapcsolása.' : 'A webkamera nem indul (' + (e.message || e.name) + ').');
+      /* 2026-12-09: „Could not start video source” (pl. Surface Pro): a többi kamera sorban, az infravörös (arcfelismerő) kihagyásával, majd kisebb felbontással */
+      if (!S.stream && e.name !== 'NotAllowedError') {
+        let L = []; try { L = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && !/\bIR\b|infra/i.test(d.label || '')); } catch (x) { /* */ }
+        L.sort((a, b) => (b.deviceId === S.cfg.camId) - (a.deviceId === S.cfg.camId) || (/front|elüls/i.test(b.label) - /front|elüls/i.test(a.label)));
+        outer: for (const res of [h, 720]) for (const d of L) {
+          try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId }, width: { ideal: Math.round(res * 16 / 9) }, height: { ideal: res } }, audio: false }); B.log('webkamera: a(z) „' + (d.label || 'kamera') + '” indult el (' + res + 'p) – a beállított nem indult: ' + (e.message || e.name)); break outer; } catch (x) { /* következő */ }
+        }
+      }
+      if (!S.stream) throw new Error(e.name === 'NotAllowedError' ? 'Nincs engedély a kamerához – Macen: Rendszerbeállítások → Adatvédelem és biztonság → Kamera → Crazy Booth bekapcsolása.' : 'A webkamera nem indul (' + (e.message || e.name) + '). Zárd be a kamerát használó programokat (Kamera, Teams, Zoom), és Windowsban: Beállítások → Adatvédelem és biztonság → Kamera → „Hozzáférés a kamerához” és „Asztali alkalmazások hozzáférése” legyen bekapcsolva.');
     }
     S.streamKey = key; await webApply();
     const st = S.stream.getVideoTracks()[0].getSettings(); B.log('webkamera: ' + (st.width || '?') + '×' + (st.height || '?'));
