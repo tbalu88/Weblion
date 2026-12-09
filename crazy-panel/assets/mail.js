@@ -756,7 +756,9 @@
 					/* v2.9.36: ha az összecsukás után semmi sem látszana (a levél egésze idézet), kinyitva mutatjuk */
 					{ const cl = d.body.cloneNode(true); cl.querySelectorAll('details.cpq, style, script').forEach(x => x.remove()); if ((cl.textContent || '').replace(/\s+/g, '') === '' && !cl.querySelector('img')) d.querySelectorAll('details.cpq').forEach(x => { x.open = true; }); }
 					{ const hre = hlRe(true); if (hre) { const st = d.createElement('style'); st.textContent = 'mark.cp-hl{background:#FFE58A;color:inherit;border-radius:2px;padding:0 1px}mark.cp-hl.cur{background:#FFA51F;box-shadow:0 0 0 2px #FFA51F}'; (d.head || d.body).appendChild(st); if (hlMark(d.body, hre)) { d.querySelectorAll('details').forEach(q => { if (q.querySelector('mark.cp-hl')) q.open = true; }); fit(); const mk0 = Array.from(d.querySelectorAll('mark.cp-hl')).find(x => x.getClientRects().length); if (mk0) hlScroll(el, mk0); else hlNavUpd(hlSc(el)); } } }
-					fit(); d.querySelectorAll('img').forEach(i => i.addEventListener('load', fit));
+					/* 2026-12-09: a fix szélességű (pl. 600–700 px-es táblázatos) levél ne lógjon ki keskeny képernyőn – arányos kicsinyítés, mint a Gmailben */
+					const fitW = () => { try { const de = d.documentElement, b = d.body; b.style.zoom = ''; const sw = de.scrollWidth, cw = de.clientWidth; if (cw && sw > cw + 4) b.style.zoom = String(Math.max(0.3, Math.floor(cw / sw * 1000) / 1000)); } catch (e3) { /* */ } };
+					fitW(); fit(); d.querySelectorAll('img').forEach(i => i.addEventListener('load', () => { fitW(); fit(); }));
 					if (window.ResizeObserver) new ResizeObserver(fit).observe(d.body);
 				} catch (e) { f.style.height = '480px'; }
 			});
