@@ -1124,3 +1124,19 @@ mark.cp-hl.cur{background:#FFA51F;box-shadow:0 0 0 2px #FFA51F}
 .ml-dbtn.won{background:#1E7A4C}.ml-dbtn.won:hover{background:#17663A;border-color:transparent;color:#fff}
 .ml-dbtn.lost{background:#C2392F}.ml-dbtn.lost:hover{background:#A82F26;border-color:transparent;color:#fff}
 @container (max-width:620px){.ml-dcard>.ml-dact{flex-direction:column;align-items:stretch}.ml-dcard>.ml-dact .ml-dbtn{text-align:center}}
+
+/* 2026-12-09: keresés törlése (×), mappa-jelvény a találatokon, mobilon a mappa / címke / rendezés választó elfér */
+.ml-q::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.ml-qx{position:absolute;right:31px;top:50%;transform:translateY(-50%);width:26px;height:26px;padding:0;border:0;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;color:#656973;background:none;cursor:pointer}
+.ml-qx[hidden]{display:none}.ml-qx svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}.ml-qx:hover{color:var(--ink);background:#EFEDE8}
+.ml-qw.rf .ml-qx{right:59px}
+.ml-qw .ml-q{padding-right:66px}.ml-qw.rf .ml-q{padding-right:94px}
+.ml-fdc{display:inline-block;margin-right:6px;padding:0 7px;border-radius:999px;background:#EEF3FD;color:#2F5BD8;font:600 11.5px/18px Inter,sans-serif;vertical-align:1px;white-space:nowrap}
+@media (max-width:760px){
+  .ml-qx{right:42px;width:36px;height:36px}.ml-qw.rf .ml-qx{right:80px}.ml-qx svg{width:16px;height:16px}
+  .ml-list .ml-qw .ml-q{padding-right:84px}.ml-list .ml-qw.rf .ml-q{padding-right:120px}
+  .ml-mbar{display:flex;gap:6px;justify-content:flex-start}
+  .ml-mbar select,.ml-mbar .ml-fsel,.ml-mbar .ml-tsel{flex:1 1 0;min-width:0;max-width:none;text-overflow:ellipsis}
+  .ml-mbar .ml-ssel{flex:0 0 auto;max-width:34%}
+  .ml-fdc{font-size:12px}
+}
