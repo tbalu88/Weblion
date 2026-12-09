@@ -72,7 +72,7 @@
         let L = []; try { L = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && !/\bIR\b|infra/i.test(d.label || '')); } catch (x) { /* */ }
         L.sort((a, b) => (b.deviceId === S.cfg.camId) - (a.deviceId === S.cfg.camId) || (/front|elüls/i.test(b.label) - /front|elüls/i.test(a.label)));
         outer: for (const res of [h, 720]) for (const d of L) {
-          try { S.stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId }, width: { ideal: Math.round(res * 16 / 9) }, height: { ideal: res } }, audio: false }); B.log('webkamera: a(z) „' + (d.label || 'kamera') + '” indult el (' + res + 'p) – a beállított nem indult: ' + (e.message || e.name)); break outer; } catch (x) { /* következő */ }
+          try { const gp = navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: d.deviceId }, width: { ideal: Math.round(res * 16 / 9) }, height: { ideal: res } }, audio: false }); S.stream = await Promise.race([gp, sleep(4000).then(() => { gp.then(x => x.getTracks().forEach(t => t.stop())).catch(() => {}); throw new Error('időtúllépés'); })]); B.log('webkamera: a(z) „' + (d.label || 'kamera') + '” indult el (' + res + 'p) – a beállított nem indult: ' + (e.message || e.name)); break outer; } catch (x) { /* következő */ }
         }
       }
       if (!S.stream) throw new Error(e.name === 'NotAllowedError' ? 'Nincs engedély a kamerához – Macen: Rendszerbeállítások → Adatvédelem és biztonság → Kamera → Crazy Booth bekapcsolása.' : 'A webkamera nem indul (' + (e.message || e.name) + '). Zárd be a kamerát használó programokat (Kamera, Teams, Zoom), és Windowsban: Beállítások → Adatvédelem és biztonság → Kamera → „Hozzáférés a kamerához” és „Asztali alkalmazások hozzáférése” legyen bekapcsolva.');
@@ -587,21 +587,24 @@
     /* a D5300 (digiCamControl) csak Windowson; Macen csak a webkamera választható */
     f.elements.camera.querySelector('option[value=dcc]').disabled = !!c.mac;
     /* webkamerák listája (a nevek csak engedély után látszanak) */
+    /* 2026-12-09: a gépkulcs és a verzió azonnal – eddig a kameraindítás után töltődtek be, és ha az elhúzódott (Surface Pro),
+       a közben beírt gépkulcsot visszaírta üresre, a build-szám pedig nem jelent meg */
+    f.elements.boothKey.value = c.boothKey || '';
+    $('[data-ver2]').textContent = 'program v' + c.version + (c.mac ? ' · Mac' : '') + (c.mock ? ' · próbamód' : '');
+    if (B.uiInfo) B.uiInfo().then(r => { if (r && r.ok) $('[data-ver2]').textContent += ' · build ' + r.v.v + (r.v.online ? ' (online)' : ''); });
     let cams = [];
-    try { if (WEB()) await webStream().catch(() => null); cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { cams = []; }
+    try { if (WEB()) await Promise.race([webStream().catch(() => null), sleep(5000)]); cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { cams = []; }
     $('[data-spincam]').innerHTML = '<option value="">(ugyanaz, mint a fotózásnál)</option>' + cams.map((d, i) => '<option value="' + d.deviceId.replace(/"/g, '&quot;') + '">' + (d.label || ('Kamera ' + (i + 1))).replace(/</g, '&lt;') + '</option>').join('');
     f.elements.camId.innerHTML = '<option value="">(az első / beépített kamera)</option>' + cams.map((d, i) => '<option value="' + d.deviceId.replace(/"/g, '&quot;') + '"' + (d.deviceId === c.camId ? ' selected' : '') + '>' + (d.label || ('Kamera ' + (i + 1))).replace(/</g, '&lt;') + '</option>').join('');
     camFormRows();
-    f.elements.boothKey.value = c.boothKey || '';
+    if (!f.elements.boothKey.value) f.elements.boothKey.value = c.boothKey || '';
     const d0 = (c.event && c.event.date) || new Date().toISOString().slice(0, 10);
     $('[data-evdate]').value = d0; S.evList = null;
     $('[data-evlist]').innerHTML = '<p class="st-msg">' + esc(c.event ? 'Most: ' + c.event.title : '') + '</p>';
     $('[data-upst]').textContent = await upStatus();
     preDraw(); tplInfo(); screenForm(); uiForm(); musicInfo();
     await prForm();
-    $('[data-ver2]').textContent = 'program v' + c.version + (c.mac ? ' · Mac' : '') + (c.mock ? ' · próbamód' : '');
     projForm(); keyInfo();
-    if (B.uiInfo) B.uiInfo().then(r => { if (r && r.ok) $('[data-ver2]').textContent += ' · build ' + r.v.v + (r.v.online ? ' (online)' : ''); });
   }
   document.querySelector('.pad').innerHTML = '1 2 3 4 5 6 7 8 9 ⌫ 0 ✓'.split(' ').map(k => '<button type="button" data-k="' + k + '">' + k + '</button>').join('');
   /* a PIN a képernyő-billentyűzetről és a gép billentyűzetéről is (számok, numerikus billentyűzet, Backspace, Enter) */
