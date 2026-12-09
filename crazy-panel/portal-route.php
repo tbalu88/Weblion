@@ -56,10 +56,6 @@ function cp_portal_route() {
 	if ($sub === '/rendezvenyem') {
 		if ($post && isset($_POST['cpp_newlink'])) { cp_portal_route_newlink(cp_portal_cookie_raw()); exit; }
 		$s = cp_portal_session();
-		if ($s && cp_portal_is_ie()) {
-			cp_portal_render_message('Nyisd meg másik böngészőben', 'Az adatlap Internet Explorerben nem működik. Nyisd meg az e-mailben kapott linket Chrome, Edge vagy Firefox böngészőben.');
-			exit;
-		}
 		if ($s) {
 			cp_portal_render_form_page($s['portal'], $s['token']);
 			exit;
@@ -77,6 +73,8 @@ function cp_portal_route() {
 	if ($sub === '/rendezvenyem/sablon') {
 		$s = cp_portal_session();
 		if (!$s) { wp_redirect(cp_portal_url('/rendezvenyem'), 302); exit; }
+		/* 12-09: a sablonszerkesztő Internet Explorerben nem fut (az adatlap igen) */
+		if (cp_portal_is_ie()) { cp_portal_render_message('A sablonszerkesztő ebben a böngészőben nem érhető el', 'A fotósablon szerkesztése Internet Explorerben nem működik – ezt a részt nyisd meg Chrome, Edge vagy Firefox böngészőben. Az adatlap többi része itt is kitölthető.', array('link' => cp_portal_link_for(cp_portal_cookie_raw()))); exit; }
 		cp_portal_render_sablon_page($s['portal'], $s['token']);
 		exit;
 	}
@@ -112,11 +110,6 @@ function cp_portal_route_token($raw, $post) {
 	$wpdb->update(cp_portal_t('access_tokens'), array('last_used_at' => cp_portal_db_now()), array('id' => (int) $tok->id));
 	cp_portal_access_log($portal->id, 'login');
 	cp_portal_cookie_set($raw);
-	/* 12-09: Internet Explorerben az adatlap nem menthető – a link másolható, hogy másik böngészőben nyissák meg */
-	if (cp_portal_is_ie()) {
-		cp_portal_render_message('Nyisd meg másik böngészőben', 'Az adatlap Internet Explorerben nem működik. Másold ki az alábbi linket, és nyisd meg Chrome, Edge vagy Firefox böngészőben.', array('link' => cp_portal_link_for($raw)));
-		return;
-	}
 	wp_redirect(cp_portal_url('/rendezvenyem'), 302);
 }
 

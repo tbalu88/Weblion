@@ -9,6 +9,17 @@ function cp_portal_page_head($title) {
 	echo '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>';
 	echo '<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">';
 	echo '<link rel="stylesheet" href="' . esc_url(plugins_url('assets/portal.css', CP_PORTAL_MAIN)) . '?v=' . CP_PORTAL_VER . '">';
+	/* 12-09: Internet Explorer 11 – a CSS-változók feloldva, és a hiányzó JS-funkciók pótlása (portal-ie.js) */
+	if (cp_portal_is_ie()) {
+		$css = (string) @file_get_contents(__DIR__ . '/assets/portal.css');
+		if (preg_match('/:root\{([^}]*)\}/', $css, $m)) {
+			$vars = array();
+			foreach (explode(';', $m[1]) as $d) { $kv = explode(':', $d, 2); if (count($kv) === 2) { $vars[trim($kv[0])] = trim($kv[1]); } }
+			$css = preg_replace_callback('/var\((--[a-z0-9-]+)\)/i', function ($x) use ($vars) { return isset($vars[$x[1]]) ? $vars[$x[1]] : 'inherit'; }, $css);
+			echo '<style>' . $css . '</style>';
+		}
+		echo '<script src="' . esc_url(plugins_url('assets/portal-ie.js', CP_PORTAL_MAIN)) . '?v=' . CP_PORTAL_VER . '"></script>';
+	}
 	echo '</head>';
 }
 
