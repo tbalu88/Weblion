@@ -1040,3 +1040,19 @@ body.gmp-on{overflow:hidden}
 .crm-okc{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 6px;border-radius:999px;background:#E3F4EA;color:#1D6B3E;font-size:12px;font-weight:600;white-space:nowrap;flex-shrink:0}
 .crm-okc svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .crm-okc.mini{height:18px;padding:0 4px;margin-left:4px}
+
+/* 2026-12-09: deal-adatlap mobilon – „Rendezvény adatai” ugrógomb, egysoros (görgethető) szűrők, tömörebb gombsor */
+.d3-tabs .d3-evb{display:none}
+@media (max-width:820px){
+  .d3-tabs{gap:6px}
+  .d3-tabs button{white-space:nowrap}
+  .d3-tabs .d3-monb{margin-left:0;border-color:#E6E3DE}
+  .d3-tabs .d3-evb{display:block;flex:1 1 100%;text-align:center;padding:8px 11px;background:#FFF1E6;border-color:#F3C9A8;color:#8A4B00;font-size:14px}
+  .d3-l{scroll-margin-top:12px}
+}
+@media (max-width:760px){
+  .d3-acts{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .d3-acts .d3-ab,.d3-acts .d3-ab.pri,.d3-acts .d3-ab[data-todo]{grid-column:span 1;order:0;flex-direction:column;height:54px;gap:3px;font-size:11px;letter-spacing:-.1px;padding:0 2px}
+  .d3-acts .d3-ab.pri{order:-2}.d3-acts .d3-ab[data-todo]{order:-1}
+  .d3-acts .d3-ab span{max-width:100%;white-space:nowrap}
+}
