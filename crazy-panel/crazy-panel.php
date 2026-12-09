@@ -3945,7 +3945,18 @@ function cp_el_photo_page($id, $name, $file) {
 	echo '<meta property="og:image:alt" content="' . esc_attr($inf['title']) . '">';
 	echo '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' . esc_attr($inf['title']) . '"><meta name="twitter:image" content="' . esc_url($img) . '">';
 	echo '<style>body{margin:0;background:#14213D;color:#fff;font:15px/1.45 system-ui,-apple-system,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;box-sizing:border-box}img{max-width:100%;max-height:82vh;border-radius:12px}p{margin:0;text-align:center;opacity:.85}</style></head><body>';
-	echo '<img src="' . esc_url($img) . '" alt="' . esc_attr($inf['title']) . '"><p><b>' . esc_html($inf['title']) . '</b>' . ($desc !== '' ? '<br>' . esc_html($desc) : '') . '</p></body></html>';
+	/* 2026-12-09: a rendezvény összes setup fotója lapozható (nyilak, ← → billentyű, húzás) */
+	$all = array();
+	foreach ((isset($st['r']) && is_array($st['r'])) ? $st['r'] : array() as $r) { foreach ((array) ($r['pha'] ?? array()) as $nm) { $nm = basename((string) $nm); if ($nm !== '' && !in_array($nm, $all, true) && is_file(cp_el_dir() . '/' . $nm)) { $all[] = $nm; } } }
+	$i = array_search($name, $all, true); $cnt = count($all);
+	$nav = '';
+	if ($i !== false && $cnt > 1) {
+		$prev = cp_el_pub_page_url($id, $all[($i - 1 + $cnt) % $cnt]); $next = cp_el_pub_page_url($id, $all[($i + 1) % $cnt]);
+		$nav = '<a class="nv pv" href="' . esc_url($prev) . '" aria-label="Előző fotó">‹</a><a class="nv nx" href="' . esc_url($next) . '" aria-label="Következő fotó">›</a><div class="ct">' . ($i + 1) . ' / ' . $cnt . '</div>' .
+			'<script>(function(){var p=' . wp_json_encode($prev) . ',n=' . wp_json_encode($next) . ';document.addEventListener("keydown",function(e){if(e.key==="ArrowLeft")location.href=p;if(e.key==="ArrowRight")location.href=n;});var x=null;document.addEventListener("touchstart",function(e){x=e.touches[0].clientX;},{passive:true});document.addEventListener("touchend",function(e){if(x===null)return;var d=e.changedTouches[0].clientX-x;x=null;if(Math.abs(d)>50)location.href=d>0?p:n;});})();</script>';
+	}
+	echo '<style>.nv{position:fixed;top:50%;transform:translateY(-50%);width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;text-decoration:none;font:400 38px/48px system-ui,sans-serif;text-align:center;user-select:none}.nv:hover{background:rgba(255,255,255,.26)}.pv{left:12px}.nx{right:12px}.ct{font-weight:600;opacity:.8}</style>';
+	echo '<img src="' . esc_url($img) . '" alt="' . esc_attr($inf['title']) . '">' . $nav . '<p><b>' . esc_html($inf['title']) . '</b>' . ($desc !== '' ? '<br>' . esc_html($desc) : '') . '</p></body></html>';
 }
 
 add_action('init', 'cp_el_img_route', 98);
