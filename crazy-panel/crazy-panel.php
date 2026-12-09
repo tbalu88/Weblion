@@ -3038,7 +3038,7 @@ add_action('cp_el_sa_alert', function ($id, $i) {
 	$key = 'cp_sa_al_' . md5($id . '|' . $i . '|' . $sa . '|' . $no); if (get_transient($key)) { return; } set_transient($key, 1, 60 * DAY_IN_SECONDS);
 	$inf = cp_el_pumble_info($id, $row);
 	$txt = 'Ügyfél: „' . $sa . '” – ' . $inf['who'] . ($inf['when'] !== '' ? ' · ' . $inf['when'] : '') . ($no !== '' ? ' · Megjegyzés: ' . mb_substr($no, 0, 300) : '') . ($inf['meta'] ? ' (' . implode(', ', $inf['meta']) . ')' : '');
-	if (function_exists('cp_bn_send')) { cp_bn_send('el_sa', $txt, 'deals:' . (int) $id, 'Kezelői adatlap', true, '[Kezelői adatlap](' . cp_el_link($id) . ')'); }
+	if (function_exists('cp_bn_send')) { cp_bn_send('el_sa', $txt, 'deals:' . (int) $id, 'Kezelői adatlap', true, '[Kezelői adatlap](' . cp_el_link($id) . '&r=' . rawurlencode((string) $i) . ')'); }
 }, 10, 2);
 /* „Jól működött a gép?” – nem az első („Jó”) válasz, vagy leírták, mi volt a gond */
 function cp_el_gm_bad($row) {
@@ -3059,12 +3059,12 @@ function cp_el_gm_alert_run($id, $i) {
 	$inf = cp_el_pumble_info($id, $row);
 	$head = 'Gépprobléma: ' . $inf['who'] . ($inf['when'] !== '' ? ' · ' . $inf['when'] : '');
 	$txt = $head . ' – „' . $gm . '”' . ($gmn !== '' ? ': ' . mb_substr($gmn, 0, 300) : '') . ($inf['meta'] ? ' (' . implode(', ', $inf['meta']) . ')' : '');
-	if (function_exists('cp_bn_send')) { cp_bn_send('el_gm', $txt, 'deals:' . (int) $id, 'Kezelői adatlap', true, '[Kezelői adatlap](' . cp_el_link($id) . ')'); return; } /* v2.9.433: Beállítások → Szelfigép-értesítések */
+	if (function_exists('cp_bn_send')) { cp_bn_send('el_gm', $txt, 'deals:' . (int) $id, 'Kezelői adatlap', true, '[Kezelői adatlap](' . cp_el_link($id) . '&r=' . rawurlencode((string) $i) . ')'); return; } /* v2.9.433: Beállítások → Szelfigép-értesítések */
 	if (function_exists('cp_notify') && function_exists('cp_wl_owners')) { foreach (cp_wl_owners() as $u) { cp_notify((int) $u['id'], 'el_gm', $txt, 'elszamolas', 'Kezelői adatlap'); } }
 	$o = cp_el_opts();
 	if (trim((string) $o['pumble_url']) !== '') {
 		$ak = function_exists('cp_wl_owners') ? implode(', ', array_map(function ($u) { return $u['n']; }, cp_wl_owners())) : '';
-		cp_el_pumble(array('text' => '⚠️ **' . $head . '**' . "\n" . 'Jól működött a gép? **' . $gm . '**' . ($gmn !== '' ? "\n" . 'Mi volt a gond: ' . mb_substr($gmn, 0, 600) : '') . ($inf['meta'] ? "\n" . implode(' · ', $inf['meta']) : '') . ($ak !== '' ? "\n" . 'Figyelem: ' . $ak : '') . "\n" . '[Kezelői adatlap](' . cp_el_link($id) . ')'));
+		cp_el_pumble(array('text' => '⚠️ **' . $head . '**' . "\n" . 'Jól működött a gép? **' . $gm . '**' . ($gmn !== '' ? "\n" . 'Mi volt a gond: ' . mb_substr($gmn, 0, 600) : '') . ($inf['meta'] ? "\n" . implode(' · ', $inf['meta']) : '') . ($ak !== '' ? "\n" . 'Figyelem: ' . $ak : '') . "\n" . '[Kezelői adatlap](' . cp_el_link($id) . '&r=' . rawurlencode((string) $i) . ')'));
 	}
 	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'el_gm', 'Gépprobléma a kezelői adatlapon', (string) $id, mb_substr($txt, 0, 250)); }
 }
@@ -3460,6 +3460,8 @@ function cp_el_form_js() {
     Array.prototype.forEach.call(who.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
     fill();
   });
+  /* 2026-12-09: az értesítés linkje (&r=sor) a bejelentő kezelő részét nyitja meg, nem az elsőt */
+  (function () { var pr = (location.search.match(/[?&]r=([a-z0-9]+)/) || [])[1]; if (pr && who) { var bb = who.querySelector('button[data-i="' + pr + '"]'); if (bb) bb.click(); } })();
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     var sa = f.querySelector('input[name=sa]:checked'), gm = f.querySelector('input[name=gm]:checked');
