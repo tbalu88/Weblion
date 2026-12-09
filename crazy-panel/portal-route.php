@@ -56,6 +56,10 @@ function cp_portal_route() {
 	if ($sub === '/rendezvenyem') {
 		if ($post && isset($_POST['cpp_newlink'])) { cp_portal_route_newlink(cp_portal_cookie_raw()); exit; }
 		$s = cp_portal_session();
+		if ($s && cp_portal_is_ie()) {
+			cp_portal_render_message('Nyisd meg másik böngészőben', 'Az adatlap Internet Explorerben nem működik. Nyisd meg az e-mailben kapott linket Chrome, Edge vagy Firefox böngészőben.');
+			exit;
+		}
 		if ($s) {
 			cp_portal_render_form_page($s['portal'], $s['token']);
 			exit;
@@ -67,7 +71,7 @@ function cp_portal_route() {
 			cp_portal_render_invalid(cp_portal_token_problem($tok, $portal), $portal);
 			exit;
 		}
-		cp_portal_render_message('Belépés a személyes linkkel', 'Az adatlapot az e-mailben kapott személyes linkkel tudod megnyitni. Ha nem találod a levelet, keresd az irodát, és küldünk újat.', array('status' => 401));
+		cp_portal_render_message('Belépés a személyes linkkel', 'Az adatlapot az e-mailben kapott személyes linkkel tudod megnyitni. Másik böngészőben is a levélben lévő linket nyisd meg (az oldal címe magában nem elég). Ha nem találod a levelet, keresd az irodát, és küldünk újat.', array('status' => 401));
 		exit;
 	}
 	if ($sub === '/rendezvenyem/sablon') {
@@ -108,7 +112,17 @@ function cp_portal_route_token($raw, $post) {
 	$wpdb->update(cp_portal_t('access_tokens'), array('last_used_at' => cp_portal_db_now()), array('id' => (int) $tok->id));
 	cp_portal_access_log($portal->id, 'login');
 	cp_portal_cookie_set($raw);
+	/* 12-09: Internet Explorerben az adatlap nem menthető – a link másolható, hogy másik böngészőben nyissák meg */
+	if (cp_portal_is_ie()) {
+		cp_portal_render_message('Nyisd meg másik böngészőben', 'Az adatlap Internet Explorerben nem működik. Másold ki az alábbi linket, és nyisd meg Chrome, Edge vagy Firefox böngészőben.', array('link' => cp_portal_link_for($raw)));
+		return;
+	}
 	wp_redirect(cp_portal_url('/rendezvenyem'), 302);
+}
+
+function cp_portal_is_ie() {
+	$ua = isset($_SERVER['HTTP_USER_AGENT']) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
+	return (bool) preg_match('/Trident\/|MSIE /', $ua);
 }
 
 /* „Kérj új linket”: a régi (lejárt / visszavont) token alapján tudjuk, melyik portálhoz kell;

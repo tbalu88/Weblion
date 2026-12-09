@@ -24,6 +24,9 @@ function cp_portal_render_message($title, $msg, $opt = array()) {
 	cp_portal_page_head($title);
 	echo '<body class="cpp">' . cp_portal_page_top();
 	echo '<main class="cpp-main"><section class="cpp-card cpp-msg"><h1>' . esc_html($title) . '</h1><p>' . esc_html($msg) . '</p>';
+	if (!empty($opt['link'])) {
+		echo '<p><input type="text" readonly value="' . esc_attr($opt['link']) . '" onclick="this.select()" style="width:100%;box-sizing:border-box;padding:10px;font-size:14px"></p>';
+	}
 	if (!empty($opt['newlink'])) {
 		echo '<form method="post"><input type="hidden" name="cpp_newlink" value="1"><button type="submit" class="cpp-btn">Kérj új linket</button></form>';
 		echo '<p class="cpp-muted cpp-small">Az új linket arra az e-mail-címre küldjük, amelyet a foglaláskor megadtál.</p>';
