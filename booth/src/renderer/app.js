@@ -1594,9 +1594,9 @@
       if (!pr.some(p => /ds-?620/i.test(p.name))) { S.dnp = null; return; }   /* 12-04: DS620 nélkül (pl. csak DS-RX1) nem jelenik meg sor és figyelmeztetés */
       if (pr.some(p => /rx-?1/i.test(p.name))) { S.dnp = { why: 'a gépre DS-RX1 is telepítve van – mellette nem kérdezzük le (megakaszthatja)' }; return; }
       const r = (await B.dnp()).v || {};
-      if (!r.ok) { if (!S.dnp || S.dnp.why !== r.why) B.log('DNP-számláló: ' + r.why); S.dnp = { why: r.why }; return; }
+      if (!r.ok) { if (!S.dnp || S.dnp.why !== r.why) B.log('DNP-számláló: ' + r.why + (r.diag ? ' · ' + r.diag : '')); S.dnp = { why: r.why }; return; }
       const p = (r.ports || [])[0];
-      if (!p) { S.dnp = { why: 'a nyomtató nem válaszolt (ki van kapcsolva?)' }; return; }
+      if (!p) { if (!S.dnp || !S.dnp.diagged) B.log('DNP-számláló: nincs válasz · ' + (r.diag || '')); S.dnp = { why: 'a nyomtató nem válaszolt (ki van kapcsolva?)', diagged: 1 }; return; }
       if (!S.dnp || S.dnp.left !== p.left) B.log('DNP-számláló: maradt ' + p.left + ' lap' + (p.init > 0 ? ' / ' + p.init : '') + ' · állapot ' + p.st + ' · ' + r.dll + ' (' + r.bits + ' bit)');
       S.dnp = { left: p.left, init: p.init > 0 ? p.init : null, st: p.st, at: Date.now() };
     } catch (e) { S.dnp = { why: e.message }; }

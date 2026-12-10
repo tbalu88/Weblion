@@ -230,31 +230,51 @@ const DNP_PS = [
   '$ErrorActionPreference = "Stop"',
   '$d = $env:CB_DNP_DLL',
   '$imp = { param($n) "[DllImport(@""$d"", CallingConvention = CallingConvention.StdCall)] public static extern int $n(int port);" }',
-  '$src = "using System; using System.Runtime.InteropServices; public static class CbDnp { " + (& $imp "GetMediaCounter") + " " + (& $imp "GetInitialMediaCount") + " " + (& $imp "GetStatus") + " }"',
+  /* 0.20.14: ha a DLL-ben van GetPrinterPortNum, előbb azt hívjuk (a portok felsorolása) – nélküle a számlálók -1-et adhatnak */
+  '$pn = ($env:CB_DNP_PN -eq "1")',
+  '$src = "using System; using System.Runtime.InteropServices; public static class CbDnp { " + (& $imp "GetMediaCounter") + " " + (& $imp "GetInitialMediaCount") + " " + (& $imp "GetStatus") + $(if ($pn) { " [DllImport(@""$d"", CallingConvention = CallingConvention.StdCall)] public static extern int GetPrinterPortNum(IntPtr buf);" } else { "" }) + " }"',
   'Add-Type -TypeDefinition $src',
+  '$dg = @()',
+  'if ($pn) { try { $b = [System.Runtime.InteropServices.Marshal]::AllocHGlobal(4096); for ($k = 0; $k -lt 4096; $k++) { [System.Runtime.InteropServices.Marshal]::WriteByte($b, $k, 0) }; $r = [CbDnp]::GetPrinterPortNum($b); $w = @(); for ($k = 0; $k -lt 8; $k++) { $w += [System.Runtime.InteropServices.Marshal]::ReadInt32($b, $k * 4) }; $dg += ("pn=" + $r + " [" + ($w -join ",") + "]") } catch { $dg += ("pn hiba: " + $_.Exception.Message) } }',
   '$o = @()',
-  'for ($p = 0; $p -lt 4; $p++) {',
-  '  try { $m = [CbDnp]::GetMediaCounter($p) } catch { continue }',
-  '  if ($m -lt 0) { continue }',
-  '  $i = -1; $s = -1',
+  'for ($p = 0; $p -lt 10; $p++) {',
+  '  $m = -99; $i = -99; $s = -99',
+  '  try { $m = [CbDnp]::GetMediaCounter($p) } catch { $dg += ("p" + $p + " hiba: " + $_.Exception.Message); continue }',
   '  try { $i = [CbDnp]::GetInitialMediaCount($p) } catch {}',
   '  try { $s = [CbDnp]::GetStatus($p) } catch {}',
-  '  $o += ("{0}|{1}|{2}|{3}" -f $p, $m, $i, $s)',
+  '  if ($p -lt 4) { $dg += ("p" + $p + "=" + $m + "/" + $i + "/" + $s) }',
+  '  if ($m -ge 0) { $o += ("{0}|{1}|{2}|{3}" -f $p, $m, $i, $s) }',
   '}',
+  'Write-Output ("DNPDIAG:" + ($dg -join " ; "))',
   'Write-Output ("DNP:" + ($o -join ";"))'
 ].join('\r\n');
+/* 0.20.14: a DLL exportált függvényneveinek listája (PE export-tábla) – diagnosztikához és a GetPrinterPortNum felismeréséhez */
+function peExports(f) {
+  try {
+    const b = fs.readFileSync(f), pe = b.readUInt32LE(0x3c), magic = b.readUInt16LE(pe + 24), dd = pe + 24 + (magic === 0x20b ? 112 : 96);
+    const rva = b.readUInt32LE(dd); if (!rva) return [];
+    const ns = b.readUInt16LE(pe + 6), so = pe + 24 + b.readUInt16LE(pe + 20), secs = [];
+    for (let i = 0; i < ns; i++) { const o = so + i * 40; secs.push({ va: b.readUInt32LE(o + 12), sz: Math.max(b.readUInt32LE(o + 8), b.readUInt32LE(o + 16)), raw: b.readUInt32LE(o + 20) }); }
+    const off = r => { const x = secs.find(q => r >= q.va && r < q.va + q.sz); return x ? r - x.va + x.raw : -1; };
+    const e = off(rva); if (e < 0) return [];
+    const n = b.readUInt32LE(e + 24), names = off(b.readUInt32LE(e + 32)), out = [];
+    for (let i = 0; i < n && i < 200; i++) { const p = off(b.readUInt32LE(names + i * 4)); if (p < 0) continue; let j = p; while (b[j]) j++; out.push(b.toString('latin1', p, j)); }
+    return out;
+  } catch (e) { return []; }
+}
 function dnpRead() {
   if (process.platform !== 'win32') return Promise.resolve({ ok: false, why: 'csak Windowson' });
   const dll = dnpDll(); if (!dll) return Promise.resolve({ ok: false, why: 'nincs DNP állapot-DLL (CspStat.dll) a gépen' });
   let bits = 32; try { const b = fs.readFileSync(dll), o = b.readUInt32LE(0x3c); bits = b.readUInt16LE(o + 4) === 0x8664 ? 64 : 32; } catch (e) { return Promise.resolve({ ok: false, why: 'a DLL nem olvasható: ' + e.message }); }
   const w = process.env.SystemRoot || 'C:\\Windows', ps = path.join(w, bits === 32 ? 'SysWOW64' : 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const ex = peExports(dll);
   const ps1 = path.join(app.getPath('userData'), 'cbdnp.ps1');
   try { if (!fs.existsSync(ps1) || fs.readFileSync(ps1, 'utf8') !== '\ufeff' + DNP_PS) fs.writeFileSync(ps1, '\ufeff' + DNP_PS, 'utf8'); } catch (e) { return Promise.resolve({ ok: false, why: e.message }); }
-  return new Promise(res => require('child_process').execFile(fs.existsSync(ps) ? ps : 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], { env: Object.assign({}, process.env, { CB_DNP_DLL: dll }), windowsHide: true, timeout: 15000 }, (err, out, er) => {
-    const m = /DNP:(.*)$/m.exec(String(out || ''));
-    if (!m) return res({ ok: false, why: ((err && err.killed) ? 'időtúllépés' : (String(er || '').trim().split(/\r?\n/)[0] || (err && err.message) || 'nincs válasz')).slice(0, 200), dll: path.basename(dll), bits });
+  return new Promise(res => require('child_process').execFile(fs.existsSync(ps) ? ps : 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], { env: Object.assign({}, process.env, { CB_DNP_DLL: dll, CB_DNP_PN: ex.indexOf('GetPrinterPortNum') >= 0 ? '1' : '0' }), windowsHide: true, timeout: 15000 }, (err, out, er) => {
+    const m = /^DNP:(.*)$/m.exec(String(out || '')), dg = (/^DNPDIAG:(.*)$/m.exec(String(out || '')) || [])[1] || '', diag = (path.basename(dll) + ' ' + bits + ' bit · export: ' + ex.slice(0, 40).join(',') + ' · ' + dg).slice(0, 900);
+    if (!m) return res({ ok: false, why: ((err && err.killed) ? 'időtúllépés' : (String(er || '').trim().split(/\r?\n/)[0] || (err && err.message) || 'nincs válasz')).slice(0, 200), dll: path.basename(dll), bits, diag });
     const ports = m[1].trim() ? m[1].trim().split(';').map(x => { const [port, left, init, st] = x.split('|').map(Number); return { port, left, init, st }; }) : [];
-    res({ ok: true, ports, dll: path.basename(dll), bits });
+    res({ ok: true, ports, dll: path.basename(dll), bits, diag });
   }));
 }
 ipcMain.handle('prn:dnp', wrap(async () => dnpRead()));
