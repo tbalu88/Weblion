@@ -219,7 +219,7 @@ function pqCheck(printer, kick) {
    A felület csak DS620-nál (DS-RX1 mellett soha) és tétlen nyomtatónál hívja. */
 function dnpDll() {
   const w = process.env.SystemRoot || 'C:\\Windows', pf = process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)', pf2 = process.env.ProgramFiles || 'C:\\Program Files';
-  const names = /^(cspstat|cspstat64|cx2stat64|cx2stat)\.dll$/i, roots = ['C:\\DNPIA', path.join(pf, 'DNP'), path.join(pf2, 'DNP'), path.join(pf, 'DNPIA'), path.join(pf2, 'DNPIA'), path.join(pf, 'DNP Photo Imaging'), path.join(pf2, 'DNP Photo Imaging')];
+  const names = /^(cspstat|cspstat64|cx2stat64|cx2stat)\.dll$/i, roots = ['C:\\DNPIA', 'C:\\DNPPIA', path.join(pf, 'DNP'), path.join(pf2, 'DNP'), path.join(pf, 'DNPIA'), path.join(pf2, 'DNPIA'), path.join(pf, 'DNP Photo Imaging'), path.join(pf2, 'DNP Photo Imaging')];
   const direct = [path.join(app.getPath('userData'), 'CspStat.dll'), path.join(w, 'System32', 'CspStat.dll'), path.join(w, 'SysWOW64', 'CspStat.dll')];
   for (const f of direct) { try { if (fs.statSync(f).isFile()) return f; } catch (e) { /* */ } }
   const find = (d, depth) => { let L = []; try { L = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return null; } for (const x of L) if (x.isFile() && names.test(x.name)) return path.join(d, x.name); if (depth) for (const x of L) if (x.isDirectory()) { const r = find(path.join(d, x.name), depth - 1); if (r) return r; } return null; };
