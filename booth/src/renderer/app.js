@@ -1242,23 +1242,25 @@
     if (S.pfBusy) return; S.pfBusy = true;
     try { await preflight1(quiet); } finally { S.pfBusy = false; }
   }
+  /* 12-10: az ellenőrzés egyik lépése sem akadhat el („Ellenőrzés…” beragadt, amikor a gép közben lecsatlakozott) */
+  const tmo = (p, ms, what) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(new Error(what + ' nem válaszolt ' + Math.round(ms / 1000) + ' mp alatt')), ms))]);
   async function preflight1(quiet) {
     const box = $('[data-preflight]'), L = [], add = (st, t, d) => L.push([st, t, d || '']);
     if (!quiet || !box.children.length) box.innerHTML = '<p class="st-up">Ellenőrzés…</p>';
     if (S.cfg.mock) add('mid', 'Próbamód', 'a program próbamódban fut – éles rendezvény előtt indítsd normálisan');
     try {
       if (WEB()) { const st = await webStream(); const s0 = st.getVideoTracks()[0]; const t = s0.getSettings(); add('ok', 'Kamera', (s0.label || 'webkamera') + ' · ' + (t.width || '?') + '×' + (t.height || '?')); }
-      else { const r = await call(B.camInit); S.camBadAt = 0; S.camName = typeof r === 'string' && r ? r : ''; add('ok', 'Kamera', S.camName ? S.camName + ' csatlakozva' : 'tükörreflexes gép (digiCamControl) csatlakozik'); }
+      else { const r = await tmo(call(B.camInit), 25000, 'a fényképezőgép'); S.camBadAt = 0; S.camName = typeof r === 'string' && r ? r : ''; add('ok', 'Kamera', S.camName ? S.camName + ' csatlakozva' : 'tükörreflexes gép (digiCamControl) csatlakozik'); }
     } catch (e) { add(S.cfg.mock ? 'mid' : 'bad', 'Kamera', e.message); }
     const ms = modeList(), clips = ms.filter(k => MODES[k].clip);
     if (clips.length) add(window.MediaRecorder ? 'ok' : 'bad', 'Videó', window.MediaRecorder ? (window.BoothClips.pickMime().indexOf('mp4') >= 0 ? 'MP4' : 'WebM') + ' formátumban' : 'ezen a gépen nem készíthető videó');
     if (ms.some(k => !MODES[k].clip)) {
       if (remote()) {
-        try { const q = await call(B.printq, 'GET', '/print/status?ev=' + (S.cfg.event && S.cfg.event.ev)); add(q.stations && q.stations.length ? 'ok' : 'mid', 'Nyomtatás', 'nyomtatóállomáson' + (q.stations && q.stations.length ? ' (' + q.stations.join(', ') + ')' : ' – az elmúlt 10 percben nem jelentkezett állomás') + (q.new ? ' · sorban: ' + q.new : '')); }
+        try { const q = await tmo(call(B.printq, 'GET', '/print/status?ev=' + (S.cfg.event && S.cfg.event.ev)), 15000, 'a nyomtatóállomás'); add(q.stations && q.stations.length ? 'ok' : 'mid', 'Nyomtatás', 'nyomtatóállomáson' + (q.stations && q.stations.length ? ' (' + q.stations.join(', ') + ')' : ' – az elmúlt 10 percben nem jelentkezett állomás') + (q.new ? ' · sorban: ' + q.new : '')); }
         catch (e) { add('bad', 'Nyomtatás', 'nyomtatóállomás: ' + e.message); }
       } else {
         try {
-          const pr = ((await B.printers()).v) || [];
+          const pr = ((await tmo(B.printers(), 12000, 'a nyomtatólista')).v) || [];
           printList().forEach(name => {
             const p = name ? pr.find(x => x.name === name) : (pr.find(x => x.def || x.isDefault) || pr[0]);
             if (!p) { add('bad', 'Nyomtató', name ? '„' + name + '” nem található' : 'nincs nyomtató'); return; }
@@ -1266,12 +1268,12 @@
             add(left === 0 ? 'bad' : st[0] === 'bad' ? 'bad' : (st[0] === 'mid' || (left !== null && left <= 30)) ? 'mid' : 'ok', 'Nyomtató', p.name + (name ? '' : ' (alapértelmezett)') + (st[1] ? ' · ' + st[1] : '') + lp + (left === null ? ' · a papír nincs számolva (Nyomtatás fül)' : ''));
           });
         } catch (e) { add('bad', 'Nyomtató', e.message); }
-        if (B.dnp) { await dnpPoll(!S.dnp); if (S.dnp) add(S.dnp.left == null ? 'mid' : S.dnp.left <= 30 ? 'mid' : 'ok', 'DNP-számláló', S.dnp.left != null ? 'a nyomtató szerint ' + S.dnp.left + ' lap maradt' + (S.dnp.init ? ' (tekercs: ' + S.dnp.init + ')' : '') + ' · ' + new Date(S.dnp.at).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : S.dnp.why); }
+        if (B.dnp) { await tmo(dnpPoll(!S.dnp), 25000, 'a DNP-számláló').catch(() => {}); if (S.dnp) add(S.dnp.left == null ? 'mid' : S.dnp.left <= 30 ? 'mid' : 'ok', 'DNP-számláló', S.dnp.left != null ? 'a nyomtató szerint ' + S.dnp.left + ' lap maradt' + (S.dnp.init ? ' (tekercs: ' + S.dnp.init + ')' : '') + ' · ' + new Date(S.dnp.at).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : S.dnp.why); }
       }
     }
     add(navigator.onLine ? 'ok' : 'mid', 'Internet', navigator.onLine ? 'van kapcsolat' : 'nincs – a képek a gépen várnak, később feltöltődnek');
     add(S.cfg.boothKey ? 'ok' : 'mid', 'Gépkulcs', S.cfg.boothKey ? 'megadva' : 'nincs – QR és online galéria kikapcsolva (Gép fül)');
-    try { const r = await B.cloudStatus(); if (r && r.ok) { const s = r.v; add(s.err ? 'bad' : s.queued ? 'mid' : 'ok', 'Feltöltés', s.err ? s.err : s.queued ? s.queued + ' kép vár feltöltésre' : 'minden feltöltve'); } } catch (e) { /* */ }
+    try { const r = await tmo(B.cloudStatus(), 12000, 'a feltöltési sor'); if (r && r.ok) { const s = r.v; add(s.err ? 'bad' : s.queued ? 'mid' : 'ok', 'Feltöltés', s.err ? s.err : s.queued ? s.queued + ' kép vár feltöltésre' : 'minden feltöltve'); } } catch (e) { /* */ }
     const ev = S.cfg.event; add(ev && ev.deal ? 'ok' : 'mid', 'Rendezvény', ev && ev.deal ? ev.title + ' · ' + (ev.date || '') : 'nincs kiválasztva (Rendezvény fül)');
     add(S.tpl ? 'ok' : 'mid', 'Sablon', S.tpl ? S.tplName + ' · ' + S.tpl.shots + ' fotó' : 'alap keret');
     add('ok', 'Módok', ms.map(k => MODES[k].name).join(', '));
@@ -1282,7 +1284,7 @@
       if (aiReady() && !B.aiStatus) { st = 'mid'; txt += ' · az AI-kredit ezen a programváltozaton nem ellenőrizhető – frissíts: Gép fül → Program frissítése (0.17.1)'; }
       if (aiReady() && B.aiStatus) {
         try {
-          const a = await call(B.aiStatus, S.cfg.event.ev);
+          const a = await tmo(call(B.aiStatus, S.cfg.event.ev), 15000, 'az AI-állapot');
           txt = aiStyles().map(x => x.label).join(', ') + ' · keret: ' + a.used + ' / ' + a.limit + ' kép felhasználva' + (a.left != null ? ' (még ' + a.left + ')' : '') + (a.imgs != null ? ' · AI-kredit: kb. ' + a.imgs + ' képre elég' : '');
           if (a.imgs == null) { st = 'mid'; txt += ' · az AI-kredit egyenlege most nem ismert – kérdezd az irodát'; }
           if (a.imgs != null && a.imgs < 200) { st = a.imgs < 1 ? 'bad' : 'mid'; txt += a.imgs < 1 ? ' – elfogyott az AI-kredit, szólj az irodának!' : ' – kevés lesz az AI-kredit: kb. ' + a.imgs + ' képre elég (egy rendezvényre ~200 kell), szólj az irodának'; }
