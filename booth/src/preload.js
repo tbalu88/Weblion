@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('booth', {
   onUpdProgress: cb => ipcRenderer.on('upd:progress', (e, p) => cb(p)),
   /* 0.20.0 */
   procs: () => ipcRenderer.invoke('sys:procs'),
+  remoteReady: () => ipcRenderer.invoke('sys:remote'),
   procKill: () => ipcRenderer.invoke('sys:kill'),
   camReset: () => ipcRenderer.invoke('cam:reset'),
   /* 0.20.7 */

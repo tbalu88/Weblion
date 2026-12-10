@@ -67,7 +67,8 @@ function dayDir() {
 let dccRun = null;
 /* 0.18.2: a digiCamControl ablakai (betöltő, főablak, élőkép) ne kerüljenek a vendég képernyője fölé – DSLR-módban,
    teljes képernyőn a Crazy Booth ablaka mindig felül van; indulás után visszakapja a fókuszt */
-function dccTop(noFocus) { try { if (!win || win.isDestroyed()) return; const on = cfg.camera === 'dcc' && (win.isFullScreen() || win.isKiosk()); win.setAlwaysOnTop(on, 'screen-saver'); if (on && noFocus !== true && !BrowserWindow.getAllWindows().some(w => w !== win && !w.isDestroyed() && w.isVisible() && w.getParentWindow() === win)) { win.moveTop(); win.focus(); } } catch (e) { /* */ } }
+let remoteUntil = 0; /* 0.20.15: segítségkérés után 2 óráig nincs „mindig felül” – a távoli segítő az egész asztalt használhatja */
+function dccTop(noFocus) { try { if (!win || win.isDestroyed()) return; const on = cfg.camera === 'dcc' && (win.isFullScreen() || win.isKiosk()) && Date.now() > remoteUntil; win.setAlwaysOnTop(on, 'screen-saver'); if (on && noFocus !== true && !BrowserWindow.getAllWindows().some(w => w !== win && !w.isDestroyed() && w.isVisible() && w.getParentWindow() === win)) { win.moveTop(); win.focus(); } } catch (e) { /* */ } }
 const dccHide = () => { if (dccRun) dccRun.hide(cfg.camera === 'dcc' && !(cfg.ui && cfg.ui.dccShow)); };
 const dccR = () => dccRun || (dccRun = require('./dcc-run').make({ url: () => cfg.dccUrl, dataDir: app.getPath('userData'), gui: () => !!(cfg.ui && cfg.ui.dccShow), log, onStart: () => { dccTop(); setTimeout(dccTop, 3000); }, onReady: () => { dccTop(); setTimeout(dccTop, 2000); setTimeout(dccTop, 8000); } }));
 function makeCam() {
@@ -372,6 +373,19 @@ function procsFound() {
     res(found);
   }));
 }
+/* 0.20.15: Chrome Távoli asztal készenlét – a host szolgáltatás (chromoting) fut-e; ha áll, elindítjuk */
+const scRun = args => new Promise(res => require('child_process').execFile('sc', args, { windowsHide: true, timeout: 15000 }, (e, out) => res(String(out || '') + (e && !out ? String(e.message || '') : ''))));
+ipcMain.handle('sys:remote', wrap(async () => {
+  if (process.platform !== 'win32') return { crd: 'csak Windowson' };
+  remoteUntil = Date.now() + 2 * 3600e3; dccTop(true);
+  let q = await scRun(['query', 'chromoting']);
+  if (/1060|does not exist|nem létezik/i.test(q)) { log('távsegítség: a Chrome Távoli asztal nincs telepítve'); return { crd: 'nincs telepítve' }; }
+  let started = false;
+  if (!/RUNNING/i.test(q)) { await scRun(['start', 'chromoting']); await new Promise(r => setTimeout(r, 4000)); q = await scRun(['query', 'chromoting']); started = true; }
+  const ok = /RUNNING/i.test(q);
+  log('távsegítség: Chrome Távoli asztal ' + (ok ? (started ? 'elindítva' : 'fut') : 'nem fut (' + ((/STATE\s*:\s*\d+\s+(\w+)/i.exec(q) || [])[1] || 'ismeretlen') + ')'));
+  return { crd: ok ? (started ? 'elindítva, fut' : 'fut') : 'nem fut' };
+}));
 ipcMain.handle('sys:procs', wrap(async () => { const f = await procsFound(); return { list: [...new Set(f.map(x => x.name))] }; }));
 ipcMain.handle('sys:kill', wrap(async () => {
   const f = await procsFound(); const cp = require('child_process');
