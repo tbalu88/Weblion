@@ -220,7 +220,10 @@
   function curLabel() {
     const c = document.getElementById('cpx-cur');
     const b = document.querySelector('.cpx-tabs [data-tab="' + S.tab + '"]');
-    if (c) c.textContent = b ? ((b.querySelector('span') || b).textContent) : (S.tab === 'ertesitesek' ? 'Értesítések' : ''); /* v2.8.4: a számláló ne kerüljön a címbe */
+    const lb = b ? ((b.querySelector('span') || b).textContent) : (S.tab === 'ertesitesek' ? 'Értesítések' : '');
+    if (c) c.textContent = lb; /* v2.8.4: a számláló ne kerüljön a címbe */
+    /* 12-10: böngészőfül címe – Kezdőlapon „CrazyPanel”, máshol „CP | <fül>” */
+    document.title = S.tab === 'kezdolap' || !lb ? 'CrazyPanel' : 'CP | ' + lb;
   }
   const tabBtn = (id, label) => !CAN(id) ? '' : '<button data-tab="' + id + '" class="' + (S.tab === id ? 'on' : '') + '" title="' + label + '">' + ico(id) + '<span>' + label + '</span></button>';
   const ICO = {
