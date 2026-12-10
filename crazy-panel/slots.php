@@ -238,7 +238,10 @@ function cp_slot_day($day) {
 	}
 	/* sorrend: Kezelők elöl, Ákos legelöl (spinner-elsőbbség), majd név */
 	usort($cands, function ($a, $b) { $pa = preg_match('/ákos/iu', $a['n']) ? 0 : 1; $pb = preg_match('/ákos/iu', $b['n']) ? 0 : 1; return ($a['kind'] === 'kezelo' ? 0 : 1) - ($b['kind'] === 'kezelo' ? 0 : 1) ?: $pa - $pb ?: strcmp($a['n'], $b['n']); });
-	return array('day' => $day, 'slots' => $slots, 'cands' => $cands, 'pool' => $pool, 'xmas' => cp_slot_xmas($day) ? 1 : 0, 'can_final' => cp_slot_can_final() ? 1 : 0, 'states' => cp_slot_states(), 'skills' => function_exists('cp_kz_skills') ? cp_kz_skills() : array());
+	/* 12-10: a szolgáltatás-sorhoz választott gép(ek) (Beosztás → Gép) */
+	$dv_o = get_option('cp_slot_dev', array()); if (!is_array($dv_o)) { $dv_o = array(); }
+	foreach ($slots as $si => $sx) { $slots[$si]['dev'] = array_values((array) ($dv_o[$sx['deal'] . '|' . $day . '|' . $sx['skey']] ?? array())); }
+	return array('day' => $day, 'slots' => $slots, 'cands' => $cands, 'pool' => $pool, 'devs' => cp_slot_dev_list(), 'xmas' => cp_slot_xmas($day) ? 1 : 0, 'can_final' => cp_slot_can_final() ? 1 : 0, 'states' => cp_slot_states(), 'skills' => function_exists('cp_kz_skills') ? cp_kz_skills() : array());
 }
 
 /* havi összesítő a naptár celláihoz: nap => [slot, véglegesített, meghívott (még nem végleges)] (2.9.115-ös forma)
@@ -490,6 +493,16 @@ function cp_slot_ajax_act() {
 		if (!$ok && $err !== '') { cp_el_err('A meghívó nem ment el: ' . $err, 502); }
 		$log = $ok . ' meghívó elküldve' . ($miss ? ', ' . count($miss) . ' embernek nincs e-mail-címe' : '');
 		$x = cp_slot_day($day); $x['msg'] = $log . '.'; wp_send_json_success($x);
+	} elseif ($op === 'dev') {
+		if (!cp_slot_can_final()) { cp_el_err('A gépet Ákos (véglegesítési joggal) állíthatja be.', 403); }
+		$ok = cp_slot_dev_list(); $okl = array(); foreach ($ok as $o0) { $okl[cp_panel_lc($o0)] = $o0; }
+		$v = array(); foreach (explode(',', sanitize_text_field(wp_unslash((string) ($_POST['v'] ?? '')))) as $x0) { $x0 = cp_panel_lc(trim($x0)); if (isset($okl[$x0])) { $v[] = $okl[$x0]; } }
+		$v = array_values(array_unique($v));
+		$no = get_option('cp_slot_dev', array()); if (!is_array($no)) { $no = array(); }
+		$k = $deal . '|' . $day . '|' . $skey;
+		if (!$v) { unset($no[$k]); } else { $no[$k] = $v; }
+		update_option('cp_slot_dev', $no, false);
+		$log = 'gép: ' . ($v ? implode(', ', $v) : '–');
 	} elseif ($op === 'need') {
 		$v = ($_POST['v'] ?? '') === 'kezelo' ? 'kezelo' : (($_POST['v'] ?? '') === 'host' ? 'host' : '');
 		$no = get_option('cp_slot_need', array()); if (!is_array($no)) { $no = array(); }
@@ -789,3 +802,27 @@ function cp_slot_ajax_deal_storno() {
 	wp_send_json_success(array('done' => $done, 'mailed' => $mailed, 'err' => $err));
 }
 
+
+/* 12-10: a Beosztás „Gép” választójának listája = a kezelői adatlap gépei, greenbox / AI fotózás / AI karikatúra nélkül (a felhasználó kérése) */
+function cp_slot_dev_list() {
+	if (!function_exists('cp_el_opts')) { return array(); }
+	return array_values(array_filter(cp_panel_lines(cp_el_opts()['devices']), function ($x) { return !preg_match('/green|ai\s*fot|ai\s*karik/iu', (string) $x); }));
+}
+
+/* a kezelő (el-azonosító) gépei egy deal adott napjára – a kezelői adatlap előtöltéséhez; ha a dealnek egyetlen gépbeállítása van, mindenkinek az */
+function cp_slot_dev_for($deal, $day) {
+	global $wpdb;
+	$dv_o = get_option('cp_slot_dev', array()); if (!is_array($dv_o) || !$dv_o) { return array('by' => array(), 'one' => ''); }
+	$sets = array(); $pre = (int) $deal . '|' . $day . '|';
+	foreach ($dv_o as $k => $v) { if (strpos((string) $k, $pre) === 0 && $v) { $sets[substr((string) $k, strlen($pre))] = implode(', ', (array) $v); } }
+	if (!$sets) { return array('by' => array(), 'one' => ''); }
+	$by = array();
+	if (function_exists('cp_kz_t') && cp_slot_db_ok()) {
+		foreach ((array) $wpdb->get_results($wpdb->prepare('SELECT s.skey, k.el_id, k.id kid FROM ' . cp_slot_t() . ' s JOIN ' . cp_kz_t() . " k ON k.id = s.kz_id WHERE s.status = 'final' AND s.deal_id = %d AND s.day = %s", (int) $deal, $day), ARRAY_A) as $r) {
+			if (!isset($sets[$r['skey']])) { continue; }
+			$eid = (string) $r['el_id'] !== '' ? (string) $r['el_id'] : 'kz' . (int) $r['kid'];
+			$by[$eid] = isset($by[$eid]) ? $by[$eid] . ', ' . $sets[$r['skey']] : $sets[$r['skey']];
+		}
+	}
+	return array('by' => $by, 'one' => count($sets) === 1 ? reset($sets) : '');
+}

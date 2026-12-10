@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.480');
+define('CP_PANEL_VER', '2.9.481');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -3192,7 +3192,12 @@ function cp_el_render_form($tok) {
 	$rows = (!empty($st['r']) && is_array($st['r'])) ? array_values($st['r']) : array();
 	if (cp_el_row_idx(array('r' => $rows), 'r0') < 0) { array_unshift($rows, array('i' => 'r0')); }
 	$list = array();
+	/* 12-10: a Beosztásban a szolgáltatáshoz választott gép előtölti a „Szolgáltatás” mezőt (ha még üres) */
+	$dvm = function_exists('cp_slot_dev_for') ? cp_slot_dev_for(isset($ev['deal']) ? $ev['deal'] : (int) $id, (string) $ev['date']) : array('by' => array(), 'one' => '');
 	foreach ($rows as $row) {
+		$rk = cp_el_s($row, 'k');
+		if ($rk === '' && ($row['i'] ?? '') === 'r0' && !empty($ev['gk'])) { $kk = cp_el_kez_by_label($ev['gk']); if ($kk) { $rk = (string) $kk['id']; } }
+		$rdv = $rk !== '' && isset($dvm['by'][$rk]) ? $dvm['by'][$rk] : $dvm['one'];
 		$ph = array();
 		foreach ((isset($row['ph']) && is_array($row['ph'])) ? $row['ph'] : array() as $n) { $ph[] = array('n' => $n, 'u' => cp_el_img_url($id, $n, $tok)); }
 		$pha = array();
@@ -3210,6 +3215,7 @@ function cp_el_render_form($tok) {
 			'no' => cp_el_s($row, 'no'),
 			'rhx' => cp_el_s($row, 'rhx'),
 			'sv' => cp_el_s($row, 'sv'),
+			'dv' => $rdv,
 			'gm' => cp_el_s($row, 'gm'),
 			'gmn' => cp_el_s($row, 'gmn'),
 			'ok' => !empty($row['ok']) || (bool) cp_el_lock_of(substr((string) $ev['date'], 0, 7)),
@@ -3350,7 +3356,7 @@ function cp_el_form_js() {
     f.elements.rhx.value = r.rhx || (r.ok ? '' : (D.dhx || '0'));
     all('input[name=sa]').forEach(function (x) { x.checked = x.value === (r.sa || ''); });
     all('input[name=gm]').forEach(function (x) { x.checked = x.value === (r.gm || ''); });
-    var sv = String(r.sv || '').split(',').map(function (x) { return x.trim().toLowerCase(); });
+    var sv = String(r.sv || (r.ok ? '' : r.dv || '')).split(',').map(function (x) { return x.trim().toLowerCase(); });
     all('input[name=sv]').forEach(function (x) { x.checked = sv.indexOf(x.value.toLowerCase()) >= 0; });
     if ((D.sub || /alv[aá]llalkoz/i.test(String(r.name || ''))) && !all('input[name=sv]').some(function (x) { return x.checked; })) all('input[name=sv]').forEach(function (x) { if (/alv[aá]llalkoz/i.test(x.value)) x.checked = true; });
     if (window.cpkSvSync) { window.cpkSvSync(); }
