@@ -1,5 +1,7 @@
 /* Crazy Booth – főfolyamat: ablak (teljes képernyő), beállítások, kamera, mentés, nyomtatás, napló. */
 const { app, BrowserWindow, ipcMain, globalShortcut, systemPreferences, session } = require('electron');
+/* 0.20.13: magyar felületi nyelv a Chromiumnak – a dátummező ÉÉÉÉ. HH. NN. formában (angol Windowson is) */
+app.commandLine.appendSwitch('lang', 'hu');
 const fs = require('fs');
 const path = require('path');
 
