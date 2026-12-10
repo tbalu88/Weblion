@@ -83,7 +83,9 @@ function cp_booth_tpl_get($deal) {
 	return is_file($x['path']) ? $x : null;
 }
 /* 2026-11-28: a deal szelfigép-sablonja a Szelfigép-beállításokhoz (előnézet) – a panel sablonja, különben az ügyfélportálon mentett */
-add_action('wp_ajax_cp_booth_tpl_info', function () {
+/* 12-10: a panel-belépés nem WP-belépés → nopriv is kell (enélkül 400 „0” → „Hiba” a Sablon résznél) */
+add_action('wp_ajax_nopriv_cp_booth_tpl_info', 'cp_booth_ajax_tpl_info'); add_action('wp_ajax_cp_booth_tpl_info', 'cp_booth_ajax_tpl_info');
+function cp_booth_ajax_tpl_info() {
 	cp_el_auth();
 	cp_tab_need(array('deals', 'sablon'));
 	$deal = (int) ($_POST['deal'] ?? 0); if (!$deal) { cp_el_err('Hibás kérés.'); }
@@ -94,7 +96,7 @@ add_action('wp_ajax_cp_booth_tpl_info', function () {
 	$a = $p ? cp_portal_answers($p->id) : array(); $t = isset($a['photo_template']) && is_array($a['photo_template']) ? $a['photo_template'] : null;
 	if ($t && !empty($t['png']) && function_exists('cp_portal_sb_dir') && is_file(cp_portal_sb_dir() . '/' . $t['png'])) { wp_send_json_success(array('url' => $toUrl(cp_portal_sb_dir() . '/' . $t['png']), 'name' => (string) ($t['name'] ?? 'Ügyfélportálon mentett sablon'), 'at' => !empty($t['at']) ? wp_date('Y.m.d. H:i', (int) $t['at']) : '', 'by' => '', 'src' => 'portal')); }
 	wp_send_json_success(array('url' => ''));
-});
+}
 add_action('wp_ajax_nopriv_cp_booth_tpl_save', 'cp_booth_ajax_tpl_save'); add_action('wp_ajax_cp_booth_tpl_save', 'cp_booth_ajax_tpl_save');
 function cp_booth_ajax_tpl_save() {
 	cp_el_auth();
