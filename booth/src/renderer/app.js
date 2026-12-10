@@ -656,8 +656,8 @@
     else if (act === 'pfre') { preflight(); }
     /* 12-10: segítségkérés – a panel értesíti az irodát (csengő + Pumble), ők Chrome Távoli asztallal rácsatlakoznak; a napló is felmegy */
     else if (act === 'help') {
-      const note = window.prompt('Mi a gond? (röviden, nem kötelező)', '');
-      if (note === null) return;
+      /* az Electron nem támogatja a window.prompt-ot (null-t ad) – megjegyzés nélkül, azonnal küldjük */
+      const note = '';
       const b = document.querySelector('[data-act="help"]'); if (b) { b.disabled = true; b.textContent = 'Küldés…'; }
       try {
         const c = S.cfg || {}, key = String(c.boothKey || '');
