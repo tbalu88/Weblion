@@ -15,7 +15,8 @@ if (!defined('ABSPATH')) { exit; }
 function cp_portal_bg_enabled($portal) {
 	$sm = $portal->sm;
 	$pkg = isset($sm['package']) ? trim((string) $sm['package']) : '';
-	if ($pkg !== '') { return (bool) preg_match('/szelfi|selfie|green|fotobox|hibrid|karikat|(^|[^\p{L}])ai([^\p{L}]|$)/iu', $pkg); }
+	/* 12-10 (a felhasználó kérése): háttér csak szelfigépes szolgáltatásnál – greenbox, karikatúra, AI nem (a Hibrid nevében benne a Szelfigép) */
+	if ($pkg !== '') { return (bool) preg_match('/szelfi|selfie/iu', $pkg); }
 	$selfie = isset($sm['selfie']) ? trim((string) $sm['selfie']) : '';
 	$spin = isset($sm['spin']) ? trim((string) $sm['spin']) : '';
 	return !($spin !== '' && $selfie === '');
