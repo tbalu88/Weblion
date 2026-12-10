@@ -1244,6 +1244,16 @@
         act({ op: 'send', ids: L.map(a => a.id).join(',') }, b);
       }));
       box.querySelectorAll('[data-fin]').forEach(b => b.addEventListener('click', () => { if (window.confirm('Véglegesíted? Ő megy erre a rendezvényre.\n\nMegerősítő e-mailt kap a rendezvény adataival (naptárbejegyzéssel).')) act({ op: 'final', id: b.dataset.fin }, b); }));
+      /* 12-10: a lenyíló mellé kattintva bezárul; ha közben változott a jelölés, el is menti (mint a Kész) */
+      if (!window.__slDevOut) { window.__slDevOut = 1; document.addEventListener('click', ev => {
+        document.querySelectorAll('.sl-devd[open]').forEach(d => {
+          if (d.contains(ev.target)) return;
+          const now = Array.from(d.querySelectorAll('input:checked')).map(c => c.value).join(',');
+          d.open = false;
+          if (now !== (d.dataset.v0 || '')) { const ok = d.querySelector('[data-devok]'); if (ok) ok.click(); }
+        });
+      }, true); }
+      box.querySelectorAll('[data-devd]').forEach(d => { d.dataset.v0 = Array.from(d.querySelectorAll('input:checked')).map(c => c.value).join(','); });
       box.querySelectorAll('[data-devok]').forEach(b => b.addEventListener('click', () => { const s = S_(b.dataset.devok); const v = Array.from(b.closest('[data-devd]').querySelectorAll('input:checked')).map(c => c.value).join(','); act({ op: 'dev', deal: s.deal, skey: s.skey, v: v }, b); }));
       box.querySelectorAll('[data-need]').forEach(b => b.addEventListener('click', () => { const s = S_(b.dataset.need); const v = s.need === 'kezelo' ? 'host' : 'kezelo'; act({ op: 'need', deal: s.deal, skey: s.skey, v: v }, b); }));
     }
