@@ -383,8 +383,15 @@ ipcMain.handle('sys:remote', wrap(async () => {
   let started = false;
   if (!/RUNNING/i.test(q)) { await scRun(['start', 'chromoting']); await new Promise(r => setTimeout(r, 4000)); q = await scRun(['query', 'chromoting']); started = true; }
   const ok = /RUNNING/i.test(q);
+  /* 0.20.16: a gép CRD-azonosítója (host_id) – a közvetlen csatlakozó linkhez; csak az azonosítót olvassuk ki, a kulcsot soha */
+  let hostId = '';
+  const pd = process.env.ProgramData || 'C:\\ProgramData';
+  for (const f of ['host_unprivileged.json', 'host.json']) {
+    try { const t = fs.readFileSync(path.join(pd, 'Google', 'Chrome Remote Desktop', f), 'utf8'); const m = /"host_id"\s*:\s*"([0-9a-f-]{20,64})"/i.exec(t); if (m) { hostId = m[1]; break; } } catch (e) { /* nincs vagy nem olvasható */ }
+  }
+  if (!hostId) log('távsegítség: a CRD-azonosító nem olvasható (host_unprivileged.json)');
   log('távsegítség: Chrome Távoli asztal ' + (ok ? (started ? 'elindítva' : 'fut') : 'nem fut (' + ((/STATE\s*:\s*\d+\s+(\w+)/i.exec(q) || [])[1] || 'ismeretlen') + ')'));
-  return { crd: ok ? (started ? 'elindítva, fut' : 'fut') : 'nem fut' };
+  return { crd: ok ? (started ? 'elindítva, fut' : 'fut') : 'nem fut', hostId };
 }));
 ipcMain.handle('sys:procs', wrap(async () => { const f = await procsFound(); return { list: [...new Set(f.map(x => x.name))] }; }));
 ipcMain.handle('sys:kill', wrap(async () => {

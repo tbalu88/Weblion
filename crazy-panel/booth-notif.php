@@ -128,9 +128,17 @@ add_action('rest_api_init', function () {
 		$j = json_decode((string) $r->get_body(), true); if (!is_array($j)) { $j = array(); }
 		$note = mb_substr(trim(sanitize_text_field((string) ($j['note'] ?? ''))), 0, 300);
 		$ev = is_array($j['event'] ?? null) ? mb_substr(sanitize_text_field((string) ($j['event']['title'] ?? '')), 0, 120) : '';
-		$txt = '🆘 ' . $d['name'] . ': a kezelő segítséget kér' . ($ev !== '' ? ' – ' . $ev : '') . ($note !== '' ? ' · „' . $note . '”' : '') . ' · Chrome Távoli asztal: „' . $d['name'] . '”' . (($crd = mb_substr(sanitize_text_field((string) ($j['crd'] ?? '')), 0, 60)) !== '' ? ' (' . $crd . ')' : '') . ' → https://remotedesktop.google.com/access';
+		$txt = '🆘 ' . $d['name'] . ': a kezelő segítséget kér' . ($ev !== '' ? ' – ' . $ev : '') . ($note !== '' ? ' · „' . $note . '”' : '') . ' · Chrome Távoli asztal: „' . $d['name'] . '”' . (($crd = mb_substr(sanitize_text_field((string) ($j['crd'] ?? '')), 0, 60)) !== '' ? ' (' . $crd . ')' : '') . ' → ' . cp_bn_crd_link((string) $d['id'], (string) ($j['hostId'] ?? ''));
 		if (function_exists('cp_bn_send')) { $dl = is_array($j['event'] ?? null) ? (int) ($j['event']['deal'] ?? 0) : 0; cp_bn_send('booth_help', $txt, $dl ? 'deals:' . $dl : 'szelfigepek', 'Crazy Booth', true); }
 		if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_help', 'Segítségkérés a gépről', 'booth:' . $d['id'], $note); }
 		return array('ok' => true);
 	}));
 });
+
+/* 12-10: közvetlen Chrome Távoli asztal link – a gép CRD-azonosítója (host_id, a géptől, 0.20.16-tól); gépenként megjegyezzük */
+function cp_bn_crd_link($dev, $hid) {
+	$m = get_option('cp_booth_crd', array()); if (!is_array($m)) { $m = array(); }
+	$hid = strtolower(trim($hid));
+	if (preg_match('/^[0-9a-f-]{20,64}$/', $hid)) { if (($m[$dev] ?? '') !== $hid) { $m[$dev] = $hid; update_option('cp_booth_crd', $m, false); } } else { $hid = (string) ($m[$dev] ?? ''); }
+	return $hid !== '' ? 'https://remotedesktop.google.com/access/session/' . $hid : 'https://remotedesktop.google.com/access';
+}

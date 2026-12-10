@@ -663,9 +663,9 @@
         const c = S.cfg || {}, key = String(c.boothKey || '');
         if (!key) throw new Error('Nincs gépkulcs – a gép nem tud jelezni a panelnek.');
         /* 0.20.15-től: a gép felkészül a távoli csatlakozásra (Chrome Távoli asztal szolgáltatás indítása, nincs „mindig felül”) */
-        let crd = ''; if (B.remoteReady) { try { crd = (await call(B.remoteReady)).crd || ''; } catch (x) { crd = 'nem ellenőrizhető'; } } else crd = 'a program régi (0.20.15 előtti) – nem ellenőrizhető';
+        let crd = '', hostId = ''; if (B.remoteReady) { try { const rr = await call(B.remoteReady); crd = rr.crd || ''; hostId = rr.hostId || ''; } catch (x) { crd = 'nem ellenőrizhető'; } } else crd = 'a program régi (0.20.15 előtti) – nem ellenőrizhető';
         diagSoon('segítségkérés');
-        const r = await fetch(DIAG_URL.replace(/\/diag$/, '/help'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Booth-Key': key }, body: JSON.stringify({ note: String(note || '').slice(0, 300), crd, scr: S.scr, event: c.event ? { deal: c.event.deal || 0, title: c.event.title || '' } : null }) });
+        const r = await fetch(DIAG_URL.replace(/\/diag$/, '/help'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Booth-Key': key }, body: JSON.stringify({ note: String(note || '').slice(0, 300), crd, hostId, scr: S.scr, event: c.event ? { deal: c.event.deal || 0, title: c.event.title || '' } : null }) });
         const j = await r.json().catch(() => ({}));
         if (!r.ok || !j.ok) throw new Error(j.message || ('HTTP ' + r.status));
         B.log('segítségkérés elküldve' + (note ? ': ' + note : ''));
