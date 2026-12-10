@@ -654,6 +654,23 @@
     else if (act === 'testprint') { const keep = S.cfg.ui; S.cfg.ui = uiCollect(); $('[data-stmsg]').textContent = 'Próbanyomat indul…'; try { await testPrint(a.dataset.name); $('[data-stmsg]').textContent = 'Próbanyomat elküldve: ' + a.dataset.name + '.'; await prForm(); } catch (x) { $('[data-stmsg]').textContent = x.message; } finally { S.cfg.ui = keep; } }
     else if (act === 'clrreset') { Object.values(CLR).forEach(id => { $('#' + id).value = 0; }); clrLbl(); }
     else if (act === 'pfre') { preflight(); }
+    /* 12-10: segítségkérés – a panel értesíti az irodát (csengő + Pumble), ők Chrome Távoli asztallal rácsatlakoznak; a napló is felmegy */
+    else if (act === 'help') {
+      const note = window.prompt('Mi a gond? (röviden, nem kötelező)', '');
+      if (note === null) return;
+      const b = document.querySelector('[data-act="help"]'); if (b) { b.disabled = true; b.textContent = 'Küldés…'; }
+      try {
+        const c = S.cfg || {}, key = String(c.boothKey || '');
+        if (!key) throw new Error('Nincs gépkulcs – a gép nem tud jelezni a panelnek.');
+        diagSoon('segítségkérés');
+        const r = await fetch(DIAG_URL.replace(/\/diag$/, '/help'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Booth-Key': key }, body: JSON.stringify({ note: String(note || '').slice(0, 300), scr: S.scr, event: c.event ? { deal: c.event.deal || 0, title: c.event.title || '' } : null }) });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok || !j.ok) throw new Error(j.message || ('HTTP ' + r.status));
+        B.log('segítségkérés elküldve' + (note ? ': ' + note : ''));
+        $('[data-stmsg]').textContent = 'Elküldve – az iroda értesítést kapott, és távolról rá tud csatlakozni a gépre. Hagyd bekapcsolva és netre kötve.';
+      } catch (e) { $('[data-stmsg]').textContent = 'A segítségkérés nem ment el: ' + e.message + ' – hívd fel az irodát.'; }
+      finally { if (b) { b.disabled = false; b.textContent = '🆘 Segítséget kérek'; } }
+    }
     else if (act === 'oldpics') {
       /* 0.20.7: a 30 napnál régebbi rendezvények képei véglegesen törlődnek a gépről (a még fel nem töltöttek maradnak; a felhős galéria marad) */
       if (!B.oldPics) return;

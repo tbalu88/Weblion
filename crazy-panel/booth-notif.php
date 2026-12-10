@@ -13,6 +13,7 @@ function cp_bn_kinds() {
 		'booth_ok'    => array('Gép újra rendben', 'A kiesés vagy a kamerahiba után a gép újra rendben van.', 'akos+admin', 1, ''),
 		'booth_print' => array('Beragadt nyomtatás', 'Egy kép a nyomtató sorában ragadt, és az újraindítás sem segített (Crazy Booth 0.20.4-től).', 'akos', 1, ''),
 		'booth_paper' => array('Fogy / elfogyott a papír', 'A nyomtatóban 30 lap alatt van, illetve elfogyott a papír (a gépen beállított számláló szerint).', 'akos', 1, ''),
+		'booth_help'  => array('Segítséget kér a kezelő', 'A kezelő a Crazy Boothban a „Segítséget kérek” gombot nyomta meg – Chrome Távoli asztallal rá lehet csatlakozni a gépre (Crazy Booth felület 12-10-től).', 'akos+admin', 0, 'setup'),
 		'booth_disk'  => array('Megtelik a gép tárhelye', 'A gépen 90% fölött van a merevlemez telítettsége (Crazy Booth 0.20.7-től; gépenként naponta egyszer).', 'akos', 0, 'own'),
 		'el_gm'       => array('Gépprobléma a kezelői adatlapon', 'A kezelő a rendezvény utáni adatlapon nem „Jó”-t jelölt a „Jól működött a gép?” kérdésnél (Foglalkozós / HIBA).', 'akos', 0, 'akos'),
 		'el_sa'       => array('Elégedetlen / foglalkozós ügyfél', 'A kezelő az adatlapon az ügyfél elégedettségénél nem „Elégedett”-et jelölt (Foglalkozós / Elégedetlen).', 'akos', 0, 'akos'),
@@ -115,3 +116,21 @@ function cp_bn_settings_save($in) {
 	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'bn', 'Szelfigép-értesítések mentve', '', ''); }
 	return 'Szelfigép-értesítések mentve.';
 }
+
+/* 12-10: segítségkérés a gépről (Kezelő → Áttekintés → „Segítséget kérek”) – értesítés a beállított címzetteknek és a csatornára */
+add_action('rest_api_init', function () {
+	register_rest_route('crazy/v1', '/booth/help', array('methods' => 'POST', 'permission_callback' => '__return_true', 'callback' => function (WP_REST_Request $r) {
+		$d = function_exists('cp_booth_auth') ? cp_booth_auth() : null;
+		if (!$d) { return new WP_REST_Response(array('ok' => false, 'message' => 'A gépkulcs nem érvényes.'), 403); }
+		$tk = 'cp_bhelp_' . md5((string) $d['id']);
+		if (get_transient($tk)) { return array('ok' => true, 'note' => 'nemrég már jelzett'); }
+		set_transient($tk, 1, 2 * MINUTE_IN_SECONDS);
+		$j = json_decode((string) $r->get_body(), true); if (!is_array($j)) { $j = array(); }
+		$note = mb_substr(trim(sanitize_text_field((string) ($j['note'] ?? ''))), 0, 300);
+		$ev = is_array($j['event'] ?? null) ? mb_substr(sanitize_text_field((string) ($j['event']['title'] ?? '')), 0, 120) : '';
+		$txt = '🆘 ' . $d['name'] . ': a kezelő segítséget kér' . ($ev !== '' ? ' – ' . $ev : '') . ($note !== '' ? ' · „' . $note . '”' : '') . ' · Chrome Távoli asztal: „' . $d['name'] . '”';
+		if (function_exists('cp_bn_send')) { $dl = is_array($j['event'] ?? null) ? (int) ($j['event']['deal'] ?? 0) : 0; cp_bn_send('booth_help', $txt, $dl ? 'deals:' . $dl : 'szelfigepek', 'Crazy Booth', true); }
+		if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_help', 'Segítségkérés a gépről', 'booth:' . $d['id'], $note); }
+		return array('ok' => true);
+	}));
+});
