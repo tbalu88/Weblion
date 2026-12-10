@@ -289,6 +289,7 @@ function cp_booth_admin() {
 		if ($dl !== '' && isset($devs[$dl]) && $dl !== 'panel') { $note = '„' . $devs[$dl]['name'] . '” törölve – a kulcsa már nem működik.'; unset($devs[$dl]); delete_transient('cp_bb_' . $dl); if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_del', 'Szelfigép törölve', '', $note); } }
 		update_option('cp_booth_devices', $devs, false);
 	}
+	echo '<div class="notice notice-info"><p>A gépkulcsok mostantól a panelben is kezelhetők: Crazy panel → Szelfigépek → Gépkulcsok.</p></div>';
 	echo '<div class="wrap"><h1>Crazy Booth gépek</h1><p>Minden szelfigép saját kulcsot kap. A kulcsot a gép Beállításaiban (F2) kell megadni. A kulcs a „Megjelenítés” gombbal bármikor visszanézhető (a 2026.11.27. előtt készült kulcsok nem – ott „Új kulcs” kell, és az újat be kell írni a gépen).</p>';
 	if ($note !== '') { echo '<div class="notice notice-warning"><p>' . esc_html($note) . '</p></div>'; }
 	if ($newkey !== '') { echo '<div class="notice notice-success"><p><b>A kulcs:</b> <code style="font-size:15px;user-select:all">' . esc_html($newkey) . '</code></p></div>'; }
@@ -601,4 +602,41 @@ function cp_booth_ajax_draw() {
 	$em = $w['email']; if ($em !== '') { $p = explode('@', $em); $em = mb_substr($p[0], 0, 2) . str_repeat('•', max(1, min(6, mb_strlen($p[0]) - 2))) . '@' . ($p[1] ?? ''); }
 	if (function_exists('cp_audit_add')) { cp_audit_add('deal', 'booth_draw', 'Sorsolás a szelfigép vendégei közül', 'deal:' . $deal, ''); }
 	wp_send_json_success(array('name' => $w['name'], 'email' => $em, 'left' => count($pool) - 1, 'n' => count($seen), 'round' => count($done)));
+}
+
+/* 12-10: gépkulcsok a panelben (Szelfigépek nézet, csak admin) – a WP-admin „Crazy Booth gépek” táblájával azonos műveletek */
+add_action('wp_ajax_nopriv_cp_bdg_keys', 'cp_booth_ajax_keys'); add_action('wp_ajax_cp_bdg_keys', 'cp_booth_ajax_keys');
+function cp_booth_ajax_keys() {
+	cp_el_auth();
+	if (!function_exists('cp_panel_is_admin') || !cp_panel_is_admin()) { cp_el_err('A gépkulcsokat csak admin kezelheti.', 403); }
+	$devs = cp_booth_devs(); $op = sanitize_key($_POST['op'] ?? 'list'); $id = sanitize_key(wp_unslash($_POST['id'] ?? ''));
+	$enc = function ($k) { return function_exists('cp_st_enc') ? cp_st_enc($k) : ''; };
+	$au = function ($t, $tx) use ($id) { if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_key', $t, 'booth:' . $id, $tx); } };
+	$out = array('note' => '', 'key' => '');
+	if ($op !== 'list' && $id !== '' && ($id === 'panel' || !isset($devs[$id]))) { cp_el_err('Ismeretlen gép.'); }
+	if ($op === 'add') {
+		$nm = mb_substr(trim(sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? '')))), 0, 60); if ($nm === '') { cp_el_err('Add meg a gép nevét.'); }
+		$k = 'cb_' . wp_generate_password(40, false, false); $nid = 'd' . time() . wp_rand(10, 99);
+		$devs[$nid] = array('name' => $nm, 'h' => hash('sha256', $k), 'enc' => $enc($k), 'at' => time(), 'seen' => 0, 'off' => 0);
+		$out['key'] = $k; $out['note'] = '„' . $nm . '” létrehozva – a kulcsot a gép Beállításaiban (F2) kell megadni.'; $id = $nid; $au('Új szelfigép: ' . $nm, '');
+	} elseif ($op === 'rename') {
+		$nm = mb_substr(trim(sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? '')))), 0, 60); if ($nm === '') { cp_el_err('Add meg az új nevet.'); }
+		$out['note'] = '„' . $devs[$id]['name'] . '” új neve: „' . $nm . '”.'; $au('Szelfigép átnevezve', $devs[$id]['name'] . ' → ' . $nm); $devs[$id]['name'] = $nm;
+	} elseif ($op === 'toggle') {
+		$devs[$id]['off'] = empty($devs[$id]['off']) ? 1 : 0; $out['note'] = '„' . $devs[$id]['name'] . '” ' . ($devs[$id]['off'] ? 'letiltva.' : 'engedélyezve.'); $au($devs[$id]['off'] ? 'Szelfigép letiltva' : 'Szelfigép engedélyezve', $devs[$id]['name']);
+	} elseif ($op === 'rekey') {
+		$k = 'cb_' . wp_generate_password(40, false, false); $devs[$id]['h'] = hash('sha256', $k); $devs[$id]['enc'] = $enc($k);
+		$out['key'] = $k; $out['note'] = 'Új kulcs készült „' . $devs[$id]['name'] . '” géphez – a régi már nem működik.'; $au('Szelfigép új kulcs', $devs[$id]['name']);
+	} elseif ($op === 'del') {
+		$out['note'] = '„' . $devs[$id]['name'] . '” törölve – a kulcsa már nem működik.'; $au('Szelfigép törölve', $devs[$id]['name']); unset($devs[$id]); delete_transient('cp_bb_' . $id);
+	} elseif ($op === 'show') {
+		$k = !empty($devs[$id]['enc']) && function_exists('cp_st_dec') ? (string) cp_st_dec($devs[$id]['enc']) : '';
+		if ($k === '') { cp_el_err('Ennek a gépnek a kulcsa nem nézhető vissza (2026.11.27. előtt készült) – készíts új kulcsot.'); }
+		wp_send_json_success(array('key' => $k));
+	}
+	if ($op !== 'list') { update_option('cp_booth_devices', $devs, false); }
+	$list = array();
+	foreach ($devs as $did => $d) { if ($did === 'panel') { continue; } $list[] = array('id' => $did, 'name' => (string) $d['name'], 'at' => !empty($d['at']) ? wp_date('Y.m.d.', (int) $d['at']) : '', 'seen' => !empty($d['seen']) ? wp_date('Y.m.d. H:i', (int) $d['seen']) : '', 'off' => empty($d['off']) ? 0 : 1, 'enc' => empty($d['enc']) ? 0 : 1); }
+	$out['list'] = $list;
+	wp_send_json_success($out);
 }

@@ -207,12 +207,40 @@
 	   10+ gépnél is követhető: elöl a futó, majd a hibás gépek. */
 	function gView(main) {
 		main.innerHTML = '<div class="au gp"><div class="au-head"><div class="au-ht"><h2>Szelfigépek</h2></div><p>A szelfigépek (Crazy Booth) maguktól küldik a naplójukat: indításkor, minden hibánál (kamera, panelkapcsolat, rendezvénylista, nyomtatás) és ha itt bekéred. Gépenként lenyitható; 14 napig őrizzük.</p></div>' +
-			'<div class="au-f"><span class="gp-sum" data-gsum></span><button type="button" class="cpx-btn ghost sm" data-gall>Mind lenyit</button><button type="button" class="cpx-btn ghost sm" data-gre>↻ Frissítés</button></div><div class="gp-devs"><div class="cpx-muted">Betöltés…</div></div><h3 class="gp-h">Naplók gépenként</h3><div class="gp-list"></div></div>';
+			'<div class="au-f"><span class="gp-sum" data-gsum></span><button type="button" class="cpx-btn ghost sm" data-gall>Mind lenyit</button><button type="button" class="cpx-btn ghost sm" data-gre>↻ Frissítés</button></div><div class="gp-devs"><div class="cpx-muted">Betöltés…</div></div><h3 class="gp-h">Naplók gépenként</h3><div class="gp-list"></div>' + (C.au.adm ? '<h3 class="gp-h">Gépkulcsok</h3><div class="gp-keys" data-gkeys><p class="cpx-muted">Betöltés…</p></div>' : '') + '</div>';
 		bindSeg(main);
 		main.querySelector('[data-gre]').addEventListener('click', () => gLoad());
 		main.querySelector('[data-gall]').addEventListener('click', e => { const ds = [...main.querySelectorAll('.gp-list details.gp-ev')], open = !ds.every(d => d.open); ds.forEach(d => { d.open = open; G.open['ev:' + d.dataset.gev] = open; }); e.target.textContent = open ? 'Mind becsuk' : 'Mind lenyit'; });
 		gLoad();
+		if (C.au.adm) gKeys(main.querySelector('[data-gkeys]'));
 		clearInterval(G.t); G.t = setInterval(() => { if (!main.isConnected || S.mode !== 'gep') { clearInterval(G.t); return; } if (!document.hidden && !(window.CPXIdle && window.CPXIdle())) gLoad(true); }, 60000);
+	}
+	/* 12-10: gépkulcsok (a WP-admin „Crazy Booth gépek” helyett) – csak admin */
+	async function gKeys(box, op, p) {
+		let x;
+		try { x = await post('cp_bdg_keys', Object.assign({ op: op || 'list' }, p || {})); }
+		catch (e) { if (op) { alert(e.message); return; } box.innerHTML = '<p class="cpx-empty err">' + esc(e.message) + '</p>'; return; }
+		box.innerHTML = '<p class="gp-kh">Minden szelfigép saját kulcsot kap; a kulcsot a gépen a Beállításokban (F2) kell megadni.</p>' +
+			(x.key ? '<div class="gp-knew"><b>' + esc(x.note) + '</b><code>' + esc(x.key) + '</code><button type="button" class="cpx-btn sm" data-kcp="' + esc(x.key) + '">Másolás</button></div>' : x.note ? '<p class="gp-knote">' + esc(x.note) + '</p>' : '') +
+			'<div class="gp-kt"><table class="el-t"><thead><tr><th>Gép</th><th>Létrehozva</th><th>Utoljára jelentkezett</th><th>Állapot</th><th>Kulcs</th><th></th></tr></thead><tbody>' +
+			(x.list.length ? x.list.map(d => '<tr><td><b>' + esc(d.name) + '</b></td><td>' + esc(d.at) + '</td><td>' + esc(d.seen || '–') + '</td><td>' + (d.off ? '<b class="gp-koff">letiltva</b>' : 'aktív') + '</td>' +
+				'<td>' + (d.enc ? '<button type="button" class="cpx-btn ghost sm" data-kshow="' + esc(d.id) + '">Megjelenítés</button><code class="gp-kv" hidden></code>' : '<small class="cpx-muted">nem nézhető vissza</small>') + '</td>' +
+				'<td class="gp-ka"><button type="button" class="cpx-btn ghost sm" data-kop="rename" data-id="' + esc(d.id) + '" data-n="' + esc(d.name) + '">Átnevezés</button><button type="button" class="cpx-btn ghost sm" data-kop="toggle" data-id="' + esc(d.id) + '">' + (d.off ? 'Engedélyezés' : 'Letiltás') + '</button><button type="button" class="cpx-btn ghost sm" data-kop="rekey" data-id="' + esc(d.id) + '">Új kulcs</button><button type="button" class="cpx-btn ghost sm gp-kdel" data-kop="del" data-id="' + esc(d.id) + '" data-n="' + esc(d.name) + '">Törlés</button></td></tr>').join('') : '<tr><td colspan="6">Még nincs gép.</td></tr>') +
+			'</tbody></table></div><form class="gp-kadd" data-kadd><input name="n" maxlength="60" placeholder="pl. Selfie #6" aria-label="Az új gép neve"><button class="cpx-btn sm">Új gép + kulcs</button></form>';
+		box.querySelectorAll('[data-kcp]').forEach(b => b.addEventListener('click', () => { try { navigator.clipboard.writeText(b.dataset.kcp); b.textContent = 'Kimásolva ✓'; } catch (e) { /* */ } }));
+		box.querySelectorAll('[data-kshow]').forEach(b => b.addEventListener('click', async () => {
+			const c = b.nextElementSibling;
+			if (!c.hidden) { c.hidden = true; b.textContent = 'Megjelenítés'; return; }
+			try { const r = await post('cp_bdg_keys', { op: 'show', id: b.dataset.kshow }); c.textContent = r.key; c.hidden = false; b.textContent = 'Elrejtés'; } catch (e) { alert(e.message); }
+		}));
+		box.querySelectorAll('[data-kop]').forEach(b => b.addEventListener('click', () => {
+			const o = b.dataset.kop, id = b.dataset.id;
+			if (o === 'rename') { const n = window.prompt('A gép új neve:', b.dataset.n); if (!n || !n.trim() || n.trim() === b.dataset.n) return; gKeys(box, o, { id, name: n.trim() }); return; }
+			if (o === 'rekey' && !window.confirm('Új kulcsot készítesz ehhez a géphez? A régi kulcs azonnal megszűnik, a gépen az újat kell beírni.')) return;
+			if (o === 'del' && !window.confirm('Biztosan törlöd: „' + b.dataset.n + '”? A kulcsa azonnal megszűnik. (A képei a galériában megmaradnak.)')) return;
+			gKeys(box, o, { id });
+		}));
+		box.querySelector('[data-kadd]').addEventListener('submit', e => { e.preventDefault(); const n = e.target.elements.n.value.trim(); if (!n) { e.target.elements.n.focus(); return; } gKeys(box, 'add', { name: n }); });
 	}
 	function gState(m) {
 		const c = [];
@@ -607,6 +635,7 @@
 		'.gp-t details summary{cursor:pointer;font-size:12.5px;color:#2F5BD8;margin-top:4px}.gp-log{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#F7F6F3;border:1px solid var(--li);border-radius:8px;padding:8px 10px;margin:6px 0 0}.gp-log mark{background:#FDECEA;color:#9B2C1F}' +
 		'@media (max-width:760px){.gp-t th:nth-child(2),.gp-t td:nth-child(2){display:none}}' +
 		/* v2.9.408: gépenkénti sávok */
+		'.gp-kh{color:var(--mu);font-size:13.5px;margin:0 0 8px}.gp-kt{overflow-x:auto}.gp-kt td{vertical-align:middle}.gp-ka{display:flex;flex-wrap:wrap;gap:6px}.gp-kdel{color:#C2392F}.gp-koff{color:#C2392F}.gp-kv{display:block;margin-top:4px;user-select:all;font-size:12px;overflow-wrap:anywhere}.gp-knew{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#E3F4EB;border-radius:10px;padding:10px 12px;margin:0 0 10px}.gp-knew code{user-select:all;overflow-wrap:anywhere;font-size:13px}.gp-knote{background:#FCF0DC;border-radius:10px;padding:8px 12px;margin:0 0 10px}.gp-kadd{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap}.gp-kadd input{flex:1;min-width:180px;padding:8px 10px;border:1px solid #E7E2DA;border-radius:8px;font:inherit}' +
 		'.gp-ops{flex-basis:100%;color:var(--ink);font-weight:600}.gp-h{font:700 15px Inter,sans-serif;margin:18px 0 8px}.gp-d.live{border-color:#CFE9D8}.gp-ago{font-variant-numeric:tabular-nums}.gp-evt{display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:#F7F6F3;border-radius:10px}.gp-evm{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--mu)}.gp-deal{border:0;background:none;padding:0;font:600 13px Inter,sans-serif;color:#2F5BD8;text-align:left;cursor:pointer;overflow-wrap:anywhere}.gp-deal:hover{text-decoration:underline}.gp-gal{font-size:12.5px;font-weight:600;color:#2F5BD8;text-decoration:none;white-space:nowrap;margin-left:auto}.gp-gal:hover{text-decoration:underline}' +
 		'.gp-pr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}.gp-pr li{background:#FDECEA;color:#9B2C1F;border-radius:8px;padding:3px 8px;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}.gp-okk{color:#1E5B34!important;font-weight:600}' +
 		'.gp-sum{font-size:13.5px;color:var(--mu);margin-right:auto}.gp-sum b{color:var(--ink,#1A1F2B)}.gp-sum b.bad{color:#9B2C1F}' +
