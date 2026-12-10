@@ -206,18 +206,22 @@
 		const g = id => box.querySelector('#' + id);
 		/* Sablon: előnézet, megnyitás a Sablonkészítőben, kész PNG feltöltése, törlés */
 		const tb = box.querySelector('[data-btpl]');
+		/* a deal PNG-fájljai (levélmellékletek és feltöltések) – csak ha a deal nyitva van */
+		const dx = D3.ctx && D3.ctx.x && Number(D3.ctx.x.deal && D3.ctx.x.deal.id) === Number(deal) ? D3.ctx.x : null;
+		const dpng = !dx ? [] : d3Files((dx.mail && dx.mail.files) || []).filter(f => !f.emb && f.m && window.CPMailAtt && /\.png$/i.test(f.n || '')).map(f => ({ n: f.n, u: window.CPMailAtt(f.m, f.i, f.n) }))
+			.concat((dx.dfiles || []).filter(f => /\.png$/i.test(f.n || '')).map(f => ({ n: f.n, u: dfUrl(f.id) })));
 		const tplDraw = async () => {
 			let t = null; try { t = await post('cp_booth_tpl_info', { deal }); } catch (e) { tb.innerHTML = '<p class="cpx-empty err">' + esc(e.message) + '</p>'; return; }
 			tb.innerHTML = '<div class="bt-tprev">' + (t && t.url ? '<img src="' + esc(t.url) + '" alt="A szelfigép sablonja">' : '<span>Nincs sablon</span>') + '</div><div class="bt-tinfo">' +
 				(t && t.url ? '<b>' + esc(t.name || 'Szelfigép-sablon') + '</b><small>Mentve: ' + esc(t.at || '') + (t.by ? ' · ' + esc(t.by) : '') + (t.src === 'portal' ? ' · az ügyfélportálon' : '') + '</small>' : '<b>Még nincs sablon</b><small>A gép az alap kerettel fotóz, amíg nem mentesz sablont.</small>') +
 				'<div class="bt-tbtn">' + (window.CPXOpenSablon ? '<button type="button" class="cpx-btn sm" data-btopen>' + (t && t.url ? 'Szerkesztés a Sablonkészítőben' : 'Sablon készítése') + '</button>' : '') +
-				'<label class="cpx-btn ghost sm bt-up">Kész PNG feltöltése<input type="file" accept="image/png" data-btfile hidden></label>' + (t && t.url && t.src !== 'portal' ? '<button type="button" class="cpx-btn ghost sm" data-btdel>Törlés</button>' : '') + '</div>' +
+				'<label class="cpx-btn ghost sm bt-up">Kész PNG feltöltése<input type="file" accept="image/png" data-btfile hidden></label>' + (dpng.length ? '<button type="button" class="cpx-btn ghost sm" data-btpick aria-expanded="false">A deal fájljaiból (' + dpng.length + ')</button>' : '') + (t && t.url && t.src !== 'portal' ? '<button type="button" class="cpx-btn ghost sm" data-btdel>Törlés</button>' : '') + '</div>' +
+				'<div class="bt-pick" data-btpl2 hidden>' + dpng.map((f, i) => '<button type="button" data-btpf="' + i + '" title="' + esc(f.n) + '"><img src="' + esc(f.u) + '" alt="" loading="lazy"><span>' + esc(f.n) + '</span></button>').join('') + '</div>' +
 				'<small class="bt-thint">PNG átlátszó fotóablakokkal (10×15 cm, 300 dpi). Ha egy fotóablak van, az AI-kép is ebbe kerül.</small><p class="bt-tmsg" aria-live="polite"></p></div>';
 			const msg = (m, bad) => { const p = tb.querySelector('.bt-tmsg'); p.textContent = m; p.classList.toggle('bad', !!bad); };
 			const ob = tb.querySelector('[data-btopen]'); if (ob) ob.addEventListener('click', () => { hideModal(); window.CPXOpenSablon(deal); });
-			tb.querySelector('[data-btfile]').addEventListener('change', async e => {
-				const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-				if (f.type !== 'image/png') { msg('Csak PNG tölthető fel (átlátszó fotóablakokkal).', true); return; }
+			const upPng = async (f, name) => {
+				if (f.type && f.type !== 'image/png') { msg('Csak PNG tölthető fel (átlátszó fotóablakokkal).', true); return; }
 				if (f.size > 15 * 1048576) { msg('Túl nagy fájl (legfeljebb 15 MB).', true); return; }
 				msg('Ellenőrzés…');
 				const url = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || '')); fr.onerror = () => res(''); fr.readAsDataURL(f); });
@@ -228,9 +232,18 @@
 				const x2 = c.getContext('2d'); x2.drawImage(img, 0, 0, c.width, c.height); const px = x2.getImageData(0, 0, c.width, c.height).data; let tr = 0; for (let i = 3; i < px.length; i += 4) { if (px[i] < 20) tr++; }
 				if (tr / (px.length / 4) < 0.03) { msg('Ebben a PNG-ben nincs átlátszó fotóablak – a gép nem tudná, hova kerüljön a fotó. A Sablonkészítőben „Mentés a szelfigéphez” gombbal ilyet kapsz.', true); return; }
 				msg('Feltöltés…');
-				try { await post('cp_booth_tpl_save', { deal, png: url, name: f.name.replace(/\.png$/i, '') }); msg('✓ Feltöltve – a gép a következő fotózásnál ezt használja.'); tplDraw(); }
+				try { await post('cp_booth_tpl_save', { deal, png: url.replace(/^data:[^;,]*/, 'data:image/png'), name: name.replace(/\.png$/i, '') }); msg('✓ Feltöltve – a gép a következő fotózásnál ezt használja.'); tplDraw(); }
 				catch (er) { msg(er.message, true); }
-			});
+			};
+			tb.querySelector('[data-btfile]').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) upPng(f, f.name); });
+			/* 12-10: a deal fájljai közül (levélmelléklet vagy feltöltött PNG) is választható */
+			const pb = tb.querySelector('[data-btpick]'), pl = tb.querySelector('[data-btpl2]');
+			if (pb) pb.addEventListener('click', () => { pl.hidden = !pl.hidden; pb.setAttribute('aria-expanded', String(!pl.hidden)); });
+			tb.querySelectorAll('[data-btpf]').forEach(b => b.addEventListener('click', async () => {
+				const f = dpng[Number(b.dataset.btpf)]; msg('Letöltés…');
+				try { const r = await fetch(f.u, { credentials: 'same-origin' }); if (!r.ok) throw new Error('A fájl nem tölthető le (' + r.status + ').'); const bl = await r.blob(); if (!/png/i.test(bl.type) && !/\.png$/i.test(f.n)) throw new Error('Ez nem PNG fájl.'); await upPng(bl, f.n); }
+				catch (er) { msg(er.message, true); }
+			}));
 			const db = tb.querySelector('[data-btdel]'); if (db) db.addEventListener('click', async () => { if (!window.confirm('Törlöd a szelfigép sablonját ennél a rendezvénynél? A gép utána az alap kerettel fotóz (vagy az ügyfélportálon mentett sablonnal, ha van).')) return; try { await post('cp_booth_tpl_save', { deal, del: 1 }); tplDraw(); } catch (er) { msg(er.message, true); } });
 		};
 		tplDraw();

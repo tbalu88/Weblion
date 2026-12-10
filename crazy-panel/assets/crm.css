@@ -1056,3 +1056,9 @@ body.gmp-on{overflow:hidden}
   .d3-acts .d3-ab.pri{order:-2}.d3-acts .d3-ab[data-todo]{order:-1}
   .d3-acts .d3-ab span{max-width:100%;white-space:nowrap}
 }
+/* 12-10: sablon választása a deal fájljaiból */
+.bt-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:6px 0 4px}
+.bt-pick button{display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid #E7E2DA;border-radius:10px;background:#fff;cursor:pointer;text-align:left;min-width:0}
+.bt-pick button:hover,.bt-pick button:focus-visible{border-color:#E8894A}
+.bt-pick img{width:100%;aspect-ratio:2/3;object-fit:contain;border-radius:6px;background:repeating-conic-gradient(#EEE9E1 0 25%,#fff 0 50%) 0 0/14px 14px}
+.bt-pick span{font-size:11.5px;color:#5B6275;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
