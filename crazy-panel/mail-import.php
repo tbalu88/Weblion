@@ -40,6 +40,12 @@ function cp_imp_open($folder = '') {
 	if ($pw === '') { return new WP_Error('nopw', 'Nincs megadva a postafiók jelszava.'); }
 	$mb = @imap_open(cp_imp_ref() . $folder, $o['user'], $pw, OP_READONLY, 1, array('DISABLE_AUTHENTICATOR' => 'GSSAPI'));
 	$errs = imap_errors(); imap_alerts();
+	/* 12-10: a levelezőszerver néha bejelentkezés közben bontja a kapcsolatot ([CLOSED] … broken) – egyszer újrapróbáljuk */
+	if (!$mb && preg_match('/CLOSED|broken|timed? ?out|reset/i', implode(' ', (array) $errs))) {
+		usleep(800000);
+		$mb = @imap_open(cp_imp_ref() . $folder, $o['user'], $pw, OP_READONLY, 1, array('DISABLE_AUTHENTICATOR' => 'GSSAPI'));
+		$errs = imap_errors(); imap_alerts();
+	}
 	if (!$mb) { return new WP_Error('login', 'Nem sikerült csatlakozni: ' . mb_substr(implode(' · ', (array) $errs), 0, 200)); }
 	return $mb;
 }
