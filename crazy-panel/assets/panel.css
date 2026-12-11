@@ -824,3 +824,7 @@ html[data-theme="dark"] .cpx-top img,html[data-theme="dark"] .cpx-top [style*="b
 /* 2026-12-04: mobilon nyitott adatlapnál a háttéroldal nem görög (iOS-en az ujj a mögötte lévő oldalt vitte – a csúszka mozgott, a tartalom nem) */
 html:has(#cpx-modal:not([hidden])),body:has(#cpx-modal:not([hidden])){overflow:hidden}
 .cpx-sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+
+/* 12-11: mobilon (iOS) a naptár napcsempéi a megnyitott nap-lap fölé rajzolódtak – a lap saját rétegen, magasabb z-indexszel; érintős eszközön nincs „hover” emelés */
+.cpx-modal{transform:translateZ(0)}
+@media (hover:none){.cpx-cal.v2 .cpx-day:hover,.cpx-cal .cpx-day:hover{transform:none}}
