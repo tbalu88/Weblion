@@ -1042,6 +1042,13 @@
     box.innerHTML = '<span>A rendezvény sablonjai – kattints, melyik legyen aktív:</span>' + it.map(x => '<button type="button" class="st-slot' + (x.n === S.sbAct ? ' on' : '') + '" data-act="tslot" data-tslot="' + x.n + '" aria-pressed="' + (x.n === S.sbAct) + '">' + (x.loc && x.loc.png ? '<img alt="" src="' + x.loc.png + '">' : '<i>panel sablonja</i>') + '<b>' + x.n + '. sablon' + (x.n === S.sbAct ? ' · aktív' : '') + '</b></button>' + (x.n > 1 ? '<button type="button" class="st-slotx" data-act="tslotx" data-tslotx="' + x.n + '" title="' + x.n + '. sablon törlése" aria-label="' + x.n + '. sablon törlése">×</button>' : '')).join('');
   }
   const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('A szerkesztő része nem tölthető be (' + src + ').')); document.head.appendChild(s); });
+  /* 12-11: ha a panelben / portálon a gépen szerkesztettnél újabb sablont mentettek, a gép átáll rá (két fotózás között) */
+  async function tplNewer(tat) {
+    const e = S.cfg.event; if (!e || !e.deal || S.busy || S.scr !== 'start') return;
+    const loc = await kvGet(sbKey()).catch(() => null); if (!loc || !loc.png || !loc.at || tat * 1000 <= loc.at) return;
+    await kvSet(sbKey(), undefined); await loadTemplate(); tplInfo(); modeInfo(); const rb = $('[data-sbreset]'); if (rb) rb.hidden = true;
+    B.log('sablon: a panelben újabbat mentettek – a gépen szerkesztett helyett az töltődött be'); note('Új sablon érkezett a panelből – betöltve');
+  }
   function sbInfo(loc) { const ev = S.cfg.event || {}; $('[data-sbinfo]').textContent = (ev.deal ? ev.title : 'Kézi rendezvény') + (loc && loc.png ? ' · a gépen mentett sablon van használatban' + (S.tpl ? ' (' + S.tpl.shots + ' fotó)' : '') : ' · mentés után a gép azonnal ezt használja'); }
   async function sbOffline() {
     await ensureEvent();
@@ -1768,7 +1775,7 @@
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
-    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   /* 12-11: percenként; ha a panelen épp nézik a Szelfigépek oldalt (válaszban fast=1), 8 mp-enként – így a távparancs 10 mp alatt átmegy */
   (function beatLoop() { setTimeout(async () => { try { await beat(); } catch (e) { /* */ } beatLoop(); }, S.beatFast && Date.now() < S.beatFast ? 8000 : 60000); })();

@@ -536,7 +536,9 @@ add_action('rest_api_init', function () {
 		/* 2026-11-28: távparancsok (csak a 0.20-as programnak – a régebbi nem tudná végrehajtani, ne vesszen el) */
 		$cmds = function_exists('cp_bdg_cmd_take') && version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') ? cp_bdg_cmd_take((string) $d['id']) : array();
 		$xr = get_option('cp_booth_xref', null);
-		return $cmds + array('fast' => get_transient('cp_bdg_hot') ? 1 : 0, 'aip' => $aipOut, 'xref' => is_array($xr) ? array('y' => (int) $xr['y'], 'rg' => (float) $xr['rg'], 'bg' => (float) $xr['bg'], 'at' => (int) $xr['at']) : null, 'ok' => true, 'cfg' => $c ? $c['cfg'] : null, 'at' => $c ? (int) $c['at'] : 0, 'diag' => isset(cp_bdg_req_all()[(string) $d['id']]) ? 1 : 0, 'upd' => function_exists('cp_bdg_upd_beat') && cp_bdg_upd_beat((string) $d['id'], $b['ver'], mb_substr(sanitize_text_field((string) ($j['upd_res'] ?? '')), 0, 160)) ? 1 : 0); /* v2.9.402 */ /* v2.9.388: a panel kérte a naplót */
+		/* 12-11: a panelben / portálon mentett sablon ideje – ha újabb a gépen szerkesztettnél, a gép átáll rá */
+		$tat = 0; if ($deal) { $bt0 = function_exists('cp_booth_tpl_get') ? cp_booth_tpl_get($deal) : null; if ($bt0) { $tat = (int) $bt0['at']; } $p0 = function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null; $a0 = $p0 ? cp_portal_answers($p0->id) : array(); if (!empty($a0['photo_template']['png'])) { $tat = max($tat, (int) ($a0['photo_template']['at'] ?? 0)); } }
+		return $cmds + array('tat' => $tat, 'fast' => get_transient('cp_bdg_hot') ? 1 : 0, 'aip' => $aipOut, 'xref' => is_array($xr) ? array('y' => (int) $xr['y'], 'rg' => (float) $xr['rg'], 'bg' => (float) $xr['bg'], 'at' => (int) $xr['at']) : null, 'ok' => true, 'cfg' => $c ? $c['cfg'] : null, 'at' => $c ? (int) $c['at'] : 0, 'diag' => isset(cp_bdg_req_all()[(string) $d['id']]) ? 1 : 0, 'upd' => function_exists('cp_bdg_upd_beat') && cp_bdg_upd_beat((string) $d['id'], $b['ver'], mb_substr(sanitize_text_field((string) ($j['upd_res'] ?? '')), 0, 160)) ? 1 : 0); /* v2.9.402 */ /* v2.9.388: a panel kérte a naplót */
 	}));
 });
 /* a deal statisztikája a galériából (5 percig tárolva) */
