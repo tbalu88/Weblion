@@ -130,7 +130,7 @@ add_action('rest_api_init', function () {
 		$note = mb_substr(trim(sanitize_text_field((string) ($j['note'] ?? ''))), 0, 300);
 		$ev = is_array($j['event'] ?? null) ? mb_substr(sanitize_text_field((string) ($j['event']['title'] ?? '')), 0, 120) : '';
 		$txt = '🆘 ' . $d['name'] . ': a kezelő segítséget kér' . ($ev !== '' ? ' – ' . $ev : '') . ($note !== '' ? ' · „' . $note . '”' : '') . ' · Chrome Távoli asztal: „' . $d['name'] . '”' . (($crd = mb_substr(sanitize_text_field((string) ($j['crd'] ?? '')), 0, 60)) !== '' ? ' (' . $crd . ')' : '') . ' → ' . cp_bn_crd_link((string) $d['id'], (string) ($j['hostId'] ?? ''));
-		if (function_exists('cp_bn_send')) { $dl = is_array($j['event'] ?? null) ? (int) ($j['event']['deal'] ?? 0) : 0; cp_bn_send('booth_help', $txt, $dl ? 'deals:' . $dl : 'szelfigepek', 'Crazy Booth', true); }
+		if (function_exists('cp_bn_send')) { $dl = is_array($j['event'] ?? null) ? (int) ($j['event']['deal'] ?? 0) : 0; if ($dl && function_exists('cp_booth_gal_url') && ($gal = (string) cp_booth_gal_url($dl)) !== '') { $txt .= ' · Galéria: ' . $gal; } cp_bn_send('booth_help', $txt, $dl ? 'deals:' . $dl : 'szelfigepek', 'Crazy Booth', true); }
 		if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_help', 'Segítségkérés a gépről', 'booth:' . $d['id'], $note); }
 		return array('ok' => true);
 	}));
@@ -157,7 +157,8 @@ add_action('rest_api_init', function () {
 		$txt = mb_substr(sanitize_text_field((string) ($j['txt'] ?? '')), 0, 300);
 		$ev = is_array($j['event'] ?? null) ? mb_substr(sanitize_text_field((string) ($j['event']['title'] ?? '')), 0, 120) : '';
 		$dl = is_array($j['event'] ?? null) ? (int) ($j['event']['deal'] ?? 0) : 0;
-		$msg = '📷 ' . $d['name'] . ($ev !== '' ? ' – ' . $ev : '') . ': ' . $txt . (empty($j['auto']) ? ' (automatikus korrekció kikapcsolva)' : '') . ' → ' . cp_bn_crd_link((string) $d['id'], '');
+		$gal = $dl && function_exists('cp_booth_gal_url') ? (string) cp_booth_gal_url($dl) : '';
+		$msg = '📷 ' . $d['name'] . ($ev !== '' ? ' – ' . $ev : '') . ': ' . $txt . (empty($j['auto']) ? ' (automatikus korrekció kikapcsolva)' : '') . ($gal !== '' ? ' · Galéria: ' . $gal : '') . ' · Távoli asztal: ' . cp_bn_crd_link((string) $d['id'], '');
 		if (function_exists('cp_bn_send')) { cp_bn_send('booth_expo', $msg, $dl ? 'deals:' . $dl : 'szelfigepek', 'Crazy Booth', true); }
 		if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_expo', 'Expozíció-őr: ' . $kind, 'booth:' . $d['id'], $txt); }
 		return array('ok' => true);
