@@ -62,7 +62,7 @@
     const draw = i => {
       if (!tpl) { g.drawImage(list[i], 0, 0); overlay(g, w, h, opt.text, opt.sub); return; }
       g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
-      { const p = (tpl.pad || 1) + 2; tpl.holes.forEach(r => coverDraw(g, list[i], (r[0] - p) * kt, (r[1] - p) * kt, (r[2] + 2 * p) * kt, (r[3] + 2 * p) * kt)); }
+      { const p = (tpl.pad || 1) + Math.max(12, Math.round(Math.max(tpl.img.naturalWidth || 0, tpl.img.naturalHeight || 0) * 0.008)); tpl.holes.forEach(r => coverDraw(g, list[i], (r[0] - p) * kt, (r[1] - p) * kt, (r[2] + 2 * p) * kt, (r[3] + 2 * p) * kt)); }
       g.drawImage(tpl.img, 0, 0, w, h);
     };
     draw(seq[0]); rec.start(); if (mu) mu.start();

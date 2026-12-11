@@ -59,7 +59,7 @@
     if (opts.tpl) {
       const t = opts.tpl; cv.width = t.img.naturalWidth; cv.height = t.img.naturalHeight;
       g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
-      const p = (t.pad || 1) + 2; t.holes.forEach((r, i) => { const s = shots[t.map[i] % shots.length]; if (s) cover(g, s, r[0] - p, r[1] - p, r[2] + 2 * p, r[3] + 2 * p); });   /* 12-04: a keresés k-szoros kicsinyítésen fut → a fotó k+2 pixellel a sablon alá nyúlik, hogy ne maradjon fehér csík */
+      const p = (t.pad || 1) + Math.max(12, Math.round(Math.max(cv.width, cv.height) * 0.008)); /* 12-11: bőven a keret alá (kb. 15 px 1800-as lapon) – ne maradjon fehér csík */ t.holes.forEach((r, i) => { const s = shots[t.map[i] % shots.length]; if (s) cover(g, s, r[0] - p, r[1] - p, r[2] + 2 * p, r[3] + 2 * p); });   /* 12-04: a keresés k-szoros kicsinyítésen fut → a fotó k+2 pixellel a sablon alá nyúlik, hogy ne maradjon fehér csík */
       g.drawImage(t.img, 0, 0);
       return cv;
     }
