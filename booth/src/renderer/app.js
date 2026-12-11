@@ -422,14 +422,22 @@
   async function expoIso(ratio) {
     if (WEB() || !B.camProps || !B.camSet) return '';
     const P = await call(B.camProps), iso = P && P.iso; if (!iso || !iso.list || !iso.list.length) return '';
-    const cur = parseFloat(iso.cur); if (!(cur > 0)) return ''; XG.iso = cur;
+    const curS = photoIsoCur(P), cur = parseFloat(curS); if (!(cur > 0)) return ''; XG.iso = cur;
     const base = parseFloat((U().camProps || {}).iso) || cur, lo = 50, hi = Math.min(Math.max(base * 4, 400), 1600); /* 12-11: 1600 fölé nem – onnan a vaku kell; lefelé nincs határ (kiégett kép) */
     const want = Math.max(lo, Math.min(hi, cur * ratio));
     const L = iso.list.map(v => [v, parseFloat(v)]).filter(x => x[1] > 0).sort((a, b) => Math.abs(Math.log(a[1] / want)) - Math.abs(Math.log(b[1] / want)));
     if (!L.length || L[0][1] === cur) return '';
-    const was = String(iso.cur); await call(B.camSet, 'iso', L[0][0]); XG.fixes++; XG.iso = L[0][1];
+    const was = curS; await photoIsoSet(L[0][0]); XG.fixes++; XG.iso = L[0][1];
     B.log('expozíció-őr: ISO ' + was + ' → ' + L[0][0] + ' (automatikus korrekció)');
     return 'ISO ' + was + ' → ' + L[0][0];
+  }
+  /* 12-11: a FOTÓ ISO-ja – ha épp az élőkép-beállítás van a gépen (visszaszámlálás, ☀ panel Élőkép fül), a félretett fotóérték számít;
+     állításkor azt írjuk át (exponálás előtt az áll vissza), az élőkép-beállításhoz nem nyúlunk. Mentés: U().camProps.iso */
+  function photoIsoCur(P) { return S.lvAltOn && S.lvSaved && S.lvSaved.iso ? String(S.lvSaved.iso) : String((P && P.iso && P.iso.cur) || ''); }
+  async function photoIsoSet(v) {
+    if (S.lvAltOn && S.lvSaved && S.lvSaved.iso) { S.lvSaved.iso = v; lsSet('cb_lvsaved', S.lvSaved); }
+    else await call(B.camSet, 'iso', v);
+    S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { camProps: Object.assign({}, U().camProps || {}, { iso: v }) }) }));
   }
   /* 12-11: kézi expozíció a panelből (harmad fényérték): DSLR-nél az ISO-t lépteti és elmenti, webkamerán a kép világosságát tolja el */
   async function expoManual(st) {
@@ -441,14 +449,13 @@
     }
     if (!B.camProps || !B.camSet) return;
     const P = await call(B.camProps), iso = P && P.iso; if (!iso || !iso.list || !iso.list.length) { B.log('kézi expozíció: az ISO nem állítható'); return; }
-    const cur = parseFloat(iso.cur); if (!(cur > 0)) return;
+    const curS = photoIsoCur(P), cur = parseFloat(curS); if (!(cur > 0)) return;
     const want = cur * Math.pow(2, st / 3), L = iso.list.map(v => [v, parseFloat(v)]).filter(x => x[1] > 0);
     let pick = L.slice().sort((a, b) => Math.abs(Math.log(a[1] / want)) - Math.abs(Math.log(b[1] / want)))[0];
     if (pick && pick[1] === cur) { const i = L.findIndex(x => x[1] === cur), j = Math.max(0, Math.min(L.length - 1, i + Math.sign(st))); pick = L[j]; }   /* ha a lista csak egész lépéses, legalább egyet lép */
-    if (!pick || pick[1] === cur) { B.log('kézi expozíció: az ISO a határon van (' + iso.cur + ')'); return; }
-    await call(B.camSet, 'iso', pick[0]); XG.iso = pick[1];
-    S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { camProps: Object.assign({}, U().camProps || {}, { iso: pick[0] }) }) }));
-    B.log('a panel kérte: expozíció ' + (st > 0 ? '+' : '') + st + '/3 → ISO ' + iso.cur + ' → ' + pick[0]);
+    if (!pick || pick[1] === cur) { B.log('kézi expozíció: az ISO a határon van (' + curS + ')'); return; }
+    await photoIsoSet(pick[0]); XG.iso = pick[1];
+    B.log('a panel kérte: expozíció ' + (st > 0 ? '+' : '') + st + '/3 → fotó ISO ' + curS + ' → ' + pick[0] + (S.lvAltOn ? ' (az élőkép-beállítás közben, exponáláskor lép életbe)' : ''));
   }
   /* szín- (kr, kb szorzó) és tónuskorrekció (gamma) egy menetben, táblázattal */
   function wbFix(img, kr, kb, gm, gain) {
