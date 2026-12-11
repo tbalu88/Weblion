@@ -447,9 +447,9 @@
       expoReport('expo', note, st, refY); XG.y = [];
       if (S.scr === 'start') warnings();
     } else if (!bad && XG.y.every(x => !x)) S.expoWarn = '';
-    /* 12-11: webkamerás gépen nincs ISO – ott a képet magát igazítjuk a referenciához (gamma 0,6–1,6, csak 10%-nál nagyobb eltérésnél) */
+    /* 12-11: webkamerás gépen nincs ISO – ott a képet magát igazítjuk a referenciához (gamma 0,45–1,6, csak 10%-nál nagyobb eltérésnél; 12-11: 0,6 kevés volt) */
     let gm = 1;
-    if (expoAuto() && WEB() && Math.abs(dev) > 0.10 && st.y > 8 && st.y < 247) gm = Math.max(0.6, Math.min(1.6, Math.log(refY / 255) / Math.log(st.y / 255)));
+    if (expoAuto() && WEB() && Math.abs(dev) > 0.10 && st.y > 8 && st.y < 247) gm = Math.max(0.45, Math.min(1.6, Math.log(refY / 255) / Math.log(st.y / 255)));
     let kr = 1, kb = 1;
     /* fehéregyensúly – csak elmentett referenciával (a háttér színe rendezvényenként más) */
     if (ref && ref.rg > 0 && ref.bg > 0) {
