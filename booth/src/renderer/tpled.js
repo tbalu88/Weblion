@@ -269,7 +269,9 @@
       const d = D(); if (!window.BoothCompose || d.layers.some(l => l.type === 'photo')) return 0;
       let h; try { h = window.BoothCompose.holes(im); } catch (e) { return 0; }
       if (!h || !h.holes.length || h.holes.length > 12) return 0;
-      const L = h.holes.map((r, i) => { const n = (h.map[i] % 4) + 1; return { id: uid(), type: 'photo', n, name: 'Fotó ' + n + (i >= h.shots ? ' (másolat)' : ''), x: Math.round(x0 + r[0] * s), y: Math.round(y0 + r[1] * s), w: Math.round(r[2] * s), h: Math.round(r[3] * s), rot: 0, vis: 1, lock: 0, r: 0, sw: 0, sc: '#FFFFFF' }; });
+      /* 12-11: a felismerés k-szoros kicsinyítésen fut (pár px-lel kisebb ablak) → a fotóablak (a kép alatt) körben pad + 2 px-lel nagyobb, különben a lap fehér alapja csíkként a sablonba ég */
+      const e = (h.pad || 1) + 2;
+      const L = h.holes.map((r, i) => { const n = (h.map[i] % 4) + 1; return { id: uid(), type: 'photo', n, name: 'Fotó ' + n + (i >= h.shots ? ' (másolat)' : ''), x: Math.round(x0 + (r[0] - e) * s), y: Math.round(y0 + (r[1] - e) * s), w: Math.round((r[2] + 2 * e) * s), h: Math.round((r[3] + 2 * e) * s), rot: 0, vis: 1, lock: 0, r: 0, sw: 0, sc: '#FFFFFF' }; });
       d.layers.unshift(...L); return L.length;
     }
     async function save() {
