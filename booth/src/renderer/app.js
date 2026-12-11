@@ -12,7 +12,8 @@
     if (s === 'start' && isStation()) { s = 'station'; $('[data-stev]').textContent = (S.cfg.event && S.cfg.event.title) || 'nincs rendezvény'; clearTimeout(S.stT); setTimeout(stationLoop, 50); }
     if (S.scr === 'review' && s !== 'review' && s !== 'live' && S.pending) commit();
     document.body.classList.toggle('ctltop', !!(S.cfg && S.cfg.ui && S.cfg.ui.ctlTop));   /* 12-04: földig érő kijelző – a gombok felül */
-    document.querySelectorAll('.scr').forEach(x => x.classList.toggle('on', x.dataset.s === s)); S.scr = s; if (s === 'start' && S.uiNew) uiSwap();
+    document.querySelectorAll('.scr').forEach(x => x.classList.toggle('on', x.dataset.s === s)); const was = S.scr; S.scr = s; if (s === 'start' && S.uiNew) uiSwap();
+    if (s === 'start' && was !== 'start' && typeof warnings === 'function') setTimeout(() => { if (S.scr === 'start') warnings().catch(() => {}); }, 400); /* 12-11: a figyelmeztetések mindig frissek, amikor a kezdőképernyő megjelenik */
   }
   /* online felület: ha új változat jött, a kezdőképernyőn (tétlenül) töltjük újra */
   /* 2026-11-28: rendezvény alatt (az utolsó fotó óta 2 órán belül) nem cseréljük a felületet – a letöltött új változat
@@ -441,7 +442,11 @@
   async function expoGuard(img) {
     /* 12-11: a referencia központi (panel → Szelfigépek → Expozíció-referencia), a gép a jelentkezéskor kapja */
     const st = imgStats(img), ref = S.xref !== undefined ? S.xref : lsGet('cb_xref', null), refY = ref && ref.y > 0 ? ref.y : 125;
-    const dev = st.y / refY - 1, bad = Math.abs(dev) > 0.25 ? Math.sign(dev) : 0;
+    const dev = st.y / refY - 1;
+    /* 12-11: webkamerás gépen a javított kép számít – ha a javítás rendbe hozza, nincs figyelmeztetés (és a régi eltűnik) */
+    let gm = 1;
+    if (expoAuto() && WEB() && Math.abs(dev) > 0.10 && st.y > 8 && st.y < 247) gm = Math.max(0.45, Math.min(1.6, Math.log(refY / 255) / Math.log(st.y / 255)));
+    const yEff = gm !== 1 ? 255 * Math.pow(st.y / 255, gm) : st.y, devE = yEff / refY - 1, bad = Math.abs(devE) > 0.25 ? Math.sign(devE) : 0;
     XG.y.push(bad); if (XG.y.length > 2) XG.y.shift();
     let note = '';
     if (XG.y.length === 2 && XG.y[0] && XG.y[0] === XG.y[1]) {
@@ -454,21 +459,20 @@
       S.expoWarn = note; B.log('expozíció-őr: ' + note + ' · fényesség ' + st.y + ' / ref ' + refY);
       expoReport('expo', note, st, refY); XG.y = [];
       if (S.scr === 'start') warnings();
-    } else if (!bad && XG.y.every(x => !x)) S.expoWarn = '';
-    /* 12-11: webkamerás gépen nincs ISO – ott a képet magát igazítjuk a referenciához (gamma 0,45–1,6, csak 10%-nál nagyobb eltérésnél; 12-11: 0,6 kevés volt) */
-    let gm = 1;
-    if (expoAuto() && WEB() && Math.abs(dev) > 0.10 && st.y > 8 && st.y < 247) gm = Math.max(0.45, Math.min(1.6, Math.log(refY / 255) / Math.log(st.y / 255)));
+    } else if (!bad && XG.y.every(x => !x) && S.expoWarn) { S.expoWarn = ''; B.log('expozíció-őr: rendben, a figyelmeztetés megszűnt'); }
+    /* webkamerás gépen nincs ISO – a képet magát igazítjuk (gm fent: gamma 0,45–1,6, csak 10%-nál nagyobb eltérésnél) */
     let kr = 1, kb = 1;
     /* fehéregyensúly – csak elmentett referenciával (a háttér színe rendezvényenként más) */
     if (ref && ref.rg > 0 && ref.bg > 0) {
-      const dr = st.rg / ref.rg - 1, db = st.bg / ref.bg - 1, cbad = Math.max(Math.abs(dr), Math.abs(db)) > 0.15;
+      const dr = st.rg / ref.rg - 1, db = st.bg / ref.bg - 1;
+      if (expoAuto() && Math.max(Math.abs(dr), Math.abs(db)) > 0.08) { kr = Math.max(0.8, Math.min(1.25, ref.rg / st.rg)); kb = Math.max(0.8, Math.min(1.25, ref.bg / st.bg)); }
+      const cbad = Math.max(Math.abs(st.rg * kr / ref.rg - 1), Math.abs(st.bg * kb / ref.bg - 1)) > 0.15;   /* a javítás után maradt eltérés számít */
       XG.c.push(cbad ? 1 : 0); if (XG.c.length > 2) XG.c.shift();
       if (XG.c.length === 2 && XG.c[0] && XG.c[1]) {
         const w = 'A képek színe eltér a referenciától (' + (dr > db ? 'pirosas / sárgás' : 'kékes') + ')' + (expoAuto() ? ' – a program a képeken automatikusan javítja' : ' – kezelő: ☀ Kamera panel, fehéregyensúly');
         S.wbWarn = w; B.log('fehéregyensúly-őr: ' + w + ' · R/G ' + st.rg + ' (ref ' + ref.rg + '), B/G ' + st.bg + ' (ref ' + ref.bg + ')'); expoReport('wb', w, st, refY); XG.c = [];
         if (S.scr === 'start') warnings();
-      } else if (!cbad && XG.c.every(x => !x)) S.wbWarn = '';
-      if (expoAuto() && Math.max(Math.abs(dr), Math.abs(db)) > 0.08) { kr = Math.max(0.8, Math.min(1.25, ref.rg / st.rg)); kb = Math.max(0.8, Math.min(1.25, ref.bg / st.bg)); }
+      } else if (!cbad && XG.c.every(x => !x) && S.wbWarn) { S.wbWarn = ''; B.log('fehéregyensúly-őr: rendben, a figyelmeztetés megszűnt'); }
     }
     if (gm !== 1 || kr !== 1 || kb !== 1) { if (gm !== 1) B.log('expozíció-őr: tónuskorrekció a képen (fényesség ' + st.y + ' → kb. ' + refY + ')'); return wbFix(img, kr, kb, gm); }
     return img;
@@ -1119,11 +1123,7 @@
     if (S.expoWarn) L.push([S.expoWarn, '']); if (S.wbWarn) L.push([S.wbWarn, '']);
     S.warnL = L.map(x => x[0]);
     diagProblems('kezdőképernyő', L.filter(x => !x[1]).map(x => x[0]));
-    const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ /* 12-11: a figyelmeztetés bezárható (×) – amíg ugyanaz a hiba áll, rejtve marad; ha megszűnik, majd újra előjön, megint látszik */
-    S.warnHide = S.warnHide || new Set(); { const cur = new Set(L.map(x => x[0])); [...S.warnHide].forEach(t => { if (!cur.has(t)) S.warnHide.delete(t); }); }
-    const LV = L.filter(x => !S.warnHide.has(x[0]));
-    w.innerHTML = LV.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '<button type="button" class="warn-x" data-warnx="' + esc(x[0]) + '" aria-label="Figyelmeztetés bezárása">×</button></span>').join(''); w.hidden = !LV.length;
-    w.querySelectorAll('[data-warnx]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); S.warnHide.add(b.dataset.warnx); b.closest('span').remove(); w.hidden = !w.querySelector('span'); B.log('figyelmeztetés bezárva: ' + b.dataset.warnx.slice(0, 80)); }));
+    const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ w.innerHTML = L.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '</span>').join(''); w.hidden = !L.length;
   }
   setInterval(() => { if (S.scr === 'start') warnings(); }, 20000);
   window.addEventListener('online', warnings); window.addEventListener('offline', warnings);
