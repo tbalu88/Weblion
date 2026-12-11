@@ -454,7 +454,7 @@
     let pick = L.slice().sort((a, b) => Math.abs(Math.log(a[1] / want)) - Math.abs(Math.log(b[1] / want)))[0];
     if (pick && pick[1] === cur) { const i = L.findIndex(x => x[1] === cur), j = Math.max(0, Math.min(L.length - 1, i + Math.sign(st))); pick = L[j]; }   /* ha a lista csak egész lépéses, legalább egyet lép */
     if (!pick || pick[1] === cur) { B.log('kézi expozíció: az ISO a határon van (' + curS + ')'); return; }
-    await photoIsoSet(pick[0]); XG.iso = pick[1];
+    await photoIsoSet(pick[0]); XG.iso = pick[1]; XG.manUntil = Date.now() + 30 * 60000; XG.y = [];   /* 12-11: a kézi állítás után 30 percig nincs automatikus ISO-korrekció */
     B.log('a panel kérte: expozíció ' + (st > 0 ? '+' : '') + st + '/3 → fotó ISO ' + curS + ' → ' + pick[0] + (S.lvAltOn ? ' (az élőkép-beállítás közben, exponáláskor lép életbe)' : ''));
   }
   /* szín- (kr, kb szorzó) és tónuskorrekció (gamma) egy menetben, táblázattal */
@@ -481,11 +481,12 @@
       const dark = bad < 0, pct = Math.round(Math.abs(dev) * 100);
       /* kiégett képnél az átlag alábecsüli a túlexponálást: erősebb kitevő + kiégett arányában további lépés */
       const ratio = dark ? Math.pow(refY / Math.max(1, st.y), 2.2) : Math.max(1 / 16, Math.pow(refY / Math.max(1, st.y), 3) * Math.pow(2, -Math.min(1.5, st.hot / 20)));
-      let fix = ''; if (expoAuto() && !WEB()) { try { fix = await expoIso(ratio); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
+      const manual = Date.now() < (XG.manUntil || 0);
+      let fix = ''; if (expoAuto() && !WEB() && !manual) { try { fix = await expoIso(ratio); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
       if (expoAuto() && WEB()) fix = 'a képek világosságát a program igazítja';
       /* 12-11: ha az ISO már elérte az 1600-at, és a kép még mindig sötét: a vaku fényerejét kell emelni */
       const isoTop = dark && !fix && XG.iso >= 1600;
-      note = 'A képek ' + (dark ? 'túl sötétek' : 'túl világosak') + ' (' + pct + '%-kal a referencia ' + (dark ? 'alatt' : 'felett') + ')' + (isoTop ? ' – az ISO már ' + XG.iso + ': emeld a vaku fényerejét!' : fix ? ' – automatikusan javítva: ' + fix : ' – kezelő: ☀ Kamera panel, ' + (dark ? 'emeld az ISO-t / nézd meg a vakut' : 'csökkentsd az ISO-t'));
+      note = 'A képek ' + (dark ? 'túl sötétek' : 'túl világosak') + ' (' + pct + '%-kal a referencia ' + (dark ? 'alatt' : 'felett') + ')' + (manual ? ' – kézi beállítás van (a panelből), az automatika ' + Math.ceil((XG.manUntil - Date.now()) / 60000) + ' percig nem állít' : isoTop ? ' – az ISO már ' + XG.iso + ': emeld a vaku fényerejét!' : fix ? ' – automatikusan javítva: ' + fix : ' – kezelő: ☀ Kamera panel, ' + (dark ? 'emeld az ISO-t / nézd meg a vakut' : 'csökkentsd az ISO-t'));
       S.expoWarn = note; B.log('expozíció-őr: ' + note + ' · fényesség ' + st.y + ' / ref ' + refY + ' · kiégett ' + st.hot + '%');
       expoReport('expo', note, st, refY); XG.y = [];
       if (S.scr === 'start') warnings();
@@ -1764,7 +1765,7 @@
     dnpPoll().catch(() => {});
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
-      xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
+      xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
     try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   setInterval(beat, 60000); setTimeout(beat, 6000);
