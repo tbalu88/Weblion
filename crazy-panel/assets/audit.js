@@ -215,6 +215,8 @@
 		if (C.au.adm) { gKeys(main.querySelector('[data-gkeys]')); gXref(main.querySelector('[data-gxref]')); }
 		clearInterval(G.t); G.t = setInterval(() => { if (!main.isConnected || S.mode !== 'gep') { clearInterval(G.t); return; } if (!document.hidden && !(window.CPXIdle && window.CPXIdle())) gLoad(true); }, 60000);
 	}
+	/* 12-11: kézi expozíció után 10 mp-enként frissít (legfeljebb 2 percig), hogy látszódjon, mikor vette át a gép */
+	function gEvWatch() { clearInterval(G.evW); let n = 0; G.evW = setInterval(() => { n++; if (n > 12 || S.mode !== 'gep') { clearInterval(G.evW); return; } gLoad(true); }, 10000); }
 	/* 12-11: központi expozíció-referencia – egy jó szelfigépes fotó feltöltése; a böngésző méri (a középső rész fényessége, R/G, B/G), minden gép ehhez hasonlít */
 	function xrStats(img) {
 		const W = 160, H = Math.max(1, Math.round(160 * img.naturalHeight / Math.max(1, img.naturalWidth))), c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -368,7 +370,7 @@
 		/* 12-11: kézi expozíció ⅓ lépésben – a gép a következő jelentkezéskor (≤1 perc) állítja: DSLR-nél az ISO-t, webkamerán a kép világosságát */
 		tiles.querySelectorAll('[data-gev]').forEach(b => b.addEventListener('click', async () => {
 			const [dev, cmd] = b.dataset.gev.split('|'); b.disabled = true;
-			try { await post('cp_bdg_cmd', { dev, cmd }); gLoad(true); } catch (e) { window.alert(e.message); } finally { b.disabled = false; }
+			try { await post('cp_bdg_cmd', { dev, cmd }); gLoad(true); gEvWatch(); } catch (e) { window.alert(e.message); } finally { b.disabled = false; }
 		}));
 		tiles.querySelectorAll('[data-gcmd]').forEach(b => b.addEventListener('click', async () => {
 			const [dev, cmd] = b.dataset.gcmd.split('|');
