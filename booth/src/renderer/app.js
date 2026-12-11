@@ -405,7 +405,8 @@
     }
     return { y: Math.round(ys / Math.max(1, yn)), hot: Math.round(hot * 100 / Math.max(1, yn)), rg: cn ? +(R / Math.max(1, G)).toFixed(3) : 1, bg: cn ? +(Bb / Math.max(1, G)).toFixed(3) : 1 };
   }
-  const expoAuto = () => U().expoAuto !== false;
+  /* 12-11 17:25: élesben rossz irányba állított (más háttér / fény, mint a referenciáé) – az automatikus korrekció KIKAPCSOLVA, csak jelez */
+  const expoAuto = () => false;
   /* 12-11: a jobb alsó ☀ Kamera panelen is kapcsolható (ugyanaz a beállítás, mint a Kezelő → Kamera fülön) */
   document.addEventListener('change', async e => {
     if (!e.target.matches || !e.target.matches('[data-expoauto]')) return;
