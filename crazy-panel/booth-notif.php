@@ -157,6 +157,8 @@ add_action('rest_api_init', function () {
 		if (!$d) { return new WP_REST_Response(array('ok' => false, 'message' => 'A gépkulcs nem érvényes.'), 403); }
 		$j = json_decode((string) $r->get_body(), true); if (!is_array($j)) { $j = array(); }
 		$kind = ($j['kind'] ?? '') === 'wb' ? 'wb' : 'expo';
+		/* 12-11: régi UI-s gépek téves jelzései – színt nem jelzünk, sötétséget csak 60% fölött (mint az új UI) */
+		if ($kind === 'wb' || (preg_match('/(\d+)%-kal/u', (string) ($j['txt'] ?? ''), $pm) && (int) $pm[1] < 60)) { return array('ok' => true, 'note' => 'szünetel'); }
 		$tk = 'cp_bexpo_' . $kind . '_' . md5((string) $d['id']);
 		if (get_transient($tk)) { return array('ok' => true, 'note' => 'nemrég már jelzett'); }
 		set_transient($tk, 1, HOUR_IN_SECONDS);
