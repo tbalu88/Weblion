@@ -939,6 +939,20 @@
       await call(B.saveConfig, { event: S.cfg.event });
     }
   }
+  /* 12-11: lassú netnél a program 15 mp után feladja a (kb. 400 KB-os) sablon letöltését – ilyenkor 2 percig várunk rá, és megőrizzük */
+  async function tplSlow(deal, x0) {
+    const ck = 'tplslow_' + deal, key = String((S.cfg || {}).boothKey || '');
+    if (key && navigator.onLine) {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 120000);
+      try {
+        const r = await fetch('https://eventcrazy.hu/wp-json/crazy/v1/booth/template?deal=' + encodeURIComponent(deal), { headers: { 'X-Booth-Key': key }, signal: ctl.signal });
+        const j = await r.json();
+        if (r.ok && j && j.ok === true && 'template' in j) { B.log('sablon: lassú letöltés sikerült (' + Math.round(JSON.stringify(j).length / 1024) + ' KB)'); if (j.template && j.template.png) { await kvSet(ck, j.template).catch(() => {}); return j.template; } return null; }
+      } catch (x) { B.log('sablon: lassú letöltés sem sikerült – ' + x.message); } finally { clearTimeout(tm); }
+    }
+    const c = await kvGet(ck).catch(() => null); if (c && c.png) return Object.assign({}, c, { cached: true });
+    throw x0;
+  }
   /* 2026-11-27: a sablon betöltésének eredménye a naplóba is (a panel Szelfigépek nézetében látszik) */
   async function loadTemplate() {
     await loadTemplate0();
@@ -960,7 +974,7 @@
     const show0 = setTimeout(() => { if (!P) return; P.classList.remove('ok'); P.hidden = false; prog(); tick = setInterval(prog, 500); }, 700);
     const done = (msg) => { clearTimeout(show0); clearInterval(tick); if (!P) return; if (P.hidden && !msg) return; if (!msg) { P.hidden = true; return; } P.classList.add('ok'); PT.textContent = msg; P.hidden = false; clearTimeout(S.tplpT); S.tplpT = setTimeout(() => { P.hidden = true; }, 3500); };
     try {
-      const t = await call(B.template, e.deal);
+      let t; try { t = await call(B.template, e.deal); } catch (x) { t = await tplSlow(e.deal, x); }
       if (!t) { done(Date.now() - t0 > 700 ? 'Ehhez a rendezvényhez nincs sablon – alap keret' : ''); return; }
       done(Date.now() - t0 > 700 ? 'Sablon betöltve ✓' : '');
       S.tplName = (t.src === 'panel' ? 'panelből mentett' : 'ügyfélportálon mentett') + (t.name ? ': ' + t.name : '') + (t.cached ? ' (offline másolat)' : '');
