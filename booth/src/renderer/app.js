@@ -388,6 +388,75 @@
     } catch (e) { /* */ }
     return o;
   }
+  /* ---------- 12-11: expozíció- és fehéregyensúly-őr – az ELKÉSZÜLT képet méri (nem a gép beállításait).
+     Referencia: a Kamera panelen egy jó próbakép („Legyen ez a referencia”), különben a fényesség 125-ös célértéke.
+     2 egymás utáni, 25%-nál jobban eltérő kép → jelzés a kezdőképernyőn + értesítés a panelbe (óránként egyszer);
+     ha be van kapcsolva (alap: be), DSLR-nél ISO-korrekció (legfeljebb ±2 fényérték a mentetthez képest), a fehéregyensúlyt a képen javítja. */
+  const XG = { y: [], c: [], fixes: 0 };
+  function imgStats(img) {
+    const W = 160, H = Math.max(1, Math.round(160 * img.naturalHeight / Math.max(1, img.naturalWidth))), c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data;
+    let ys = 0, yn = 0, R = 0, G = 0, Bb = 0, cn = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      if (x > W * 0.2 && x < W * 0.8 && y > H * 0.15 && y < H * 0.85) { ys += l; yn++; }   /* a középső rész (az emberek) számít */
+      if (l > 30 && l < 230) { R += d[i]; G += d[i + 1]; Bb += d[i + 2]; cn++; }
+    }
+    return { y: Math.round(ys / Math.max(1, yn)), rg: cn ? +(R / Math.max(1, G)).toFixed(3) : 1, bg: cn ? +(Bb / Math.max(1, G)).toFixed(3) : 1 };
+  }
+  const expoAuto = () => U().expoAuto !== false;
+  function expoReport(kind, txt, st, ref) {
+    if (Date.now() - (XG['rep' + kind] || 0) < 3600e3) return; XG['rep' + kind] = Date.now();
+    const key = String((S.cfg || {}).boothKey || ''); if (!key) return;
+    fetch(DIAG_URL.replace(/\/diag$/, '/expo'), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Booth-Key': key }, body: JSON.stringify({ kind, txt, y: st.y, ref: ref, auto: expoAuto(), event: S.cfg.event ? { deal: S.cfg.event.deal || 0, title: S.cfg.event.title || '' } : null }) }).catch(() => {});
+  }
+  async function expoIso(ratio) {
+    if (WEB() || !B.camProps || !B.camSet) return '';
+    const P = await call(B.camProps), iso = P && P.iso; if (!iso || !iso.list || !iso.list.length) return '';
+    const cur = parseFloat(iso.cur); if (!(cur > 0)) return '';
+    const base = parseFloat((U().camProps || {}).iso) || cur, lo = base / 4, hi = Math.min(base * 4, 3200);
+    const want = Math.max(lo, Math.min(hi, cur * ratio));
+    const L = iso.list.map(v => [v, parseFloat(v)]).filter(x => x[1] > 0).sort((a, b) => Math.abs(Math.log(a[1] / want)) - Math.abs(Math.log(b[1] / want)));
+    if (!L.length || L[0][1] === cur) return '';
+    const was = String(iso.cur); await call(B.camSet, 'iso', L[0][0]); XG.fixes++;
+    B.log('expozíció-őr: ISO ' + was + ' → ' + L[0][0] + ' (automatikus korrekció)');
+    return 'ISO ' + was + ' → ' + L[0][0];
+  }
+  function wbFix(img, kr, kb) {
+    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+    const D = g.getImageData(0, 0, c.width, c.height), d = D.data;
+    for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 2] = Math.min(255, d[i + 2] * kb); }
+    g.putImageData(D, 0, 0); return loadImg(c.toDataURL('image/jpeg', 0.95));
+  }
+  async function expoGuard(img) {
+    const st = imgStats(img), ref = U().expoRef || null, refY = ref && ref.y > 0 ? ref.y : 125;
+    const dev = st.y / refY - 1, bad = Math.abs(dev) > 0.25 ? Math.sign(dev) : 0;
+    XG.y.push(bad); if (XG.y.length > 2) XG.y.shift();
+    let note = '';
+    if (XG.y.length === 2 && XG.y[0] && XG.y[0] === XG.y[1]) {
+      const dark = bad < 0, pct = Math.round(Math.abs(dev) * 100);
+      let fix = ''; if (expoAuto()) { try { fix = await expoIso(Math.pow(refY / Math.max(1, st.y), 2.2)); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
+      note = 'A képek ' + (dark ? 'túl sötétek' : 'túl világosak') + ' (' + pct + '%-kal a referencia ' + (dark ? 'alatt' : 'felett') + ')' + (fix ? ' – automatikusan javítva: ' + fix : ' – kezelő: ☀ Kamera panel, ' + (dark ? 'emeld az ISO-t / nézd meg a vakut' : 'csökkentsd az ISO-t'));
+      S.expoWarn = note; B.log('expozíció-őr: ' + note + ' · fényesség ' + st.y + ' / ref ' + refY);
+      expoReport('expo', note, st, refY); XG.y = [];
+      if (S.scr === 'start') warnings();
+    } else if (!bad && XG.y.every(x => !x)) S.expoWarn = '';
+    /* fehéregyensúly – csak elmentett referenciával (a háttér színe rendezvényenként más) */
+    if (ref && ref.rg > 0 && ref.bg > 0) {
+      const dr = st.rg / ref.rg - 1, db = st.bg / ref.bg - 1, cbad = Math.max(Math.abs(dr), Math.abs(db)) > 0.15;
+      XG.c.push(cbad ? 1 : 0); if (XG.c.length > 2) XG.c.shift();
+      if (XG.c.length === 2 && XG.c[0] && XG.c[1]) {
+        const w = 'A képek színe eltér a referenciától (' + (dr > db ? 'pirosas / sárgás' : 'kékes') + ')' + (expoAuto() ? ' – a program a képeken automatikusan javítja' : ' – kezelő: ☀ Kamera panel, fehéregyensúly');
+        S.wbWarn = w; B.log('fehéregyensúly-őr: ' + w + ' · R/G ' + st.rg + ' (ref ' + ref.rg + '), B/G ' + st.bg + ' (ref ' + ref.bg + ')'); expoReport('wb', w, st, refY); XG.c = [];
+        if (S.scr === 'start') warnings();
+      } else if (!cbad && XG.c.every(x => !x)) S.wbWarn = '';
+      if (expoAuto() && Math.max(Math.abs(dr), Math.abs(db)) > 0.08) {
+        const kr = Math.max(0.8, Math.min(1.25, ref.rg / st.rg)), kb = Math.max(0.8, Math.min(1.25, ref.bg / st.bg));
+        return wbFix(img, kr, kb);
+      }
+    }
+    return img;
+  }
   function shotLog(img) {
     try {
       const s = img.src || '', kb = Math.round((s.length - s.indexOf(',') - 1) * 3 / 4 / 1024), x = exifInfo(s);
@@ -402,7 +471,8 @@
     return loadImg(c.toDataURL('image/jpeg', 0.95));
   }
   async function shoot(mode) {
-    const img0 = await loadImg(await snap()); if (!WEB()) shotLog(img0); const img = await rotImg(img0); chk();
+    const img0 = await loadImg(await snap()); if (!WEB()) shotLog(img0); let img = await rotImg(img0); chk();
+    img = await expoGuard(img).catch(e => { B.log('expozíció-őr: ' + e.message); return img; });
     B.saveShot(img.src);
     return mode === 'glam' ? glamify(img) : img;
   }
@@ -653,6 +723,12 @@
     else if (act === 'prprefs') { $('[data-stmsg]').textContent = 'A nyomtató beállításai megnyílnak (a Windows ablaka a program mögött is lehet)…'; try { await call(B.printPrefs, a.dataset.name); } catch (x) { $('[data-stmsg]').textContent = 'Nem nyitható meg: ' + x.message; } }
     else if (act === 'testprint') { const keep = S.cfg.ui; S.cfg.ui = uiCollect(); $('[data-stmsg]').textContent = 'Próbanyomat indul…'; try { await testPrint(a.dataset.name); $('[data-stmsg]').textContent = 'Próbanyomat elküldve: ' + a.dataset.name + '.'; await prForm(); } catch (x) { $('[data-stmsg]').textContent = x.message; } finally { S.cfg.ui = keep; } }
     else if (act === 'clrreset') { Object.values(CLR).forEach(id => { $('#' + id).value = 0; }); clrLbl(); }
+    else if (act === 'expref') {
+      if (!S.evLast) return;
+      const ui = Object.assign({}, U(), { expoRef: Object.assign({}, S.evLast, { at: Date.now() }) });
+      try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui })); XG.y = []; XG.c = []; S.expoWarn = ''; S.wbWarn = ''; $('[data-evmsg]').textContent = 'Referencia elmentve: fényesség ' + S.evLast.y + ' · a következő képeket ehhez méri a program.'; B.log('expozíció-őr: új referencia – fényesség ' + S.evLast.y + ', R/G ' + S.evLast.rg + ', B/G ' + S.evLast.bg); }
+      catch (e) { $('[data-evmsg]').textContent = e.message; }
+    }
     else if (act === 'pfre') { preflight(); }
     /* 12-10: segítségkérés – a panel értesíti az irodát (csengő + Pumble), ők Chrome Távoli asztallal rácsatlakoznak; a napló is felmegy */
     else if (act === 'help') {
@@ -1030,6 +1106,7 @@
     if (!remote() && !isStation() && B.printers && modeList().some(k => !MODES[k].clip)) {
       try { const pr = ((await B.printers()).v) || []; printList().forEach(name => { const p = name ? pr.find(x => x.name === name) : (pr.find(x => x.def || x.isDefault) || pr[0]); if (!p) { if (name) L.push(['Nyomtató nem található: ' + name, '']); return; } const st = prState(p); if (st[0] === 'bad') L.push(['Nyomtató (' + pName(p.name) + '): ' + st[1], '']); }); } catch (e) { /* */ }
     }
+    if (S.expoWarn) L.push([S.expoWarn, '']); if (S.wbWarn) L.push([S.wbWarn, '']);
     S.warnL = L.map(x => x[0]);
     diagProblems('kezdőképernyő', L.filter(x => !x[1]).map(x => x[0]));
     const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ w.innerHTML = L.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '</span>').join(''); w.hidden = !L.length;
@@ -1156,11 +1233,11 @@
   $('[data-stq]').addEventListener('input', e => search(e.target.value));
 
   /* a felület saját beállításai (cfg.ui) */
-  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot'], UI_SEL = ['camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['questions', 'consentText', 'lanSsid'];
+  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto'], UI_SEL = ['camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['questions', 'consentText', 'lanSsid'];
   const UI_PRN = ['printScale', 'printDx', 'printDy'];
   const verGe = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
   const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.tpl && S.tpl.strip) }; };
-  const UI_DEF = { camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
+  const UI_DEF = { expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
   function uiForm() {
@@ -2056,7 +2133,7 @@
       if (WEB()) src = await snap();
       else { lvDetach($('[data-evimg]')); await lvAltOff(); src = await call(B.capture); }
       if (!src) throw new Error('Nem jött kép.');
-      const img = await loadImg(src), L = lumaOf(img);
+      const img = await loadImg(src), L = lumaOf(img); S.evLast = imgStats(img); { const rb = document.querySelector('[data-act="expref"]'); if (rb) rb.hidden = false; }
       sh.src = src; sh.hidden = false; b.textContent = 'Új próbakép'; if (bk) bk.hidden = false;
       const cp = S.cp || {}, cur = k => cp[k] && cp[k].values ? cp[k].values[cp[k].idx] : '';
       msg.textContent = 'Próbakép · fényesség ' + L.y + '/255' + (L.hot >= 3 ? ' · beégett ' + L.hot + '% – túl világos' : '') + (L.dark >= 40 ? ' · sötét ' + L.dark + '% – túl sötét' : '') + (L.hot < 3 && L.dark < 40 ? ' · rendben' : '') + ([cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).length ? ' · ' + [cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).join(' · ') : '');

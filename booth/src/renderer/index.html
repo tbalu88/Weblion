@@ -25,7 +25,7 @@
           <h3>Kamerabeállítás</h3>
           <div class="evp-rows" data-evrows></div>
           <p class="evp-msg" data-evmsg></p>
-          <div class="evp-btns"><button type="button" class="big ghost evp-tb" data-act="evshot" title="Exponál egy próbaképet a mostani beállításokkal (vakuval együtt) – a galériába nem kerül">Próbakép</button><button type="button" class="big ghost evp-tb" data-act="evback" hidden>Vissza az élőképhez</button><button type="button" class="big pri" data-act="evclose">Kész</button></div>
+          <div class="evp-btns"><button type="button" class="big ghost evp-tb" data-act="evshot" title="Exponál egy próbaképet a mostani beállításokkal (vakuval együtt) – a galériába nem kerül">Próbakép</button><button type="button" class="big ghost evp-tb" data-act="expref" hidden title="A program ehhez a képhez méri a fényességet és a színeket; eltérésnél jelez (és ha be van kapcsolva, javít)">Legyen ez a referencia</button><button type="button" class="big ghost evp-tb" data-act="evback" hidden>Vissza az élőképhez</button><button type="button" class="big pri" data-act="evclose">Kész</button></div>
         </div>
       </div>
     </div>
@@ -411,6 +411,7 @@
               <label class="chk"><input name="mirror" type="checkbox"> Tükrözött élőkép (a nyomat nem tükrözött)</label>
               <label data-dcc>digiCamControl címe <input name="dccUrl"></label>
               <label data-dcc>Kamera elforgatása (álló tükörben) <select id="u-camRot"><option value="0">Nincs elforgatva</option><option value="90">90° jobbra</option><option value="270">90° balra</option><option value="180">Fejjel lefelé (180°)</option></select></label>
+              <label class="chk"><input id="u-expoAuto" type="checkbox"> Automatikus expozíció- és színkorrekció – ha a képek eltérnek a referenciától, a program DSLR-nél az ISO-t, minden gépen a fehéregyensúlyt javítja (tapasztalt kezelőnek kikapcsolható; a jelzés kikapcsolva is megy)</label>
               <label class="chk" data-dcc><input id="u-lvShoot" type="checkbox"> Exponálás élőképből – a tükör fent marad, fotónként 1 csattanás 3–4 helyett (Canon, Nikon; ha a gép nem tudja, a program magától élőkép nélkül exponál)</label>
               <label class="chk" data-dcc><input id="u-dccShow" type="checkbox"> A grafikus digiCamControl használata (csak hibakereséshez – alapból a beépített, ablak nélküli kamerakezelő fut)</label>
               <p class="st-up" data-dcc>A fényképező vezérlése a programba van építve (0.19.0-tól ablak nélkül, a digiCamControl kamerakönyvtárával): DSLR-módban magától indul, és ha leáll, újraindul. Külön telepíteni és indítani semmit nem kell; a címet csak akkor írd át, ha más portot használsz.</p>
