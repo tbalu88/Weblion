@@ -1766,9 +1766,11 @@
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
-    try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
-  setInterval(beat, 60000); setTimeout(beat, 6000);
+  /* 12-11: percenként; ha a panelen épp nézik a Szelfigépek oldalt (válaszban fast=1), 8 mp-enként – így a távparancs 10 mp alatt átmegy */
+  (function beatLoop() { setTimeout(async () => { try { await beat(); } catch (e) { /* */ } beatLoop(); }, S.beatFast && Date.now() < S.beatFast ? 8000 : 60000); })();
+  setTimeout(beat, 6000);
   /* a panelből (deal adatlap → Szelfigép → Beállítások a gépekre) mentett beállítások: csak a kezdőképernyőn, fotózás közben soha */
   async function remoteApply(r) {
     if (!r || !r.cfg || !r.at || r.at <= (Number(U().remoteAt) || 0)) return;

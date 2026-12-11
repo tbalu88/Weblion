@@ -89,6 +89,7 @@ function cp_bdg_ops($deal) {
 }
 function cp_bdg_ajax_list() {
 	cp_bdg_guard();
+	set_transient('cp_bdg_hot', 1, 3 * MINUTE_IN_SECONDS); /* 12-11: amíg valaki nézi a Szelfigépek oldalt, a gépek 8 mp-enként jelentkeznek (gyors távparancs) */
 	global $wpdb;
 	$dev = sanitize_text_field(wp_unslash($_POST['dev'] ?? ''));
 	$w = $dev === '' ? '' : ($dev === 'anon' ? " WHERE dev = ''" : $wpdb->prepare(' WHERE dev = %s', $dev));
