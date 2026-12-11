@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.488');
+define('CP_PANEL_VER', '2.9.489');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -3059,6 +3059,13 @@ function cp_el_gm_alert_run($id, $i) {
 	$inf = cp_el_pumble_info($id, $row);
 	$head = 'Gépprobléma: ' . $inf['who'] . ($inf['when'] !== '' ? ' · ' . $inf['when'] : '');
 	$txt = $head . ' – „' . $gm . '”' . ($gmn !== '' ? ': ' . mb_substr($gmn, 0, 300) : '') . ($inf['meta'] ? ' (' . implode(', ', $inf['meta']) . ')' : '');
+	/* 12-11: kártya Ákosnak a Feladatok → Géphibák listára */
+	if (function_exists('cp_kb_fault_card')) {
+		$sv = trim((string) ($row['sv'] ?? ''));
+		cp_kb_fault_card('Géphiba: ' . ($sv !== '' ? $sv : 'gép') . ' – ' . $inf['who'] . ($inf['when'] !== '' ? ' (' . $inf['when'] . ')' : ''),
+			'Jól működött a gép? ' . $gm . ($gmn !== '' ? "\nMi volt a gond: " . mb_substr($gmn, 0, 1500) : '') . ($inf['meta'] ? "\n" . implode(' · ', $inf['meta']) : '') . "\nKezelői adatlap: " . cp_el_link($id) . '&r=' . rawurlencode((string) $i),
+			(int) (function_exists('cp_mday_base') ? cp_mday_base($id) : $id));
+	}
 	if (function_exists('cp_bn_send')) { cp_bn_send('el_gm', $txt, 'deals:' . (int) $id, 'Kezelői adatlap', true, '[Kezelői adatlap](' . cp_el_link($id) . '&r=' . rawurlencode((string) $i) . ')'); return; } /* v2.9.433: Beállítások → Szelfigép-értesítések */
 	if (function_exists('cp_notify') && function_exists('cp_wl_owners')) { foreach (cp_wl_owners() as $u) { cp_notify((int) $u['id'], 'el_gm', $txt, 'elszamolas', 'Kezelői adatlap'); } }
 	$o = cp_el_opts();

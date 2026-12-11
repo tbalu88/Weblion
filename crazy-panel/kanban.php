@@ -605,3 +605,20 @@ function cp_kb_ajax_people() {
 	$lists = (array) $wpdb->get_results($wpdb->prepare("SELECT id, name FROM $L WHERE board_id = %d AND deleted_at IS NULL ORDER BY pos, id", $todo), ARRAY_A);
 	wp_send_json_success(array('cards' => $x['cards'], 'links' => $x['links'], 'todo' => $todo, 'lists' => array_map(function ($l) { return array('id' => (int) $l['id'], 'n' => $l['name']); }, $lists)));
 }
+
+/* 12-11: géphiba → kártya Ákosnak a csapattábla „Géphibák” listáján (a felhasználó kérése; a lista magától létrejön) */
+function cp_kb_fault_card($title, $descr, $deal = 0) {
+	if (!function_exists('cp_kb_db_ok') || !cp_kb_db_ok()) { return 0; }
+	global $wpdb; $B = cp_kb_t('boards'); $L = cp_kb_t('lists'); $C = cp_kb_t('cards');
+	$bid = (int) $wpdb->get_var("SELECT id FROM $B WHERE kind = 'team' AND deleted_at IS NULL ORDER BY pos, id LIMIT 1");
+	if (!$bid) { $bid = cp_kb_new_board('Csapat', 'team', array('Teendő', 'Folyamatban', 'Ellenőrzésre vár', 'Kész')); }
+	$lid = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM $L WHERE board_id = %d AND name = %s AND deleted_at IS NULL LIMIT 1", $bid, 'Géphibák'));
+	if (!$lid) { $pos = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(MAX(pos), -1) + 1 FROM $L WHERE board_id = %d", $bid)); $wpdb->insert($L, array('board_id' => $bid, 'name' => 'Géphibák', 'pos' => $pos)); $lid = (int) $wpdb->insert_id; }
+	$ak = array(); foreach (cp_kb_people() as $p) { if (preg_match('/ákos/iu', $p['n'])) { $ak[] = $p['id']; } }
+	$top = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(MIN(pos), 1) - 1 FROM $C WHERE list_id = %d", $lid));
+	$now = cp_kb_now();
+	$wpdb->insert($C, array('board_id' => $bid, 'list_id' => $lid, 'pos' => $top, 'title' => mb_substr($title, 0, 250), 'descr' => $descr, 'assignees' => implode(',', $ak), 'labels' => '', 'deal_id' => $deal ? (int) $deal : null, 'created_by' => 'Crazy panel', 'created_at' => $now, 'updated_at' => $now));
+	$cid = (int) $wpdb->insert_id;
+	if ($cid) { $wpdb->insert(cp_kb_t('activity'), array('card_id' => $cid, 'text' => 'Automatikusan létrehozva (kezelői adatlap – gépprobléma)', 'author_uid' => null, 'author' => 'Crazy panel', 'created_at' => $now)); }
+	return $cid;
+}
