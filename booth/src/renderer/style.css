@@ -556,3 +556,6 @@ body.win .corner{display:none}
 .big .bi{width:1.05em;height:1.05em;vertical-align:-.17em;margin-right:.45em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 /* 12-04: a −/+ jel rajzolt ikon – a betűs jel a betűtípus miatt elcsúszott a körben */
 .copies button{display:inline-flex;align-items:center;justify-content:center;padding:0}.copies .pm{width:44%;height:44%;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+
+/* 12-11: ☀ Kamera panel – automatikus korrekció kapcsoló */
+.evp-auto{display:flex;gap:10px;align-items:center;margin:6px 0 10px;font-size:14px;cursor:pointer}.evp-auto input{width:20px;height:20px;flex-shrink:0}

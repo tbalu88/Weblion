@@ -405,6 +405,14 @@
     return { y: Math.round(ys / Math.max(1, yn)), rg: cn ? +(R / Math.max(1, G)).toFixed(3) : 1, bg: cn ? +(Bb / Math.max(1, G)).toFixed(3) : 1 };
   }
   const expoAuto = () => U().expoAuto !== false;
+  /* 12-11: a jobb alsó ☀ Kamera panelen is kapcsolható (ugyanaz a beállítás, mint a Kezelő → Kamera fülön) */
+  document.addEventListener('change', async e => {
+    if (!e.target.matches || !e.target.matches('[data-expoauto]')) return;
+    const on = e.target.checked;
+    try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { expoAuto: on }) })); const u = $('#u-expoAuto'); if (u) u.checked = on; B.log('expozíció-őr: automatikus korrekció ' + (on ? 'bekapcsolva' : 'kikapcsolva') + ' (Kamera panel)'); }
+    catch (x) { e.target.checked = !on; }
+  });
+  setInterval(() => { const c = document.querySelector('[data-expoauto]'); if (c && document.activeElement !== c) c.checked = expoAuto(); }, 2000);
   function expoReport(kind, txt, st, ref) {
     if (Date.now() - (XG['rep' + kind] || 0) < 3600e3) return; XG['rep' + kind] = Date.now();
     const key = String((S.cfg || {}).boothKey || ''); if (!key) return;
