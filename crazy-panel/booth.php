@@ -533,7 +533,8 @@ add_action('rest_api_init', function () {
 		$aipOut = ((string) ($j['aipv'] ?? '')) === $aipv ? null : array('v' => $aipv, 'list' => $aip);
 		/* 2026-11-28: távparancsok (csak a 0.20-as programnak – a régebbi nem tudná végrehajtani, ne vesszen el) */
 		$cmds = function_exists('cp_bdg_cmd_take') && version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') ? cp_bdg_cmd_take((string) $d['id']) : array();
-		return $cmds + array('aip' => $aipOut, 'ok' => true, 'cfg' => $c ? $c['cfg'] : null, 'at' => $c ? (int) $c['at'] : 0, 'diag' => isset(cp_bdg_req_all()[(string) $d['id']]) ? 1 : 0, 'upd' => function_exists('cp_bdg_upd_beat') && cp_bdg_upd_beat((string) $d['id'], $b['ver'], mb_substr(sanitize_text_field((string) ($j['upd_res'] ?? '')), 0, 160)) ? 1 : 0); /* v2.9.402 */ /* v2.9.388: a panel kérte a naplót */
+		$xr = get_option('cp_booth_xref', null);
+		return $cmds + array('aip' => $aipOut, 'xref' => is_array($xr) ? array('y' => (int) $xr['y'], 'rg' => (float) $xr['rg'], 'bg' => (float) $xr['bg'], 'at' => (int) $xr['at']) : null, 'ok' => true, 'cfg' => $c ? $c['cfg'] : null, 'at' => $c ? (int) $c['at'] : 0, 'diag' => isset(cp_bdg_req_all()[(string) $d['id']]) ? 1 : 0, 'upd' => function_exists('cp_bdg_upd_beat') && cp_bdg_upd_beat((string) $d['id'], $b['ver'], mb_substr(sanitize_text_field((string) ($j['upd_res'] ?? '')), 0, 160)) ? 1 : 0); /* v2.9.402 */ /* v2.9.388: a panel kérte a naplót */
 	}));
 });
 /* a deal statisztikája a galériából (5 percig tárolva) */
@@ -639,4 +640,23 @@ function cp_booth_ajax_keys() {
 	foreach ($devs as $did => $d) { if ($did === 'panel') { continue; } $list[] = array('id' => $did, 'name' => (string) $d['name'], 'at' => !empty($d['at']) ? wp_date('Y.m.d.', (int) $d['at']) : '', 'seen' => !empty($d['seen']) ? wp_date('Y.m.d. H:i', (int) $d['seen']) : '', 'off' => empty($d['off']) ? 0 : 1, 'enc' => empty($d['enc']) ? 0 : 1); }
 	$out['list'] = $list;
 	wp_send_json_success($out);
+}
+
+/* 12-11: központi expozíció-referencia (a felhasználó döntése: nem gépenként, hanem az admin határozza meg) – a gépek a jelentkezéskor kapják */
+add_action('wp_ajax_nopriv_cp_bdg_xref', 'cp_booth_ajax_xref'); add_action('wp_ajax_cp_bdg_xref', 'cp_booth_ajax_xref');
+function cp_booth_ajax_xref() {
+	cp_el_auth();
+	if (!function_exists('cp_panel_is_admin') || !cp_panel_is_admin()) { cp_el_err('A referenciát csak admin állíthatja be.', 403); }
+	$op = sanitize_key($_POST['op'] ?? 'get');
+	if ($op === 'del') { delete_option('cp_booth_xref'); if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_xref', 'Expozíció-referencia törölve', '', ''); } }
+	if ($op === 'set') {
+		$y = (int) ($_POST['y'] ?? 0); $rg = (float) ($_POST['rg'] ?? 0); $bg = (float) ($_POST['bg'] ?? 0);
+		$th = (string) ($_POST['th'] ?? '');
+		if ($y < 20 || $y > 235 || $rg < 0.3 || $rg > 3 || $bg < 0.3 || $bg > 3) { cp_el_err('A kép mért értékei nem értelmezhetők.'); }
+		if ($th !== '' && (strlen($th) > 200000 || strpos($th, 'data:image/jpeg;base64,') !== 0)) { $th = ''; }
+		update_option('cp_booth_xref', array('y' => $y, 'rg' => round($rg, 3), 'bg' => round($bg, 3), 'at' => time(), 'th' => $th, 'by' => function_exists('cp_panel_who') ? (string) cp_panel_who() : ''), false);
+		if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_xref', 'Expozíció-referencia beállítva', '', 'fényesség ' . $y . ' · R/G ' . $rg . ' · B/G ' . $bg); }
+	}
+	$x = get_option('cp_booth_xref', null);
+	wp_send_json_success(array('ref' => is_array($x) ? array('y' => (int) $x['y'], 'rg' => (float) $x['rg'], 'bg' => (float) $x['bg'], 'at' => wp_date('Y.m.d. H:i', (int) $x['at']), 'by' => (string) ($x['by'] ?? ''), 'th' => (string) ($x['th'] ?? '')) : null));
 }

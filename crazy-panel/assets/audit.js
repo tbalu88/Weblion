@@ -207,13 +207,38 @@
 	   10+ gépnél is követhető: elöl a futó, majd a hibás gépek. */
 	function gView(main) {
 		main.innerHTML = '<div class="au gp"><div class="au-head"><div class="au-ht"><h2>Szelfigépek</h2></div><p>A szelfigépek (Crazy Booth) maguktól küldik a naplójukat: indításkor, minden hibánál (kamera, panelkapcsolat, rendezvénylista, nyomtatás) és ha itt bekéred. Gépenként lenyitható; 14 napig őrizzük.</p></div>' +
-			'<div class="au-f"><span class="gp-sum" data-gsum></span><button type="button" class="cpx-btn ghost sm" data-gall>Mind lenyit</button><button type="button" class="cpx-btn ghost sm" data-gre>↻ Frissítés</button></div><div class="gp-devs"><div class="cpx-muted">Betöltés…</div></div><h3 class="gp-h">Naplók gépenként</h3><div class="gp-list"></div>' + (C.au.adm ? '<h3 class="gp-h">Gépkulcsok</h3><div class="gp-keys" data-gkeys><p class="cpx-muted">Betöltés…</p></div>' : '') + '</div>';
+			'<div class="au-f"><span class="gp-sum" data-gsum></span><button type="button" class="cpx-btn ghost sm" data-gall>Mind lenyit</button><button type="button" class="cpx-btn ghost sm" data-gre>↻ Frissítés</button></div><div class="gp-devs"><div class="cpx-muted">Betöltés…</div></div><h3 class="gp-h">Naplók gépenként</h3><div class="gp-list"></div>' + (C.au.adm ? '<h3 class="gp-h">Expozíció-referencia</h3><div class="gp-keys" data-gxref><p class="cpx-muted">Betöltés…</p></div>' : '') + (C.au.adm ? '<h3 class="gp-h">Gépkulcsok</h3><div class="gp-keys" data-gkeys><p class="cpx-muted">Betöltés…</p></div>' : '') + '</div>';
 		bindSeg(main);
 		main.querySelector('[data-gre]').addEventListener('click', () => gLoad());
 		main.querySelector('[data-gall]').addEventListener('click', e => { const ds = [...main.querySelectorAll('.gp-list details.gp-ev')], open = !ds.every(d => d.open); ds.forEach(d => { d.open = open; G.open['ev:' + d.dataset.gev] = open; }); e.target.textContent = open ? 'Mind becsuk' : 'Mind lenyit'; });
 		gLoad();
-		if (C.au.adm) gKeys(main.querySelector('[data-gkeys]'));
+		if (C.au.adm) { gKeys(main.querySelector('[data-gkeys]')); gXref(main.querySelector('[data-gxref]')); }
 		clearInterval(G.t); G.t = setInterval(() => { if (!main.isConnected || S.mode !== 'gep') { clearInterval(G.t); return; } if (!document.hidden && !(window.CPXIdle && window.CPXIdle())) gLoad(true); }, 60000);
+	}
+	/* 12-11: központi expozíció-referencia – egy jó szelfigépes fotó feltöltése; a böngésző méri (a középső rész fényessége, R/G, B/G), minden gép ehhez hasonlít */
+	function xrStats(img) {
+		const W = 160, H = Math.max(1, Math.round(160 * img.naturalHeight / Math.max(1, img.naturalWidth))), c = document.createElement('canvas'); c.width = W; c.height = H;
+		const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data;
+		let ys = 0, yn = 0, R = 0, G = 0, Bb = 0, cn = 0;
+		for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; if (x > W * 0.2 && x < W * 0.8 && y > H * 0.15 && y < H * 0.85) { ys += l; yn++; } if (l > 30 && l < 230) { R += d[i]; G += d[i + 1]; Bb += d[i + 2]; cn++; } }
+		return { y: Math.round(ys / Math.max(1, yn)), rg: cn ? +(R / Math.max(1, G)).toFixed(3) : 1, bg: cn ? +(Bb / Math.max(1, G)).toFixed(3) : 1 };
+	}
+	async function gXref(box, op, p) {
+		let x; try { x = await post('cp_bdg_xref', Object.assign({ op: op || 'get' }, p || {})); } catch (e) { box.innerHTML = '<p class="cpx-empty err">' + esc(e.message) + '</p>'; return; }
+		const r = x.ref;
+		box.innerHTML = '<p class="gp-kh">Minden szelfigép ehhez a képhez méri az elkészült fotók fényességét és színét; ha 2 kép egymás után 25%-nál jobban eltér, jelez (és ha a gépen be van kapcsolva, javít). Tölts fel egy jól sikerült, nyers szelfigépes fotót (keret nélkül).</p>' +
+			(r ? '<div class="gp-xr">' + (r.th ? '<img src="' + esc(r.th) + '" alt="Referenciakép">' : '') + '<div><b>Fényesség ' + r.y + ' / 255</b><small>színarány R/G ' + r.rg + ' · B/G ' + r.bg + '</small><small>Beállítva: ' + esc(r.at) + (r.by ? ' · ' + esc(r.by) : '') + '</small></div></div>' : '<p class="gp-knote">Még nincs központi referencia – a gépek egy átlagos jó fényességhez (125) mérnek, színt nem ellenőriznek.</p>') +
+			'<div class="gp-kadd"><label class="cpx-btn sm">' + (r ? 'Új referenciakép' : 'Referenciakép feltöltése') + '<input type="file" accept="image/jpeg,image/png" data-xrf hidden></label>' + (r ? '<button type="button" class="cpx-btn ghost sm gp-kdel" data-xrdel>Törlés</button>' : '') + '</div><p class="gp-knote" data-xrmsg hidden></p>';
+		box.querySelector('[data-xrf]').addEventListener('change', async e => {
+			const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+			const m = box.querySelector('[data-xrmsg]'); m.hidden = false; m.textContent = 'Mérés…';
+			const url = URL.createObjectURL(f), img = await new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
+			if (!img) { m.textContent = 'A kép nem olvasható.'; return; }
+			const st = xrStats(img), c = document.createElement('canvas'), k = Math.min(1, 360 / Math.max(img.naturalWidth, img.naturalHeight)); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+			if (!window.confirm('Ez legyen a központi referencia?\n\nFényesség: ' + st.y + ' / 255\nSzínarány: R/G ' + st.rg + ' · B/G ' + st.bg + '\n\nA gépek 1–2 percen belül átveszik.')) { m.hidden = true; return; }
+			gXref(box, 'set', { y: st.y, rg: st.rg, bg: st.bg, th: c.toDataURL('image/jpeg', 0.8) });
+		});
+		const d = box.querySelector('[data-xrdel]'); if (d) d.addEventListener('click', () => { if (window.confirm('Törlöd a központi referenciát? A gépek utána egy átlagos fényességhez mérnek, a színt nem ellenőrzik.')) gXref(box, 'del'); });
 	}
 	/* 12-10: gépkulcsok (a WP-admin „Crazy Booth gépek” helyett) – csak admin */
 	async function gKeys(box, op, p) {
@@ -635,6 +660,7 @@
 		'.gp-t details summary{cursor:pointer;font-size:12.5px;color:#2F5BD8;margin-top:4px}.gp-log{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#F7F6F3;border:1px solid var(--li);border-radius:8px;padding:8px 10px;margin:6px 0 0}.gp-log mark{background:#FDECEA;color:#9B2C1F}' +
 		'@media (max-width:760px){.gp-t th:nth-child(2),.gp-t td:nth-child(2){display:none}}' +
 		/* v2.9.408: gépenkénti sávok */
+		'.gp-xr{display:flex;gap:12px;align-items:center;margin:0 0 8px}.gp-xr img{width:120px;height:auto;border-radius:8px;flex-shrink:0}.gp-xr div{display:flex;flex-direction:column;gap:2px}.gp-xr small{color:var(--mu)}' +
 		'.gp-kh{color:var(--mu);font-size:13.5px;margin:0 0 8px}.gp-kt{overflow-x:auto}.gp-kt td{vertical-align:middle}.gp-ka{display:flex;flex-wrap:wrap;gap:6px}.gp-kdel{color:#C2392F}.gp-koff{color:#C2392F}.gp-kv{display:block;margin-top:4px;user-select:all;font-size:12px;overflow-wrap:anywhere}.gp-knew{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#E3F4EB;border-radius:10px;padding:10px 12px;margin:0 0 10px}.gp-knew code{user-select:all;overflow-wrap:anywhere;font-size:13px}.gp-knote{background:#FCF0DC;border-radius:10px;padding:8px 12px;margin:0 0 10px}.gp-kadd{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap}.gp-kadd input{flex:1;min-width:180px;padding:8px 10px;border:1px solid #E7E2DA;border-radius:8px;font:inherit}' +
 		'.gp-ops{flex-basis:100%;color:var(--ink);font-weight:600}.gp-h{font:700 15px Inter,sans-serif;margin:18px 0 8px}.gp-d.live{border-color:#CFE9D8}.gp-ago{font-variant-numeric:tabular-nums}.gp-evt{display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:#F7F6F3;border-radius:10px}.gp-evm{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--mu)}.gp-deal{border:0;background:none;padding:0;font:600 13px Inter,sans-serif;color:#2F5BD8;text-align:left;cursor:pointer;overflow-wrap:anywhere}.gp-deal:hover{text-decoration:underline}.gp-gal{font-size:12.5px;font-weight:600;color:#2F5BD8;text-decoration:none;white-space:nowrap;margin-left:auto}.gp-gal:hover{text-decoration:underline}' +
 		'.gp-pr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}.gp-pr li{background:#FDECEA;color:#9B2C1F;border-radius:8px;padding:3px 8px;font-size:12.5px;line-height:1.35;overflow-wrap:anywhere}.gp-okk{color:#1E5B34!important;font-weight:600}' +

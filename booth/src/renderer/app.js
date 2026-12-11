@@ -429,7 +429,8 @@
     g.putImageData(D, 0, 0); return loadImg(c.toDataURL('image/jpeg', 0.95));
   }
   async function expoGuard(img) {
-    const st = imgStats(img), ref = U().expoRef || null, refY = ref && ref.y > 0 ? ref.y : 125;
+    /* 12-11: a referencia központi (panel → Szelfigépek → Expozíció-referencia), a gép a jelentkezéskor kapja */
+    const st = imgStats(img), ref = S.xref !== undefined ? S.xref : lsGet('cb_xref', null), refY = ref && ref.y > 0 ? ref.y : 125;
     const dev = st.y / refY - 1, bad = Math.abs(dev) > 0.25 ? Math.sign(dev) : 0;
     XG.y.push(bad); if (XG.y.length > 2) XG.y.shift();
     let note = '';
@@ -725,12 +726,6 @@
     else if (act === 'prprefs') { $('[data-stmsg]').textContent = 'A nyomtató beállításai megnyílnak (a Windows ablaka a program mögött is lehet)…'; try { await call(B.printPrefs, a.dataset.name); } catch (x) { $('[data-stmsg]').textContent = 'Nem nyitható meg: ' + x.message; } }
     else if (act === 'testprint') { const keep = S.cfg.ui; S.cfg.ui = uiCollect(); $('[data-stmsg]').textContent = 'Próbanyomat indul…'; try { await testPrint(a.dataset.name); $('[data-stmsg]').textContent = 'Próbanyomat elküldve: ' + a.dataset.name + '.'; await prForm(); } catch (x) { $('[data-stmsg]').textContent = x.message; } finally { S.cfg.ui = keep; } }
     else if (act === 'clrreset') { Object.values(CLR).forEach(id => { $('#' + id).value = 0; }); clrLbl(); }
-    else if (act === 'expref') {
-      if (!S.evLast) return;
-      const ui = Object.assign({}, U(), { expoRef: Object.assign({}, S.evLast, { at: Date.now() }) });
-      try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui })); XG.y = []; XG.c = []; S.expoWarn = ''; S.wbWarn = ''; $('[data-evmsg]').textContent = 'Referencia elmentve: fényesség ' + S.evLast.y + ' · a következő képeket ehhez méri a program.'; B.log('expozíció-őr: új referencia – fényesség ' + S.evLast.y + ', R/G ' + S.evLast.rg + ', B/G ' + S.evLast.bg); }
-      catch (e) { $('[data-evmsg]').textContent = e.message; }
-    }
     else if (act === 'pfre') { preflight(); }
     /* 12-10: segítségkérés – a panel értesíti az irodát (csengő + Pumble), ők Chrome Távoli asztallal rácsatlakoznak; a napló is felmegy */
     else if (act === 'help') {
@@ -1713,7 +1708,7 @@
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
-    try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+    try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   setInterval(beat, 60000); setTimeout(beat, 6000);
   /* a panelből (deal adatlap → Szelfigép → Beállítások a gépekre) mentett beállítások: csak a kezdőképernyőn, fotózás közben soha */
@@ -2135,7 +2130,7 @@
       if (WEB()) src = await snap();
       else { lvDetach($('[data-evimg]')); await lvAltOff(); src = await call(B.capture); }
       if (!src) throw new Error('Nem jött kép.');
-      const img = await loadImg(src), L = lumaOf(img); S.evLast = imgStats(img); { const rb = document.querySelector('[data-act="expref"]'); if (rb) rb.hidden = false; }
+      const img = await loadImg(src), L = lumaOf(img); 
       sh.src = src; sh.hidden = false; b.textContent = 'Új próbakép'; if (bk) bk.hidden = false;
       const cp = S.cp || {}, cur = k => cp[k] && cp[k].values ? cp[k].values[cp[k].idx] : '';
       msg.textContent = 'Próbakép · fényesség ' + L.y + '/255' + (L.hot >= 3 ? ' · beégett ' + L.hot + '% – túl világos' : '') + (L.dark >= 40 ? ' · sötét ' + L.dark + '% – túl sötét' : '') + (L.hot < 3 && L.dark < 40 ? ' · rendben' : '') + ([cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).length ? ' · ' + [cur('shutterspeed'), cur('iso') ? 'ISO ' + cur('iso') : ''].filter(Boolean).join(' · ') : '');
