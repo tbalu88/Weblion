@@ -397,13 +397,13 @@
   function imgStats(img) {
     const W = 160, H = Math.max(1, Math.round(160 * img.naturalHeight / Math.max(1, img.naturalWidth))), c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data;
-    let ys = 0, yn = 0, R = 0, G = 0, Bb = 0, cn = 0;
+    let ys = 0, yn = 0, R = 0, G = 0, Bb = 0, cn = 0, hot = 0;
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4, l = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
-      if (x > W * 0.2 && x < W * 0.8 && y > H * 0.15 && y < H * 0.85) { ys += l; yn++; }   /* a középső rész (az emberek) számít */
+      if (x > W * 0.2 && x < W * 0.8 && y > H * 0.15 && y < H * 0.85) { ys += l; yn++; if (l > 248) hot++; }   /* a középső rész (az emberek) számít; hot = kiégett */
       if (l > 30 && l < 230) { R += d[i]; G += d[i + 1]; Bb += d[i + 2]; cn++; }
     }
-    return { y: Math.round(ys / Math.max(1, yn)), rg: cn ? +(R / Math.max(1, G)).toFixed(3) : 1, bg: cn ? +(Bb / Math.max(1, G)).toFixed(3) : 1 };
+    return { y: Math.round(ys / Math.max(1, yn)), hot: Math.round(hot * 100 / Math.max(1, yn)), rg: cn ? +(R / Math.max(1, G)).toFixed(3) : 1, bg: cn ? +(Bb / Math.max(1, G)).toFixed(3) : 1 };
   }
   const expoAuto = () => U().expoAuto !== false;
   /* 12-11: a jobb alsó ☀ Kamera panelen is kapcsolható (ugyanaz a beállítás, mint a Kezelő → Kamera fülön) */
@@ -423,7 +423,7 @@
     if (WEB() || !B.camProps || !B.camSet) return '';
     const P = await call(B.camProps), iso = P && P.iso; if (!iso || !iso.list || !iso.list.length) return '';
     const cur = parseFloat(iso.cur); if (!(cur > 0)) return ''; XG.iso = cur;
-    const base = parseFloat((U().camProps || {}).iso) || cur, lo = base / 4, hi = Math.min(base * 4, 1600); /* 12-11: 1600 fölé nem – onnan a vaku kell */
+    const base = parseFloat((U().camProps || {}).iso) || cur, lo = 50, hi = Math.min(Math.max(base * 4, 400), 1600); /* 12-11: 1600 fölé nem – onnan a vaku kell; lefelé nincs határ (kiégett kép) */
     const want = Math.max(lo, Math.min(hi, cur * ratio));
     const L = iso.list.map(v => [v, parseFloat(v)]).filter(x => x[1] > 0).sort((a, b) => Math.abs(Math.log(a[1] / want)) - Math.abs(Math.log(b[1] / want)));
     if (!L.length || L[0][1] === cur) return '';
@@ -468,14 +468,18 @@
     const yEff = gm !== 1 ? 255 * Math.pow(st.y / 255, gm) : st.y, devE = yEff / refY - 1, bad = Math.abs(devE) > 0.25 ? Math.sign(devE) : 0;
     XG.y.push(bad); if (XG.y.length > 2) XG.y.shift();
     let note = '';
-    if (XG.y.length === 2 && XG.y[0] && XG.y[0] === XG.y[1]) {
+    /* 12-11: nagy eltérésnél (>50% vagy >8% kiégett) már az első kép után lép, és nagyobbat */
+    const big = bad && (Math.abs(devE) > 0.5 || (bad > 0 && st.hot > 8));
+    if (big || (XG.y.length === 2 && XG.y[0] && XG.y[0] === XG.y[1])) {
       const dark = bad < 0, pct = Math.round(Math.abs(dev) * 100);
-      let fix = ''; if (expoAuto() && !WEB()) { try { fix = await expoIso(Math.pow(refY / Math.max(1, st.y), 2.2)); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
+      /* kiégett képnél az átlag alábecsüli a túlexponálást: erősebb kitevő + kiégett arányában további lépés */
+      const ratio = dark ? Math.pow(refY / Math.max(1, st.y), 2.2) : Math.max(1 / 16, Math.pow(refY / Math.max(1, st.y), 3) * Math.pow(2, -Math.min(1.5, st.hot / 20)));
+      let fix = ''; if (expoAuto() && !WEB()) { try { fix = await expoIso(ratio); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
       if (expoAuto() && WEB()) fix = 'a képek világosságát a program igazítja';
       /* 12-11: ha az ISO már elérte az 1600-at, és a kép még mindig sötét: a vaku fényerejét kell emelni */
       const isoTop = dark && !fix && XG.iso >= 1600;
       note = 'A képek ' + (dark ? 'túl sötétek' : 'túl világosak') + ' (' + pct + '%-kal a referencia ' + (dark ? 'alatt' : 'felett') + ')' + (isoTop ? ' – az ISO már ' + XG.iso + ': emeld a vaku fényerejét!' : fix ? ' – automatikusan javítva: ' + fix : ' – kezelő: ☀ Kamera panel, ' + (dark ? 'emeld az ISO-t / nézd meg a vakut' : 'csökkentsd az ISO-t'));
-      S.expoWarn = note; B.log('expozíció-őr: ' + note + ' · fényesség ' + st.y + ' / ref ' + refY);
+      S.expoWarn = note; B.log('expozíció-őr: ' + note + ' · fényesség ' + st.y + ' / ref ' + refY + ' · kiégett ' + st.hot + '%');
       expoReport('expo', note, st, refY); XG.y = [];
       if (S.scr === 'start') warnings();
     } else if (!bad && XG.y.every(x => !x) && S.expoWarn) { S.expoWarn = ''; B.log('expozíció-őr: rendben, a figyelmeztetés megszűnt'); }
