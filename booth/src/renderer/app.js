@@ -1121,7 +1121,10 @@
     if (!remote() && !isStation()) printList().forEach(n => { const l = paperLeft(n); if (l === 0) L.push(['Elfogyott a papír' + (printList().length > 1 ? ' (' + pName(n) + ')' : '') + ' – szólj a kezelőnek', '']); else if (l !== null && l <= 30) L.push(['Kevés a papír: ' + l + ' lap' + (printList().length > 1 ? ' (' + pName(n) + ')' : ''), 'mid']); });
     const d = new Date(); if (d.getFullYear() < 2026) L.push(['A gép órája rossz (' + d.toLocaleDateString('hu-HU') + ') – a képek dátuma hibás lesz', '']);
     /* 2026-11-26: a nyomtató állapota a kezdőképernyőn is (ki van kapcsolva, kifogyott) – csak ha van nyomtatós mód */
-    if (!remote() && !isStation() && B.printers && modeList().some(k => !MODES[k].clip)) {
+    /* 12-11: ha a Nyomtatás fülön egyetlen nyomtató sincs bejelölve, erről szól a jelzés (nem a rendszer alapértelmezett nyomtatójáról) */
+    const noPrn = !(U().printers || []).filter(Boolean).length && !S.cfg.printer;
+    if (!remote() && !isStation() && noPrn && modeList().some(k => !MODES[k].clip)) L.push(['Nincs kiválasztott nyomtató – Kezelő → Nyomtatás fülön jelöld be, melyikre nyomtasson', '']);
+    if (!remote() && !isStation() && !noPrn && B.printers && modeList().some(k => !MODES[k].clip)) {
       try { const pr = ((await B.printers()).v) || []; printList().forEach(name => { const p = name ? pr.find(x => x.name === name) : (pr.find(x => x.def || x.isDefault) || pr[0]); if (!p) { if (name) L.push(['Nyomtató nem található: ' + name, '']); return; } const st = prState(p); if (st[0] === 'bad') L.push(['Nyomtató (' + pName(p.name) + '): ' + st[1], '']); }); } catch (e) { /* */ }
     }
     if (S.expoWarn) L.push([S.expoWarn, '']); if (S.wbWarn) L.push([S.wbWarn, '']);
@@ -1356,6 +1359,7 @@
       } else {
         try {
           const pr = ((await tmo(B.printers(), 12000, 'a nyomtatólista')).v) || [];
+          if (!(U().printers || []).filter(Boolean).length && !S.cfg.printer) add('bad', 'Nyomtató', 'nincs kiválasztva – a Nyomtatás fülön jelöld be, melyikre nyomtasson'); else
           printList().forEach(name => {
             const p = name ? pr.find(x => x.name === name) : (pr.find(x => x.def || x.isDefault) || pr[0]);
             if (!p) { add('bad', 'Nyomtató', name ? '„' + name + '” nem található' : 'nincs nyomtató'); return; }
