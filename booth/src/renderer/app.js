@@ -422,10 +422,12 @@
     B.log('expozíció-őr: ISO ' + was + ' → ' + L[0][0] + ' (automatikus korrekció)');
     return 'ISO ' + was + ' → ' + L[0][0];
   }
-  function wbFix(img, kr, kb) {
+  /* szín- (kr, kb szorzó) és tónuskorrekció (gamma) egy menetben, táblázattal */
+  function wbFix(img, kr, kb, gm) {
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-    const D = g.getImageData(0, 0, c.width, c.height), d = D.data;
-    for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 2] = Math.min(255, d[i + 2] * kb); }
+    const D = g.getImageData(0, 0, c.width, c.height), d = D.data, T = new Uint8ClampedArray(256), gg = gm || 1;
+    for (let v = 0; v < 256; v++) T[v] = Math.round(255 * Math.pow(v / 255, gg));
+    for (let i = 0; i < d.length; i += 4) { d[i] = T[Math.min(255, d[i] * kr) | 0]; d[i + 1] = T[d[i + 1]]; d[i + 2] = T[Math.min(255, d[i + 2] * kb) | 0]; }
     g.putImageData(D, 0, 0); return loadImg(c.toDataURL('image/jpeg', 0.95));
   }
   async function expoGuard(img) {
@@ -436,7 +438,8 @@
     let note = '';
     if (XG.y.length === 2 && XG.y[0] && XG.y[0] === XG.y[1]) {
       const dark = bad < 0, pct = Math.round(Math.abs(dev) * 100);
-      let fix = ''; if (expoAuto()) { try { fix = await expoIso(Math.pow(refY / Math.max(1, st.y), 2.2)); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
+      let fix = ''; if (expoAuto() && !WEB()) { try { fix = await expoIso(Math.pow(refY / Math.max(1, st.y), 2.2)); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
+      if (expoAuto() && WEB()) fix = 'a képek világosságát a program igazítja';
       /* 12-11: ha az ISO már elérte az 1600-at, és a kép még mindig sötét: a vaku fényerejét kell emelni */
       const isoTop = dark && !fix && XG.iso >= 1600;
       note = 'A képek ' + (dark ? 'túl sötétek' : 'túl világosak') + ' (' + pct + '%-kal a referencia ' + (dark ? 'alatt' : 'felett') + ')' + (isoTop ? ' – az ISO már ' + XG.iso + ': emeld a vaku fényerejét!' : fix ? ' – automatikusan javítva: ' + fix : ' – kezelő: ☀ Kamera panel, ' + (dark ? 'emeld az ISO-t / nézd meg a vakut' : 'csökkentsd az ISO-t'));
@@ -444,6 +447,10 @@
       expoReport('expo', note, st, refY); XG.y = [];
       if (S.scr === 'start') warnings();
     } else if (!bad && XG.y.every(x => !x)) S.expoWarn = '';
+    /* 12-11: webkamerás gépen nincs ISO – ott a képet magát igazítjuk a referenciához (gamma 0,6–1,6, csak 10%-nál nagyobb eltérésnél) */
+    let gm = 1;
+    if (expoAuto() && WEB() && Math.abs(dev) > 0.10 && st.y > 8 && st.y < 247) gm = Math.max(0.6, Math.min(1.6, Math.log(refY / 255) / Math.log(st.y / 255)));
+    let kr = 1, kb = 1;
     /* fehéregyensúly – csak elmentett referenciával (a háttér színe rendezvényenként más) */
     if (ref && ref.rg > 0 && ref.bg > 0) {
       const dr = st.rg / ref.rg - 1, db = st.bg / ref.bg - 1, cbad = Math.max(Math.abs(dr), Math.abs(db)) > 0.15;
@@ -453,11 +460,9 @@
         S.wbWarn = w; B.log('fehéregyensúly-őr: ' + w + ' · R/G ' + st.rg + ' (ref ' + ref.rg + '), B/G ' + st.bg + ' (ref ' + ref.bg + ')'); expoReport('wb', w, st, refY); XG.c = [];
         if (S.scr === 'start') warnings();
       } else if (!cbad && XG.c.every(x => !x)) S.wbWarn = '';
-      if (expoAuto() && Math.max(Math.abs(dr), Math.abs(db)) > 0.08) {
-        const kr = Math.max(0.8, Math.min(1.25, ref.rg / st.rg)), kb = Math.max(0.8, Math.min(1.25, ref.bg / st.bg));
-        return wbFix(img, kr, kb);
-      }
+      if (expoAuto() && Math.max(Math.abs(dr), Math.abs(db)) > 0.08) { kr = Math.max(0.8, Math.min(1.25, ref.rg / st.rg)); kb = Math.max(0.8, Math.min(1.25, ref.bg / st.bg)); }
     }
+    if (gm !== 1 || kr !== 1 || kb !== 1) { if (gm !== 1) B.log('expozíció-őr: tónuskorrekció a képen (fényesség ' + st.y + ' → kb. ' + refY + ')'); return wbFix(img, kr, kb, gm); }
     return img;
   }
   function shotLog(img) {
