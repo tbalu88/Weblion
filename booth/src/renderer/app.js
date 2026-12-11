@@ -1748,7 +1748,7 @@
       const r = (await B.dnp()).v || {};
       if (!r.ok) { if (!S.dnp || S.dnp.why !== r.why) B.log('DNP-számláló: ' + r.why + (r.diag ? ' · ' + r.diag : '')); S.dnp = { why: r.why }; return; }
       const p = (r.ports || [])[0];
-      if (!p) { if (!S.dnp || !S.dnp.diagged) B.log('DNP-számláló: nincs válasz · ' + (r.diag || '')); S.dnp = { why: 'a lapszám az első nyomtatás után jelenik meg (vagy nyisd meg egyszer a nyomtató beállításainál a Printer Info fület) – a nyomtatást nem érinti', diagged: 1 }; return; }
+      if (!p) { if (!S.dnp || !S.dnp.diagged) B.log('DNP-számláló: nincs válasz · ' + (r.diag || '')); S.dnp = { why: 'a lapszámhoz nyisd meg egyszer a nyomtató beállításainál a Printer Info fület (Nyomtatás → Nyomtató beállításai) – a nyomtatást nem érinti', diagged: 1 }; return; }
       if (!S.dnp || S.dnp.left !== p.left) B.log('DNP-számláló: maradt ' + p.left + ' lap' + (p.init > 0 ? ' / ' + p.init : '') + ' · állapot ' + p.st + ' · ' + r.dll + ' (' + r.bits + ' bit)');
       S.dnp = { left: p.left, init: p.init > 0 ? p.init : null, st: p.st, at: Date.now() };
     } catch (e) { S.dnp = { why: e.message }; }
