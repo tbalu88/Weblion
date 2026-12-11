@@ -247,6 +247,18 @@ const DNP_PS = [
   '  if ($p -lt 4) { $dg += ("p" + $p + "=" + $m + "/" + $i + "/" + $s) }',
   '  if ($m -ge 0) { $o += ("{0}|{1}|{2}|{3}" -f $p, $m, $i, $s) }',
   '}',
+  /* 0.20.17: ha a régi nevekkel egyik port sem válaszolt, a DLL Cv… előtagú függvényeit is kipróbáljuk */
+  'if ($o.Count -eq 0 -and $env:CB_DNP_CV -eq "1") {',
+  '  $src2 = "using System; using System.Runtime.InteropServices; public static class CbDnpCv { " + (& $imp "CvGetMediaCounter") + " " + (& $imp "CvGetStatus") + " }"',
+  '  try { Add-Type -TypeDefinition $src2 } catch { $dg += ("cv add-type: " + $_.Exception.Message) }',
+  '  for ($p = 0; $p -lt 10; $p++) {',
+  '    $m = -99; $s = -99',
+  '    try { $m = [CbDnpCv]::CvGetMediaCounter($p) } catch { $dg += ("cv p" + $p + " hiba: " + $_.Exception.Message); continue }',
+  '    try { $s = [CbDnpCv]::CvGetStatus($p) } catch {}',
+  '    if ($p -lt 4) { $dg += ("cv p" + $p + "=" + $m + "/" + $s) }',
+  '    if ($m -ge 0) { $o += ("{0}|{1}|{2}|{3}" -f $p, $m, -1, $s) }',
+  '  }',
+  '}',
   'Write-Output ("DNPDIAG:" + ($dg -join " ; "))',
   'Write-Output ("DNP:" + ($o -join ";"))'
 ].join('\r\n');
@@ -272,7 +284,7 @@ function dnpRead() {
   const ex = peExports(dll);
   const ps1 = path.join(app.getPath('userData'), 'cbdnp.ps1');
   try { if (!fs.existsSync(ps1) || fs.readFileSync(ps1, 'utf8') !== '\ufeff' + DNP_PS) fs.writeFileSync(ps1, '\ufeff' + DNP_PS, 'utf8'); } catch (e) { return Promise.resolve({ ok: false, why: e.message }); }
-  return new Promise(res => require('child_process').execFile(fs.existsSync(ps) ? ps : 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], { env: Object.assign({}, process.env, { CB_DNP_DLL: dll, CB_DNP_PN: ex.indexOf('GetPrinterPortNum') >= 0 ? '1' : '0' }), windowsHide: true, timeout: 15000 }, (err, out, er) => {
+  return new Promise(res => require('child_process').execFile(fs.existsSync(ps) ? ps : 'powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], { env: Object.assign({}, process.env, { CB_DNP_DLL: dll, CB_DNP_PN: ex.indexOf('GetPrinterPortNum') >= 0 ? '1' : '0', CB_DNP_CV: ex.indexOf('CvGetMediaCounter') >= 0 ? '1' : '0' }), windowsHide: true, timeout: 15000 }, (err, out, er) => {
     const m = /^DNP:(.*)$/m.exec(String(out || '')), dg = (/^DNPDIAG:(.*)$/m.exec(String(out || '')) || [])[1] || '', diag = (path.basename(dll) + ' ' + bits + ' bit · export: ' + ex.slice(0, 40).join(',') + ' · ' + dg).slice(0, 900);
     if (!m) return res({ ok: false, why: ((err && err.killed) ? 'időtúllépés' : (String(er || '').trim().split(/\r?\n/)[0] || (err && err.message) || 'nincs válasz')).slice(0, 200), dll: path.basename(dll), bits, diag });
     const ports = m[1].trim() ? m[1].trim().split(';').map(x => { const [port, left, init, st] = x.split('|').map(Number); return { port, left, init, st }; }) : [];

@@ -1367,7 +1367,7 @@
             add(left === 0 ? 'bad' : st[0] === 'bad' ? 'bad' : (st[0] === 'mid' || (left !== null && left <= 30)) ? 'mid' : 'ok', 'Nyomtató', p.name + (name ? '' : ' (alapértelmezett)') + (st[1] ? ' · ' + st[1] : '') + lp + (left === null ? ' · a papír nincs számolva (Nyomtatás fül)' : ''));
           });
         } catch (e) { add('bad', 'Nyomtató', e.message); }
-        if (B.dnp) { await tmo(dnpPoll(!S.dnp), 25000, 'a DNP-számláló').catch(() => {}); if (S.dnp) add(S.dnp.left == null ? 'mid' : S.dnp.left <= 30 ? 'mid' : 'ok', 'DNP-számláló', S.dnp.left != null ? 'a nyomtató szerint ' + S.dnp.left + ' lap maradt' + (S.dnp.init ? ' (tekercs: ' + S.dnp.init + ')' : '') + ' · ' + new Date(S.dnp.at).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : S.dnp.why); }
+        if (B.dnp) { await tmo(dnpPoll(!S.dnp), 25000, 'a DNP-számláló').catch(() => {}); if (S.dnp) add(S.dnp.left == null ? 'ok' : S.dnp.left <= 30 ? 'mid' : 'ok', 'DNP-számláló', S.dnp.left != null ? 'a nyomtató szerint ' + S.dnp.left + ' lap maradt' + (S.dnp.init ? ' (tekercs: ' + S.dnp.init + ')' : '') + ' · ' + new Date(S.dnp.at).toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' }) : S.dnp.why); }
       }
     }
     add(navigator.onLine ? 'ok' : 'mid', 'Internet', navigator.onLine ? 'van kapcsolat' : 'nincs – a képek a gépen várnak, később feltöltődnek');
@@ -1716,7 +1716,7 @@
       const r = (await B.dnp()).v || {};
       if (!r.ok) { if (!S.dnp || S.dnp.why !== r.why) B.log('DNP-számláló: ' + r.why + (r.diag ? ' · ' + r.diag : '')); S.dnp = { why: r.why }; return; }
       const p = (r.ports || [])[0];
-      if (!p) { if (!S.dnp || !S.dnp.diagged) B.log('DNP-számláló: nincs válasz · ' + (r.diag || '')); S.dnp = { why: 'a nyomtató nem válaszolt (ki van kapcsolva?)', diagged: 1 }; return; }
+      if (!p) { if (!S.dnp || !S.dnp.diagged) B.log('DNP-számláló: nincs válasz · ' + (r.diag || '')); S.dnp = { why: 'a lapszám nem olvasható ki a nyomtatóból (a nyomtatást nem érinti)', diagged: 1 }; return; }
       if (!S.dnp || S.dnp.left !== p.left) B.log('DNP-számláló: maradt ' + p.left + ' lap' + (p.init > 0 ? ' / ' + p.init : '') + ' · állapot ' + p.st + ' · ' + r.dll + ' (' + r.bits + ' bit)');
       S.dnp = { left: p.left, init: p.init > 0 ? p.init : null, st: p.st, at: Date.now() };
     } catch (e) { S.dnp = { why: e.message }; }
