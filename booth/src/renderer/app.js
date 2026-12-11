@@ -393,7 +393,7 @@
      Referencia: a Kamera panelen egy jó próbakép („Legyen ez a referencia”), különben a fényesség 125-ös célértéke.
      2 egymás utáni, 25%-nál jobban eltérő kép → jelzés a kezdőképernyőn + értesítés a panelbe (óránként egyszer);
      ha be van kapcsolva (alap: be), DSLR-nél ISO-korrekció (legfeljebb ±2 fényérték a mentetthez képest), a fehéregyensúlyt a képen javítja. */
-  const XG = { y: [], c: [], fixes: 0 };
+  const XG = { y: [], c: [], fixes: 0 }; S.wbWarn = '';
   function imgStats(img) {
     const W = 160, H = Math.max(1, Math.round(160 * img.naturalHeight / Math.max(1, img.naturalWidth))), c = document.createElement('canvas'); c.width = W; c.height = H;
     const g = c.getContext('2d'); g.drawImage(img, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data;
@@ -473,7 +473,8 @@
     /* 12-11: webkamerás gépen a javított kép számít – ha a javítás rendbe hozza, nincs figyelmeztetés (és a régi eltűnik) */
     let gm = 1;
     if (expoAuto() && WEB() && Math.abs(dev) > 0.10 && st.y > 8 && st.y < 247) gm = Math.max(0.45, Math.min(1.6, Math.log(refY / 255) / Math.log(st.y / 255)));
-    const yEff = gm !== 1 ? 255 * Math.pow(st.y / 255, gm) : st.y, devE = yEff / refY - 1, bad = Math.abs(devE) > 0.25 ? Math.sign(devE) : 0;
+    /* 12-11 18:21: a háttér miatt a mérés pontatlan – csak durva eltérés (>60% vagy >15% kiégett) számít hibának */
+    const yEff = gm !== 1 ? 255 * Math.pow(st.y / 255, gm) : st.y, devE = yEff / refY - 1, bad = (Math.abs(devE) > 0.6 || (devE > 0 && st.hot > 15)) ? Math.sign(devE) : 0;
     XG.y.push(bad); if (XG.y.length > 2) XG.y.shift();
     let note = '';
     /* 12-11: nagy eltérésnél (>50% vagy >8% kiégett) már az első kép után lép, és nagyobbat */
@@ -495,7 +496,7 @@
     /* webkamerás gépen nincs ISO – a képet magát igazítjuk (gm fent: gamma 0,45–1,6, csak 10%-nál nagyobb eltérésnél) */
     let kr = 1, kb = 1;
     /* fehéregyensúly – csak elmentett referenciával (a háttér színe rendezvényenként más) */
-    if (ref && ref.rg > 0 && ref.bg > 0) {
+    if (false && ref && ref.rg > 0 && ref.bg > 0) {   /* 12-11 18:21: a színjelzés kikapcsolva – a háttér színe (pl. arany) tévesen eltérésnek számított */
       const dr = st.rg / ref.rg - 1, db = st.bg / ref.bg - 1;
       if (expoAuto() && Math.max(Math.abs(dr), Math.abs(db)) > 0.08) { kr = Math.max(0.8, Math.min(1.25, ref.rg / st.rg)); kb = Math.max(0.8, Math.min(1.25, ref.bg / st.bg)); }
       const cbad = Math.max(Math.abs(st.rg * kr / ref.rg - 1), Math.abs(st.bg * kb / ref.bg - 1)) > 0.15;   /* a javítás után maradt eltérés számít */
