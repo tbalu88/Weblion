@@ -431,11 +431,30 @@
     B.log('expozíció-őr: ISO ' + was + ' → ' + L[0][0] + ' (automatikus korrekció)');
     return 'ISO ' + was + ' → ' + L[0][0];
   }
+  /* 12-11: kézi expozíció a panelből (harmad fényérték): DSLR-nél az ISO-t lépteti és elmenti, webkamerán a kép világosságát tolja el */
+  async function expoManual(st) {
+    if (!st) return;
+    if (WEB()) {
+      const o = Math.max(-9, Math.min(9, (U().expoOfs || 0) + st));
+      S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { expoOfs: o }) }));
+      B.log('a panel kérte: expozíció ' + (st > 0 ? '+' : '') + st + '/3 → webkamera ' + (o > 0 ? '+' : '') + o + '/3'); return;
+    }
+    if (!B.camProps || !B.camSet) return;
+    const P = await call(B.camProps), iso = P && P.iso; if (!iso || !iso.list || !iso.list.length) { B.log('kézi expozíció: az ISO nem állítható'); return; }
+    const cur = parseFloat(iso.cur); if (!(cur > 0)) return;
+    const want = cur * Math.pow(2, st / 3), L = iso.list.map(v => [v, parseFloat(v)]).filter(x => x[1] > 0);
+    let pick = L.slice().sort((a, b) => Math.abs(Math.log(a[1] / want)) - Math.abs(Math.log(b[1] / want)))[0];
+    if (pick && pick[1] === cur) { const i = L.findIndex(x => x[1] === cur), j = Math.max(0, Math.min(L.length - 1, i + Math.sign(st))); pick = L[j]; }   /* ha a lista csak egész lépéses, legalább egyet lép */
+    if (!pick || pick[1] === cur) { B.log('kézi expozíció: az ISO a határon van (' + iso.cur + ')'); return; }
+    await call(B.camSet, 'iso', pick[0]); XG.iso = pick[1];
+    S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { camProps: Object.assign({}, U().camProps || {}, { iso: pick[0] }) }) }));
+    B.log('a panel kérte: expozíció ' + (st > 0 ? '+' : '') + st + '/3 → ISO ' + iso.cur + ' → ' + pick[0]);
+  }
   /* szín- (kr, kb szorzó) és tónuskorrekció (gamma) egy menetben, táblázattal */
-  function wbFix(img, kr, kb, gm) {
+  function wbFix(img, kr, kb, gm, gain) {
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
-    const D = g.getImageData(0, 0, c.width, c.height), d = D.data, T = new Uint8ClampedArray(256), gg = gm || 1;
-    for (let v = 0; v < 256; v++) T[v] = Math.round(255 * Math.pow(v / 255, gg));
+    const D = g.getImageData(0, 0, c.width, c.height), d = D.data, T = new Uint8ClampedArray(256), gg = gm || 1, k = gain || 1;
+    for (let v = 0; v < 256; v++) T[v] = Math.round(255 * Math.min(1, Math.pow(v / 255, gg) * k));
     for (let i = 0; i < d.length; i += 4) { d[i] = T[Math.min(255, d[i] * kr) | 0]; d[i + 1] = T[d[i + 1]]; d[i + 2] = T[Math.min(255, d[i + 2] * kb) | 0]; }
     g.putImageData(D, 0, 0); return loadImg(c.toDataURL('image/jpeg', 0.95));
   }
@@ -474,7 +493,8 @@
         if (S.scr === 'start') warnings();
       } else if (!cbad && XG.c.every(x => !x) && S.wbWarn) { S.wbWarn = ''; B.log('fehéregyensúly-őr: rendben, a figyelmeztetés megszűnt'); }
     }
-    if (gm !== 1 || kr !== 1 || kb !== 1) { if (gm !== 1) B.log('expozíció-őr: tónuskorrekció a képen (fényesség ' + st.y + ' → kb. ' + refY + ')'); return wbFix(img, kr, kb, gm); }
+    const man = WEB() && U().expoOfs ? Math.pow(2, U().expoOfs / 3) : 1;   /* 12-11: kézi eltolás a panelből (webkamera) */
+    if (gm !== 1 || kr !== 1 || kb !== 1 || man !== 1) { if (gm !== 1) B.log('expozíció-őr: tónuskorrekció a képen (fényesség ' + st.y + ' → kb. ' + refY + ')'); return wbFix(img, kr, kb, gm, man); }
     return img;
   }
   function shotLog(img) {
@@ -1699,6 +1719,7 @@
       if (S.cfg.uiCanary && B.uiHold && !S.canHoldOff) { S.canHoldOff = 1; await call(B.uiHold, 0).catch(() => {}); if (S.uiNew) uiSwap(); } /* próbagép: nincs rendezvény alatti tilalom */
       if (r.uinow && !S.uiNowAt) { S.uiNowAt = 1; B.log('a panel kérte: felület frissítése most'); if (B.uiHold) await call(B.uiHold, 0).catch(() => {}); try { localStorage.removeItem('cb_lastshot'); } catch (e) { /* */ } if (B.uiCheck) { const u = await call(B.uiCheck).catch(() => false); if (!u && S.uiNew) uiSwap(true); } else if (S.uiNew) uiSwap(true); setTimeout(() => { S.uiNowAt = 0; }, 120000); }
       if (r.uiback && B.uiRollback && !S.uiBackAt) { S.uiBackAt = 1; B.log('a panel kérte: vissza az előző felületre'); if (B.uiHold) await call(B.uiHold, Date.now() + 2 * 3600 * 1000).catch(() => {}); await call(B.uiRollback); }
+      if (r.ev) await expoManual(Number(r.ev) || 0);
       if (r.shot && B.winShot && B.sendShot && !S.shotBusy) { S.shotBusy = true; try { const d = await call(B.winShot); await call(B.sendShot, d); B.log('képernyőkép elküldve a panelnek'); } catch (e) { B.log('képernyőkép: ' + e.message); } finally { S.shotBusy = false; } }
     } catch (e) { B.log('panelparancs: ' + e.message); }
   }
@@ -1732,7 +1753,7 @@
     dnpPoll().catch(() => {});
     const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
-      aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
+      xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
     try { const r = await call(B.beat, body); if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   setInterval(beat, 60000); setTimeout(beat, 6000);

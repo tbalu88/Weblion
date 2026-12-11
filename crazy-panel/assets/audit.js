@@ -353,7 +353,7 @@
 				(!f.shOk || up ? '<button type="button" class="cpx-btn sm gp-upbtn" data-gupd="' + esc(d.id) + '"' + (up ? ' disabled' : '') + '>' + (up ? 'Frissítés folyamatban' : 'Program frissítése') + '</button>' : '') +
 				'<button type="button" class="cpx-btn ghost sm" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</button>' +
 				(d.v20 ? '<button type="button" class="cpx-btn ghost sm" data-gcmd="' + esc(d.id) + '|shot"' + ((d.cmd || []).indexOf('shot') >= 0 ? ' disabled' : '') + '>' + ((d.cmd || []).indexOf('shot') >= 0 ? 'Képernyőkép kérve' : 'Képernyőkép') + '</button>' : '') +
-				'</div>' + gMore(d);
+				'</div>' + (d.v20 && !d.off ? '<div class="gp-ev"><span>Expozíció' + (d.xp ? ': <b>' + esc(d.xp) + '</b>' : '') + (d.evp ? ' <small>(' + (d.evp > 0 ? '+' : '−') + Math.abs(d.evp) + '/3 vár a gépre)</small>' : '') + '</span><button type="button" class="cpx-btn ghost sm" data-gev="' + esc(d.id) + '|evdn" title="Sötétebb – egyharmad fényérték">−⅓</button><button type="button" class="cpx-btn ghost sm" data-gev="' + esc(d.id) + '|evup" title="Világosabb – egyharmad fényérték">+⅓</button></div>' : '') + gMore(d);
 			return '<article class="gp-d' + (d.off ? ' off' : '') + (d.on ? ' live' : '') + (prs.length ? ' warn' : '') + '">' +
 				'<header class="gp-dh"><i class="gp-dot' + (d.on ? ' on' : '') + '" aria-hidden="true"></i><b>' + esc(d.name) + '</b>' + (f.ver ? '<span class="gp-vb' + (f.shOk ? '' : ' new') + '" title="' + (f.shOk ? 'Naprakész program' : 'Frissíthető') + '">v' + esc(f.ver) + '</span>' : '') + '</header>' +
 				'<small class="gp-ago">' + state + '</small>' +
@@ -365,6 +365,11 @@
 		tiles.querySelectorAll('[data-gdeal]').forEach(b => b.addEventListener('click', () => go('deal', Number(b.dataset.gdeal))));
 		tiles.querySelectorAll('[data-gupd]').forEach(b => b.addEventListener('click', async () => { if (!window.confirm('Frissíted a gépen a Crazy Booth programot a legújabb változatra? A gép csak akkor frissít, ha épp nem fotóznak, a program pár másodpercre bezárul és újraindul.')) return; b.disabled = true; b.textContent = 'Frissítés kérve'; try { await post('cp_bdg_upd', { dev: b.dataset.gupd }); G.sig = ''; gLoad(true); } catch (e) { b.disabled = false; b.textContent = e.message; } }));
 		tiles.querySelectorAll('details.gp-more').forEach(x => x.addEventListener('toggle', () => { G.more = G.more || {}; G.more[x.dataset.gm] = x.open; }));
+		/* 12-11: kézi expozíció ⅓ lépésben – a gép a következő jelentkezéskor (≤1 perc) állítja: DSLR-nél az ISO-t, webkamerán a kép világosságát */
+		tiles.querySelectorAll('[data-gev]').forEach(b => b.addEventListener('click', async () => {
+			const [dev, cmd] = b.dataset.gev.split('|'); b.disabled = true;
+			try { await post('cp_bdg_cmd', { dev, cmd }); gLoad(true); } catch (e) { window.alert(e.message); } finally { b.disabled = false; }
+		}));
 		tiles.querySelectorAll('[data-gcmd]').forEach(b => b.addEventListener('click', async () => {
 			const [dev, cmd] = b.dataset.gcmd.split('|');
 			const Q = { uinow: 'A gép most letölti és betölti a legújabb buildet – akkor is, ha épp rendezvényen van (csak tétlen kezdőképernyőn cserél, fotózás közben soha). Mehet?' };
@@ -660,6 +665,7 @@
 		'.gp-t details summary{cursor:pointer;font-size:12.5px;color:#2F5BD8;margin-top:4px}.gp-log{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:11.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:#F7F6F3;border:1px solid var(--li);border-radius:8px;padding:8px 10px;margin:6px 0 0}.gp-log mark{background:#FDECEA;color:#9B2C1F}' +
 		'@media (max-width:760px){.gp-t th:nth-child(2),.gp-t td:nth-child(2){display:none}}' +
 		/* v2.9.408: gépenkénti sávok */
+		'.gp-ev{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}.gp-ev span{flex:1;min-width:140px;font-size:13.5px}.gp-ev small{color:var(--mu)}.gp-ev .cpx-btn{min-width:52px;font-weight:700}' +
 		'.gp-xr{display:flex;gap:12px;align-items:center;margin:0 0 8px}.gp-xr img{width:120px;height:auto;border-radius:8px;flex-shrink:0}.gp-xr div{display:flex;flex-direction:column;gap:2px}.gp-xr small{color:var(--mu)}' +
 		'.gp-kh{color:var(--mu);font-size:13.5px;margin:0 0 8px}.gp-kt{overflow-x:auto}.gp-kt td{vertical-align:middle}.gp-ka{display:flex;flex-wrap:wrap;gap:6px}.gp-kdel{color:#C2392F}.gp-koff{color:#C2392F}.gp-kv{display:block;margin-top:4px;user-select:all;font-size:12px;overflow-wrap:anywhere}.gp-knew{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#E3F4EB;border-radius:10px;padding:10px 12px;margin:0 0 10px}.gp-knew code{user-select:all;overflow-wrap:anywhere;font-size:13px}.gp-knote{background:#FCF0DC;border-radius:10px;padding:8px 12px;margin:0 0 10px}.gp-kadd{display:flex;gap:8px;margin:10px 0 4px;flex-wrap:wrap}.gp-kadd input{flex:1;min-width:180px;padding:8px 10px;border:1px solid #E7E2DA;border-radius:8px;font:inherit}' +
 		'.gp-ops{flex-basis:100%;color:var(--ink);font-weight:600}.gp-h{font:700 15px Inter,sans-serif;margin:18px 0 8px}.gp-d.live{border-color:#CFE9D8}.gp-ago{font-variant-numeric:tabular-nums}.gp-evt{display:flex;flex-direction:column;gap:2px;padding:8px 10px;background:#F7F6F3;border-radius:10px}.gp-evm{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12.5px;color:var(--mu)}.gp-deal{border:0;background:none;padding:0;font:600 13px Inter,sans-serif;color:#2F5BD8;text-align:left;cursor:pointer;overflow-wrap:anywhere}.gp-deal:hover{text-decoration:underline}.gp-gal{font-size:12.5px;font-weight:600;color:#2F5BD8;text-decoration:none;white-space:nowrap;margin-left:auto}.gp-gal:hover{text-decoration:underline}' +

@@ -108,7 +108,7 @@ function cp_bdg_ajax_list() {
 			'deal' => $b ? (int) ($b['deal'] ?? 0) : 0, 'title' => $b ? (string) ($b['title'] ?? '') : '', 'gal' => $b && !empty($b['ev']) ? CP_BOOTH_GAL . $b['ev'] . '/' : '', 'probs' => $b ? (array) ($b['probs'] ?? array()) : array(),
 			'cam' => $b ? ($b['cam'] ?? null) : null, 'bnet' => $b ? !empty($b['net']) : null, 'queue' => $b ? (int) ($b['queue'] ?? 0) : 0, 'err' => $b && !empty($b['err']) && time() - (int) ($b['err_at'] ?? 0) < 1800 ? (string) $b['err'] : '',
 			'build' => $b && strpos((string) $b['ver'], '/') !== false ? (string) substr(strrchr((string) $b['ver'], '/'), 1) : '', 'build_new' => (function () use ($id) { $bl = cp_bdg_builds(); $t = $bl['stable']; if (!empty(cp_bdg_canary_all()[$id]) && $bl['canary'] > $t) { $t = $bl['canary']; } return $t; })(),
-			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
+			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'evp' => (int) ((cp_bdg_cmd_all()[$id] ?? array())['ev'] ?? 0), 'xp' => $b ? (string) ($b['xp'] ?? '') : '', 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)),
 			/* 2026-12-04: a Beosztásban erre a dealre véglegesített kezelő(k) – így látszik, ki van a gépnél */
 			'ops' => $b && !empty($b['deal']) ? cp_bdg_ops((int) $b['deal']) : array());
@@ -188,6 +188,7 @@ function cp_bdg_cmd_take($dev) {
 	$dev = (string) $dev; $all = cp_bdg_cmd_all(); $out = array('canary' => !empty(cp_bdg_canary_all()[$dev]) ? 1 : 0);
 	if (!empty($all[$dev]) && is_array($all[$dev])) {
 		foreach (array('uinow', 'uiback', 'shot') as $k) { if (!empty($all[$dev][$k]) && time() - (int) $all[$dev][$k] < DAY_IN_SECONDS) { $out[$k] = 1; } }
+		if (!empty($all[$dev]['ev'])) { $out['ev'] = max(-9, min(9, (int) $all[$dev]['ev'])); } /* 12-11: kézi expozíció, harmad fényértékben (összesítve) */
 		unset($all[$dev]); update_option('cp_bdg_cmd', $all, false);
 	}
 	return $out;
@@ -198,10 +199,13 @@ function cp_bdg_ajax_cmd() {
 	$id = sanitize_text_field(wp_unslash($_POST['dev'] ?? '')); $devs = cp_booth_devs();
 	if (!isset($devs[$id]) || $id === 'panel') { cp_el_err('Nincs ilyen gép.', 404); }
 	$cmd = sanitize_key(wp_unslash($_POST['cmd'] ?? ''));
-	$L = array('uinow' => 'felület frissítése most', 'uiback' => 'vissza az előző felületre', 'shot' => 'képernyőkép kérése', 'canary_on' => 'próbagép bekapcsolva', 'canary_off' => 'próbagép kikapcsolva');
+	$L = array('evup' => 'expozíció +⅓', 'evdn' => 'expozíció −⅓', 'uinow' => 'felület frissítése most', 'uiback' => 'vissza az előző felületre', 'shot' => 'képernyőkép kérése', 'canary_on' => 'próbagép bekapcsolva', 'canary_off' => 'próbagép kikapcsolva');
 	if (!isset($L[$cmd])) { cp_el_err('Ismeretlen parancs.'); }
 	if ($cmd === 'canary_on' || $cmd === 'canary_off') {
 		$c = cp_bdg_canary_all(); if ($cmd === 'canary_on') { $c[$id] = 1; } else { unset($c[$id]); } update_option('cp_bdg_canary', $c, false);
+	} elseif ($cmd === 'evup' || $cmd === 'evdn') {
+		$a = cp_bdg_cmd_all(); $cur = is_array($a[$id] ?? null) ? $a[$id] : array(); $cur['ev'] = max(-9, min(9, (int) ($cur['ev'] ?? 0) + ($cmd === 'evup' ? 1 : -1))); if (!$cur['ev']) { unset($cur['ev']); }
+		if ($cur) { $a[$id] = $cur; } else { unset($a[$id]); } update_option('cp_bdg_cmd', $a, false);
 	} else {
 		$a = cp_bdg_cmd_all(); $a[$id] = array_merge(is_array($a[$id] ?? null) ? $a[$id] : array(), array($cmd => time())); update_option('cp_bdg_cmd', $a, false);
 		if ($cmd === 'shot') { delete_transient('cp_bshot_' . md5($id)); delete_transient('cp_bshot_at_' . md5($id)); }
