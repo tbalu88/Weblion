@@ -49,7 +49,13 @@ function cp_bn_quiet_now($cfg) {
 	return $f <= $t ? ($n >= $f && $n < $t) : ($n >= $f || $n < $t);
 }
 /* éles rendezvény-e: a deal ma lefoglalt rendezvény (a próbagépek, teszt-rendezvények nem) */
-function cp_bn_live_deal($deal) { $deal = (int) $deal; if (!$deal || !function_exists('cp_blog_today')) { return false; } foreach (cp_blog_today() as $e) { if ((int) $e['deal'] === $deal) { return true; } } return false; }
+/* 12-11: éjfél után reggel 6-ig az előző nap rendezvényei is élesek (a tegnapi éjféli riasztások elmaradtak) */
+function cp_bn_live_deal($deal) {
+	$deal = (int) $deal; if (!$deal || !function_exists('cp_blog_today')) { return false; }
+	$days = array(wp_date('Y-m-d')); if ((int) wp_date('G') < 6) { $days[] = wp_date('Y-m-d', time() - DAY_IN_SECONDS); }
+	foreach ($days as $dy) { foreach (cp_blog_today($dy) as $e) { if ((int) $e['deal'] === $deal) { return true; } } }
+	return false;
+}
 /* küldés: $live = most rendezvény alatt van-e (a „csak rendezvény alatt” beállításhoz) */
 /* $pum: csak a Pumble-üzenethez fűzött további linkek (markdown), pl. a kezelői adatlap */
 function cp_bn_send($kind, $txt, $hash, $by = 'Crazy Booth', $live = true, $pum = '') {

@@ -104,12 +104,13 @@ function cp_blog_alert_to() {
 	return $out;
 }
 /* a mai lefoglalt rendezvények kezdési idővel (10 percig tárolva) */
-function cp_blog_today() {
-	$day = wp_date('Y-m-d'); $ck = 'cp_bl_today_' . $day; $c = get_transient($ck);
+function cp_blog_today($day = '') {
+	if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) { $day = wp_date('Y-m-d'); } $ck = 'cp_bl_today_' . $day; $c = get_transient($ck);
 	if (is_array($c)) { return $c; }
 	if (!function_exists('cp_sm_fetch_range') || !function_exists('cp_panel_normalize')) { return array(); }
 	$info = null; $rows = cp_sm_fetch_range($day, $day, $info);
-	if (is_wp_error($rows)) { return array(); }
+	/* 12-11: ha a Salesmate épp nem válaszol, a legutóbb sikeresen lekért lista (különben a riasztások csendben elmaradtak) */
+	if (is_wp_error($rows)) { $keep = get_option('cp_bl_today_keep', array()); return is_array($keep) && isset($keep[$day]) && is_array($keep[$day]) ? $keep[$day] : array(); }
 	$out = array();
 	foreach (cp_panel_normalize($rows) as $e) {
 		if ($e['date'] !== $day || $e['state'] !== 'booked') { continue; }
@@ -121,6 +122,8 @@ function cp_blog_today() {
 		$out[] = array('deal' => $deal, 'title' => (string) $e['title'], 'min' => $min);
 	}
 	set_transient($ck, $out, 10 * MINUTE_IN_SECONDS);
+	$keep = get_option('cp_bl_today_keep', array()); if (!is_array($keep)) { $keep = array(); }
+	$keep[$day] = $out; krsort($keep); update_option('cp_bl_today_keep', array_slice($keep, 0, 3, true), false);
 	return $out;
 }
 function cp_blog_alerts() {
