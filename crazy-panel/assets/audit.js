@@ -332,7 +332,7 @@
 		Object.keys(by).filter(k => k.indexOf('anon:') === 0).forEach(k => list.push({ id: k, name: by[k][0].name, anon: 1, rows: by[k], beat: 0, seen: by[k][0].at }));
 		const hour = r.now - 3600, on = d => d.beat && r.now - d.beat < 100, badN = d => d.rows.filter(x => x.at > hour).reduce((n, x) => n + (x.r || []).filter(t => BAD.test(t)).length, 0);
 		list.forEach(d => { d.on = on(d); d.bad = badN(d); d.lastAt = Math.max(d.beat || 0, d.seen || 0, d.rows[0] ? d.rows[0].at : 0); });
-		list.sort((a, b) => (b.on - a.on) || ((b.bad > 0) - (a.bad > 0)) || (b.lastAt - a.lastAt));
+		list.sort((a, b) => (b.on - a.on) || (a.on ? String(a.name || '').localeCompare(String(b.name || ''), 'hu', { numeric: true }) : b.lastAt - a.lastAt)); /* 12-11: futó gépek név szerint – ne ugráljanak a csempék frissítéskor */
 		const nOn = list.filter(d => d.on).length, nBad = list.filter(d => d.on && d.bad).length;
 		main.querySelector('[data-gsum]').innerHTML = '<b>' + nOn + '</b> gép fut' + (nBad ? ' · <b class="bad">' + nBad + ' gépnél</b> hiba az elmúlt órában' : ' · az elmúlt órában nem volt hiba');
 		/* v2.9.409: csempék – csak ami most nem működik (a gép Áttekintéséből + a jelentésből), verzió build nélkül, kattintható rendezvény, galéria */
