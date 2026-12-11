@@ -1113,7 +1113,11 @@
     let L = [];
     if (!navigator.onLine) L.push(['Nincs internet – a képek a gépen várnak, a QR később is működik', 'mid']);
     try { const r = await B.cloudStatus(); if (r && r.ok) { const s = r.v; if (s.queued > 0 && (s.err || !navigator.onLine)) L.push(['Feltöltésre vár: ' + s.queued + ' kép' + (s.err ? ' (' + s.err + ')' : ''), 'mid']); if (s.err && /kulcs/.test(s.err)) L.push(['A gépkulcsot a galéria elutasította – F2 → Gépkulcs', '']); } } catch (e) { /* */ }
-    if (WEB() && S.stream && !S.stream.getVideoTracks().some(t => t.readyState === 'live')) L.push(['A kamera kapcsolata megszakadt – húzd ki és dugd vissza, vagy indítsd újra a programot', '']);
+    /* 12-11: ha a webkamera folyama leállt (pl. Macen alvás / kamera-váltás után), előbb magától újranyitjuk – csak akkor jelez, ha ez sem sikerül */
+    if (WEB() && S.stream && !S.stream.getVideoTracks().some(t => t.readyState === 'live')) {
+      let ok = false; try { const st = await webStream(); ok = !!(st && st.getVideoTracks().some(t => t.readyState === 'live')); if (ok) B.log('webkamera: a folyam leállt, újranyitva'); } catch (e) { ok = false; }
+      if (!ok) L.push(['A kamera kapcsolata megszakadt – húzd ki és dugd vissza, vagy indítsd újra a programot', '']);
+    }
     if (!remote() && !isStation()) printList().forEach(n => { const l = paperLeft(n); if (l === 0) L.push(['Elfogyott a papír' + (printList().length > 1 ? ' (' + pName(n) + ')' : '') + ' – szólj a kezelőnek', '']); else if (l !== null && l <= 30) L.push(['Kevés a papír: ' + l + ' lap' + (printList().length > 1 ? ' (' + pName(n) + ')' : ''), 'mid']); });
     const d = new Date(); if (d.getFullYear() < 2026) L.push(['A gép órája rossz (' + d.toLocaleDateString('hu-HU') + ') – a képek dátuma hibás lesz', '']);
     /* 2026-11-26: a nyomtató állapota a kezdőképernyőn is (ki van kapcsolva, kifogyott) – csak ha van nyomtatós mód */
