@@ -559,3 +559,6 @@ body.win .corner{display:none}
 
 /* 12-11: ☀ Kamera panel – automatikus korrekció kapcsoló */
 .evp-auto{display:flex;gap:10px;align-items:center;margin:6px 0 10px;font-size:14px;cursor:pointer}.evp-auto input{width:20px;height:20px;flex-shrink:0}
+
+/* 12-11: figyelmeztetés bezárása */
+.warn span{display:inline-flex;align-items:center;gap:10px}.warn-x{flex-shrink:0;width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.2);color:#fff;font-size:18px;line-height:1;cursor:pointer;pointer-events:auto}.warn-x:hover{background:rgba(255,255,255,.35)}.warn{pointer-events:none}.warn span{pointer-events:auto}

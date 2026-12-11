@@ -1119,7 +1119,11 @@
     if (S.expoWarn) L.push([S.expoWarn, '']); if (S.wbWarn) L.push([S.wbWarn, '']);
     S.warnL = L.map(x => x[0]);
     diagProblems('kezdőképernyő', L.filter(x => !x[1]).map(x => x[0]));
-    const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ w.innerHTML = L.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '</span>').join(''); w.hidden = !L.length;
+    const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ /* 12-11: a figyelmeztetés bezárható (×) – amíg ugyanaz a hiba áll, rejtve marad; ha megszűnik, majd újra előjön, megint látszik */
+    S.warnHide = S.warnHide || new Set(); { const cur = new Set(L.map(x => x[0])); [...S.warnHide].forEach(t => { if (!cur.has(t)) S.warnHide.delete(t); }); }
+    const LV = L.filter(x => !S.warnHide.has(x[0]));
+    w.innerHTML = LV.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '<button type="button" class="warn-x" data-warnx="' + esc(x[0]) + '" aria-label="Figyelmeztetés bezárása">×</button></span>').join(''); w.hidden = !LV.length;
+    w.querySelectorAll('[data-warnx]').forEach(b => b.addEventListener('click', ev => { ev.stopPropagation(); S.warnHide.add(b.dataset.warnx); b.closest('span').remove(); w.hidden = !w.querySelector('span'); B.log('figyelmeztetés bezárva: ' + b.dataset.warnx.slice(0, 80)); }));
   }
   setInterval(() => { if (S.scr === 'start') warnings(); }, 20000);
   window.addEventListener('online', warnings); window.addEventListener('offline', warnings);
