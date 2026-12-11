@@ -413,12 +413,12 @@
   async function expoIso(ratio) {
     if (WEB() || !B.camProps || !B.camSet) return '';
     const P = await call(B.camProps), iso = P && P.iso; if (!iso || !iso.list || !iso.list.length) return '';
-    const cur = parseFloat(iso.cur); if (!(cur > 0)) return '';
-    const base = parseFloat((U().camProps || {}).iso) || cur, lo = base / 4, hi = Math.min(base * 4, 3200);
+    const cur = parseFloat(iso.cur); if (!(cur > 0)) return ''; XG.iso = cur;
+    const base = parseFloat((U().camProps || {}).iso) || cur, lo = base / 4, hi = Math.min(base * 4, 1600); /* 12-11: 1600 fölé nem – onnan a vaku kell */
     const want = Math.max(lo, Math.min(hi, cur * ratio));
     const L = iso.list.map(v => [v, parseFloat(v)]).filter(x => x[1] > 0).sort((a, b) => Math.abs(Math.log(a[1] / want)) - Math.abs(Math.log(b[1] / want)));
     if (!L.length || L[0][1] === cur) return '';
-    const was = String(iso.cur); await call(B.camSet, 'iso', L[0][0]); XG.fixes++;
+    const was = String(iso.cur); await call(B.camSet, 'iso', L[0][0]); XG.fixes++; XG.iso = L[0][1];
     B.log('expozíció-őr: ISO ' + was + ' → ' + L[0][0] + ' (automatikus korrekció)');
     return 'ISO ' + was + ' → ' + L[0][0];
   }
@@ -436,7 +436,9 @@
     if (XG.y.length === 2 && XG.y[0] && XG.y[0] === XG.y[1]) {
       const dark = bad < 0, pct = Math.round(Math.abs(dev) * 100);
       let fix = ''; if (expoAuto()) { try { fix = await expoIso(Math.pow(refY / Math.max(1, st.y), 2.2)); } catch (e) { B.log('expozíció-őr ISO: ' + e.message); } }
-      note = 'A képek ' + (dark ? 'túl sötétek' : 'túl világosak') + ' (' + pct + '%-kal a referencia ' + (dark ? 'alatt' : 'felett') + ')' + (fix ? ' – automatikusan javítva: ' + fix : ' – kezelő: ☀ Kamera panel, ' + (dark ? 'emeld az ISO-t / nézd meg a vakut' : 'csökkentsd az ISO-t'));
+      /* 12-11: ha az ISO már elérte az 1600-at, és a kép még mindig sötét: a vaku fényerejét kell emelni */
+      const isoTop = dark && !fix && XG.iso >= 1600;
+      note = 'A képek ' + (dark ? 'túl sötétek' : 'túl világosak') + ' (' + pct + '%-kal a referencia ' + (dark ? 'alatt' : 'felett') + ')' + (isoTop ? ' – az ISO már ' + XG.iso + ': emeld a vaku fényerejét!' : fix ? ' – automatikusan javítva: ' + fix : ' – kezelő: ☀ Kamera panel, ' + (dark ? 'emeld az ISO-t / nézd meg a vakut' : 'csökkentsd az ISO-t'));
       S.expoWarn = note; B.log('expozíció-őr: ' + note + ' · fényesség ' + st.y + ' / ref ' + refY);
       expoReport('expo', note, st, refY); XG.y = [];
       if (S.scr === 'start') warnings();
