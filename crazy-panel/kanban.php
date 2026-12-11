@@ -614,7 +614,9 @@ function cp_kb_fault_card($title, $descr, $deal = 0) {
 	if (!$bid) { $bid = cp_kb_new_board('Csapat', 'team', array('Teendő', 'Folyamatban', 'Ellenőrzésre vár', 'Kész')); }
 	$lid = (int) $wpdb->get_var($wpdb->prepare("SELECT id FROM $L WHERE board_id = %d AND name = %s AND deleted_at IS NULL LIMIT 1", $bid, 'Géphibák'));
 	if (!$lid) { $pos = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(MAX(pos), -1) + 1 FROM $L WHERE board_id = %d", $bid)); $wpdb->insert($L, array('board_id' => $bid, 'name' => 'Géphibák', 'pos' => $pos)); $lid = (int) $wpdb->insert_id; }
-	$ak = array(); foreach (cp_kb_people() as $p) { if (preg_match('/ákos/iu', $p['n'])) { $ak[] = $p['id']; } }
+	/* 12-11: ideiglenesen (tesztként, 2027-01-01-ig) Tóth Balázs is megkapja */
+	$tmp = time() < strtotime('2027-01-01');
+	$ak = array(); foreach (cp_kb_people() as $p) { if (preg_match('/ákos/iu', $p['n']) || ($tmp && preg_match('/tóth\s+balázs/iu', $p['n']))) { $ak[] = $p['id']; } }
 	$top = (int) $wpdb->get_var($wpdb->prepare("SELECT COALESCE(MIN(pos), 1) - 1 FROM $C WHERE list_id = %d", $lid));
 	$now = cp_kb_now();
 	$wpdb->insert($C, array('board_id' => $bid, 'list_id' => $lid, 'pos' => $top, 'title' => mb_substr($title, 0, 250), 'descr' => $descr, 'assignees' => implode(',', $ak), 'labels' => '', 'deal_id' => $deal ? (int) $deal : null, 'created_by' => 'Crazy panel', 'created_at' => $now, 'updated_at' => $now));
