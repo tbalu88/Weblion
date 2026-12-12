@@ -1103,7 +1103,9 @@
     const im = S.tpl.img, W = im.naturalWidth || im.width, H = im.naturalHeight || im.height, land = W > H;
     const d = BoothTplEd.preset(0, land), k = d.w / W, c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').drawImage(im, 0, 0);
     d.layers.push({ id: 'base', type: 'image', name: 'Eddigi sablon', src: c.toDataURL('image/png'), x: 0, y: 0, w: d.w, h: d.h, rot: 0, vis: 1, lock: 1, op: 1 });
-    S.tpl.holes.forEach((r, i) => { const n = (S.tpl.map[i] % 4) + 1; d.layers.push({ id: 'h' + i, type: 'photo', n, name: 'Fotó ' + n, x: Math.round(r[0] * k), y: Math.round(r[1] * k), w: Math.round(r[2] * k), h: Math.round(r[3] * k), rot: 0, vis: 1, lock: 0, r: 0, sw: 0, sc: '#FFFFFF' }); });
+    /* 12-12: a fotóablakok a sablon ALÁ kerülnek (elöl a sablon), és körben pad + 2 px-lel nagyobbak – ne kelljen kézzel hátraküldeni és nagyítani */
+    const e = (S.tpl.pad || 1) + 2;
+    S.tpl.holes.forEach((r, i) => { const n = (S.tpl.map[i] % 4) + 1; d.layers.splice(i, 0, { id: 'h' + i, type: 'photo', n, name: 'Fotó ' + n, x: Math.round((r[0] - e) * k), y: Math.round((r[1] - e) * k), w: Math.round((r[2] + 2 * e) * k), h: Math.round((r[3] + 2 * e) * k), rot: 0, vis: 1, lock: 0, r: 0, sw: 0, sc: '#FFFFFF' }); });
     return d;
   }
   async function tpEdit(nu) {
