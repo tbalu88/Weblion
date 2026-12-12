@@ -845,7 +845,7 @@
     else if (act === 'sbreset') {
       const ok = await ask('Vissza a panel sablonjára?', 'A gépen szerkesztett sablon törlődik erről a gépről, és újra a panelben mentett sablon lesz érvényes (ha van).', [['y', 'Igen, vissza a panel sablonjára', 'del'], ['', 'Mégse', 'ghost']]);
       if (!ok) return;
-      await kvSet(sbKey(), undefined); await loadTemplate(); tplInfo(); modeInfo(); $('[data-sbreset]').hidden = true; sbInfo(null);
+      await kvSet(sbKey(), undefined); await loadTemplate(); tplInfo(); modeInfo(); $('[data-sbreset]').hidden = true; sbInfo(null); tplInfo();
       note(S.tpl ? 'Újra a panel sablonja érvényes (' + S.tpl.shots + ' fotó).' : 'A gépen mentett sablon törölve; ennél a rendezvénynél nincs panelsablon – alap keret.');
     }
     else if (act === 'glsel') { S.gsel = new Set(); glMark(); glTb(); }
@@ -1211,7 +1211,7 @@
     try { const j = JSON.parse(await f.text()); if (!j || j.crazyBooth !== 1) throw new Error('Ez nem Crazy Booth beállításfájl'); const o = {}; EXP_KEYS.forEach(k => { if (j.cfg && j.cfg[k] !== undefined) o[k] = j.cfg[k]; }); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, o)); if (Array.isArray(j.presets)) preStore(j.presets); await fillForm(); modeInfo(); $('[data-stmsg]').textContent = 'Beállítások betöltve.'; }
     catch (x) { $('[data-stmsg]').textContent = 'Importálás: ' + x.message; }
   });
-  function tplInfo() { sbSlots(); const pv = $('[data-tplprev]'); if (pv) { pv.hidden = !(S.tpl && S.tpl.img); if (S.tpl && S.tpl.img) pv.src = S.tpl.img.src; } const el = $('[data-tplinfo]'); if (el) el.textContent = 'Sablon: ' + (S.tpl ? S.tplName + ' · ' + S.tpl.shots + ' fotó' : (S.cfg.event && S.cfg.event.deal ? 'nincs – alap keret' : 'nincs rendezvény kiválasztva – alap keret')); }
+  function tplInfo() { sbSlots(); { const tb = $('[data-tplback]'); if (tb) tb.hidden = !(S.tpl && /^a gépen/.test(S.tplName || '')); } /* 12-12: a rétegszerkesztővel mentett sablonról is vissza lehessen állni */ const pv = $('[data-tplprev]'); if (pv) { pv.hidden = !(S.tpl && S.tpl.img); if (S.tpl && S.tpl.img) pv.src = S.tpl.img.src; } const el = $('[data-tplinfo]'); if (el) el.textContent = 'Sablon: ' + (S.tpl ? S.tplName + ' · ' + S.tpl.shots + ' fotó' : (S.cfg.event && S.cfg.event.deal ? 'nincs – alap keret' : 'nincs rendezvény kiválasztva – alap keret')); }
   /* a panelből visszatérve a sablon újratöltődik */
   /* v0.9.1: a panel-ablak bezárásakor (sablonszerkesztő) azonnal újratöltjük a sablont */
   if (B.onChildClosed) B.onChildClosed(() => { if (S.tplEditing) window.dispatchEvent(new Event('focus')); });
