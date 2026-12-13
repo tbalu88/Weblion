@@ -206,14 +206,17 @@
 	/* v2.9.408: gépenkénti nézet – minden gép egy sáv (állapot, gombok), lenyitva az eseményei (az ismétlődők összevonva) és a teljes napló.
 	   10+ gépnél is követhető: elöl a futó, majd a hibás gépek. */
 	function gView(main) {
-		/* 12-13: flottanézet – állapotsáv (szűrő), riasztások, tömör gépkártyák, jobbra a kiválasztott gép részletei */
-		main.innerHTML = '<div class="au gp"><div class="au-head"><div class="au-ht"><h2>Szelfigépek</h2></div><p>A gépek percenként jelentkeznek; a hibáikat és a naplójukat maguktól küldik. Kattints egy gépre a részletekhez és a távoli műveletekhez.</p></div>' +
-			'<div class="gx-top"><div class="gx-kpi" data-gkpi role="group" aria-label="Szűrés állapot szerint"></div><button type="button" class="cpx-btn ghost sm" data-gre>↻ Frissítés</button></div>' +
-			'<div class="gx-mid"><div data-gpc></div><div class="gx-al" data-gal hidden></div></div>' +
-			'<div class="gx-wrap"><div class="gp-devs gx-cards" data-gcards><div class="cpx-muted">Betöltés…</div></div><aside class="gx-det" data-gdet aria-live="polite"></aside></div>' +
+		/* 12-13: flottaáttekintés – állapotkártyák, rendszerállapot, nyomat-grafikon, riasztások; Gépek / Térkép / Lista; jobbra a kiválasztott gép */
+		main.innerHTML = '<div class="au gp gx"><div class="gx-head"><div><h2>Szelfigépek</h2><p>A gépek, rendezvények és rendszerek valós idejű állapota</p></div>' +
+			'<label class="gx-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" data-gq placeholder="Keresés (gép, rendezvény, helyszín)…" aria-label="Keresés a gépek között"></label>' +
+			'<button type="button" class="gx-ib" data-gre title="Frissítés" aria-label="Frissítés"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>' +
+			'<div class="gx-kpi" data-gkpi role="group" aria-label="Szűrés állapot szerint"></div>' +
+			'<div class="gx-row3"><section class="gx-box" data-gsys></section><section class="gx-box" data-gpc></section><section class="gx-box" data-gal></section></div>' +
+			'<div class="gx-wrap"><div class="gx-mainc"><div class="gx-bar"><div class="gx-tabs" role="tablist" data-gvt></div><select data-gfs aria-label="Állapot"></select><select data-gfe aria-label="Rendezvény"></select></div><div data-gbody></div></div><aside class="gx-det" data-gdet aria-live="polite"></aside></div>' +
 			(C.au.adm ? '<h3 class="gp-h">Expozíció-referencia</h3><div class="gp-keys" data-gxref><p class="cpx-muted">Betöltés…</p></div>' : '') + (C.au.adm ? '<h3 class="gp-h">Gépkulcsok</h3><div class="gp-keys" data-gkeys><p class="cpx-muted">Betöltés…</p></div>' : '') + '</div>';
 		bindSeg(main);
 		main.querySelector('[data-gre]').addEventListener('click', () => gLoad());
+		main.querySelector('[data-gq]').addEventListener('input', e => { G.q = e.target.value.trim().toLowerCase(); clearTimeout(G.qt); G.qt = setTimeout(() => gDraw(main), 150); });
 		gLoad();
 		if (C.au.adm) { gKeys(main.querySelector('[data-gkeys]')); gXref(main.querySelector('[data-gxref]')); }
 		clearInterval(G.t); G.t = setInterval(() => { if (!main.isConnected || S.mode !== 'gep') { clearInterval(G.t); return; } if (!document.hidden && !(window.CPXIdle && window.CPXIdle())) gLoad(true); }, 60000);
@@ -348,14 +351,6 @@
 		if (t === 'mirror') return svg('<circle cx="30" cy="6" r="4" fill="#F3D27A"/><rect x="12" y="11" width="36" height="86" rx="5" fill="' + bd + '"/><rect x="13.6" y="12.6" width="32.8" height="82.8" rx="4" fill="none" stroke="' + sc + '" stroke-width="1.3"/><circle cx="30" cy="18" r="1.3" fill="#5B6275"/><rect x="19" y="25" width="22" height="30" rx="1.5" fill="' + sc + '"/>');
 		return svg('<circle cx="30" cy="13" r="10.5" fill="#D9DCE2" stroke="#9AA0AE" stroke-width="1"/><circle cx="30" cy="13" r="4" fill="#F4F5F7"/><path d="M30 24v8" stroke="' + bd + '" stroke-width="1.6"/><rect x="13" y="32" width="34" height="30" rx="4" fill="' + bd + '"/><rect x="17" y="40" width="26" height="18" rx="1.5" fill="' + sc + '"/><circle cx="30" cy="36" r="1.3" fill="#5B6275"/><path d="M30 62 16 98M30 62l14 36M30 62v36" stroke="' + bd + '" stroke-width="2.2" stroke-linecap="round"/>');
 	}
-	/* 12-13: mai nyomatok óránként (a gépek jelentéseiből gyűjtve) */
-	function gChart(p) {
-		if (!p) return '';
-		const h = p.h || [], tot = h.reduce((a, b) => a + b, 0), mx = Math.max(1, ...h), dl = p.yh ? Math.round((tot - p.yh) / p.yh * 100) : null;
-		const bars = h.map((v, i) => '<rect x="' + (i * 10 + 1) + '" y="' + (60 - Math.round(v / mx * 56)) + '" width="8" height="' + Math.max(v ? 2 : 1, Math.round(v / mx * 56)) + '" rx="1.5" class="' + (i === p.hn ? 'now' : v ? '' : 'z') + '"><title>' + String(i).padStart(2, '0') + ':00–' + String(i).padStart(2, '0') + ':59 · ' + v + ' nyomat</title></rect>').join('');
-		return '<section class="gx-pc"><h3>Nyomatok ma</h3><div class="gx-pn2"><b>' + tot.toLocaleString('hu-HU') + '</b>' + (dl !== null ? '<span class="' + (dl >= 0 ? 'up' : 'dn') + '">' + (dl >= 0 ? '+' : '−') + Math.abs(dl) + '% a tegnapi ugyanekkorához</span>' : p.y ? '<span>tegnap egész nap: ' + p.y + '</span>' : '') + '</div>' +
-			'<svg class="gx-bars" viewBox="0 0 240 72" preserveAspectRatio="none" role="img" aria-label="Nyomatok óránként ma">' + bars + '</svg><div class="gx-ax"><span>0</span><span>6</span><span>12</span><span>18</span><span>23 óra</span></div></section>';
-	}
 	/* állapot a kártyához: kind = live | warn | idle | down | off */
 	function gKind(d) { return d.off ? 'off' : !d.on ? 'down' : d.prs.length ? 'warn' : d.title ? 'live' : 'idle'; }
 	const GK = { live: 'Rendezvényen', idle: 'Fut', warn: 'Figyelmeztetés', down: 'Nem fut', off: 'Letiltva' };
@@ -367,67 +362,177 @@
 			['net', 'Internet', st(d.bnet === false || has(/internet/i), d.bnet == null)]
 		];
 	}
-	function gFilter(d) { const f = G.f || 'all', k = gKind(d); return f === 'all' || (f === 'on' && d.on) || (f === 'warn' && k === 'warn') || (f === 'down' && (k === 'down' || k === 'off')) || (f === 'ev' && d.on && !!d.title); }
+	/* ikonok (egységes, 1,7-es vonal) */
+	const IC = {
+		layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>', ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', pause: '<path d="M9 6v12M15 6v12"/>', warn: '<path d="M12 4 2.8 19.5h18.4L12 4z"/><path d="M12 10v4M12 17v.5"/>', x: '<path d="m6 6 12 12M18 6 6 18"/>',
+		cal: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/>', pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>', clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 2"/>',
+		srv: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M8 7.5h.01M8 16.5h.01"/>', upd: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19h14"/>', remote: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+		info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.5"/>', restart: '<path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/>', power: '<path d="M12 3v8M7 6.5a7 7 0 1 0 10 0"/>', clearq: '<path d="M4 6h11M4 11h11M4 16h7M15 15l5 5M20 15l-5 5"/>', shot: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M8.5 10l2 2 4-4"/>',
+		log: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>', disk: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 14h.01M11 14h6"/>', chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>', temp: '<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/>',
+		grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>', map: '<path d="m9 4-5 2v14l5-2 6 2 5-2V4l-5 2-6-2z"/><path d="M9 4v14M15 6v14"/>', list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'
+	};
+	const ic = (k, c) => '<svg class="gx-i' + (c ? ' ' + c : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (IC[k] || GI[k] || '') + '</svg>';
+	const GKS = { live: 'Rendezvényen', idle: 'Tétlen', warn: 'Figyelmeztetés', down: 'Offline', off: 'Letiltva' };
+	const gDur = s => { s = Math.max(0, s | 0); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return d ? d + ' nap ' + h + ' óra' : h ? h + ' óra ' + m + ' perc' : m + ' perc'; };
+	function gFilter(d) {
+		const k = gKind(d), f = G.f || 'all', ev = G.fe || '';
+		if (f !== 'all' && !(f === 'on' ? d.on : f === 'down' ? k === 'down' || k === 'off' : f === 'ev' ? d.on && !!d.title : k === f)) return false;
+		if (ev && d.title !== ev) return false;
+		if (G.q && [d.name, d.title, d.loc].join(' ').toLowerCase().indexOf(G.q) < 0) return false;
+		return true;
+	}
+	function gKpi(L) {
+		const n = L.length || 1, on = L.filter(d => d.on).length, idle = L.filter(d => gKind(d) === 'idle').length, warn = L.filter(d => gKind(d) === 'warn').length, down = L.filter(d => !d.on).length, evs = new Set(L.filter(d => d.on && d.title).map(d => d.title)).size;
+		const K = [['all', 'layers', L.length, 'Összes gép', ''], ['on', 'ok', on, 'Online', Math.round(on / n * 100) + '%'], ['idle', 'pause', idle, 'Tétlen', Math.round(idle / n * 100) + '%'], ['warn', 'warn', warn, 'Figyelmeztetés', Math.round(warn / n * 100) + '%'], ['down', 'x', down, 'Offline', Math.round(down / n * 100) + '%'], ['ev', 'cal', evs, 'Aktív rendezvény', 'ma']];
+		return K.map(k => '<button type="button" class="gx-k k-' + k[0] + ((G.f || 'all') === k[0] ? ' on' : '') + '" data-gf="' + k[0] + '" aria-pressed="' + ((G.f || 'all') === k[0]) + '"><span class="gx-kic">' + ic(k[1]) + '</span><span class="gx-kt"><b>' + k[2] + '</b><span>' + k[3] + '</span>' + (k[4] ? '<small>' + k[4] + '</small>' : '') + '</span></button>').join('');
+	}
+	function gSys(r, L) {
+		const on = L.filter(d => d.on), old = on.filter(d => !gFresh(d, r).shOk).length, rc = on.filter(d => gCmp(gFresh(d, r).ver || '0', '0.20.20') >= 0).length;
+		const row = (i, t, v, st) => '<li><span class="gx-si ' + st + '">' + ic(i) + '</span><span>' + t + '</span><small>' + v + '</small></li>';
+		return '<h3>Rendszer állapot</h3><ul class="gx-sys">' + row('srv', 'Crazy panel szerver', 'Működik', 'ok') + row('upd', 'Frissítések', old ? old + ' gép frissíthető' : 'Naprakész (v' + esc(r.shell_new) + ')', old ? 'warn' : 'ok') +
+			row('remote', 'Távvezérlés', rc ? 'Elérhető · ' + rc + ' gépen' : 'Nincs 0.20.20-as gép', rc ? 'ok' : 'warn') + row('bell', 'Értesítések', r.notif === 0 ? 'Kikapcsolva' : 'Aktív', r.notif === 0 ? 'warn' : 'ok') + '</ul>';
+	}
+	/* nyomatok óránként, összesítve (vonal + terület); halványan a tegnapi ugyanígy */
+	function gPrints(r) {
+		const D = r.pdays || {}, keys = Object.keys(D).sort(), today = keys.length ? keys[keys.length - 1] : '', day = G.pd && D[G.pd] ? G.pd : today, idx = keys.indexOf(day), prev = idx > 0 ? D[keys[idx - 1]] : null;
+		const h = (D[day] || (r.pday && r.pday.h) || Array(24).fill(0)), isToday = day === today && r.pday, upto = isToday ? r.pday.hn : 23;
+		const cum = a => { let s = 0; return a.map(v => (s += v)); }, c = cum(h).slice(0, upto + 1), cp = prev ? cum(prev).slice(0, upto + 1) : null, tot = c[c.length - 1] || 0, pt = cp ? cp[cp.length - 1] : 0;
+		const mx = Math.max(1, ...c, ...(cp || [0])), W = 300, H = 110, x = i => i / 23 * W, y = v => H - 6 - v / mx * (H - 16);
+		const line = a => a.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join(' ');
+		const dl = pt ? Math.round((tot - pt) / pt * 100) : null, lab = k => k === today ? 'Ma' : k === keys[keys.length - 2] ? 'Tegnap' : k.slice(5).replace('-', '.') + '.';
+		return '<div class="gx-bh"><h3>Nyomatok</h3>' + (keys.length > 1 ? '<select data-gpd aria-label="Nap">' + keys.slice().reverse().map(k => '<option value="' + k + '"' + (k === day ? ' selected' : '') + '>' + lab(k) + '</option>').join('') + '</select>' : '<span class="gx-chip">Ma</span>') + '</div>' +
+			'<div class="gx-pn2"><b>' + tot.toLocaleString('hu-HU') + '</b>' + (dl !== null ? '<span class="' + (dl >= 0 ? 'up' : 'dn') + '">' + (dl >= 0 ? '↗ +' : '↘ −') + Math.abs(dl) + '%</span><small>az előző nap ugyanekkorához</small>' : '<small>' + (keys.length ? 'a gépek jelentéseiből' : 'ma kezdtük gyűjteni') + '</small>') + '</div>' +
+			'<svg class="gx-line" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" role="img" aria-label="Nyomatok összesítve, óránként"><defs><linearGradient id="gxg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7C5CF0" stop-opacity=".28"/><stop offset="1" stop-color="#7C5CF0" stop-opacity="0"/></linearGradient></defs>' +
+			[0.25, 0.5, 0.75].map(f => '<path d="M0 ' + (H * f).toFixed(1) + 'H' + W + '" class="gl"/>').join('') + (cp ? '<path d="' + line(cp) + '" class="prev"/>' : '') +
+			'<path d="' + line(c) + ' L' + x(c.length - 1).toFixed(1) + ' ' + H + ' L0 ' + H + 'Z" fill="url(#gxg)"/><path d="' + line(c) + '" class="cur"/><circle cx="' + x(c.length - 1).toFixed(1) + '" cy="' + y(tot).toFixed(1) + '" r="3.5" class="dot"/></svg>' +
+			'<div class="gx-ax"><span>00:00</span><span>04:00</span><span>08:00</span><span>12:00</span><span>16:00</span><span>20:00</span></div>';
+	}
+	function gAlerts(r, L) {
+		const it = [];
+		L.filter(d => d.on).forEach(d => { d.prs.forEach(t => it.push({ d, t, s: /nincs|nem |hiba|elfogy/i.test(t) ? 'warn' : 'info' })); if (!gFresh(d, r).shOk) it.push({ d, t: 'Új program elérhető (' + r.shell_new + ')', s: 'info' }); });
+		it.sort((a, b) => (a.s === 'warn' ? 0 : 1) - (b.s === 'warn' ? 0 : 1));
+		const all = G.alAll, show = all ? it : it.slice(0, 4);
+		return '<div class="gx-bh"><h3>Aktív riasztások' + (it.length ? ' <span class="gx-chip">' + it.length + '</span>' : '') + '</h3>' + (it.length > 4 ? '<button type="button" class="gx-lnk" data-galall>' + (all ? 'Kevesebb' : 'Összes ›') + '</button>' : '') + '</div>' +
+			(it.length ? '<ul class="gx-alr">' + show.map(a => '<li><button type="button" data-gsel="' + esc(a.d.id) + '"><span class="gx-si ' + (a.s === 'warn' ? 'warn' : 'info') + '">' + ic(a.s === 'warn' ? 'warn' : 'info') + '</span><span><span class="gx-at" title="' + esc(a.d.name + ' – ' + a.t) + '"><b>' + esc(a.d.name) + '</b> – ' + esc(a.t) + '</span><small>' + esc(a.d.title || 'rendezvény nélkül') + '</small></span></button></li>').join('') + '</ul>' : '<p class="gx-none">' + ic('ok') + ' Nincs aktív riasztás</p>');
+	}
+	function gCard(d, r) {
+		const k = gKind(d), f = gFresh(d, r), ck = gChecks(d);
+		const tm = d.on ? (d.sys && d.sys.up ? 'fut ' + gDur(d.sys.up) : (r.now - d.beat) + ' mp-e jelzett') : d.lastAt ? esc(ago(d.lastAt)) : 'még nem jelentkezett';
+		return '<button type="button" class="gx-c k-' + k + (G.sel === d.id ? ' sel' : '') + '" data-gsel="' + esc(d.id) + '" aria-pressed="' + (G.sel === d.id) + '"><span class="gx-art">' + gArt(gType(d), k) + '</span><span class="gx-cb">' +
+			'<span class="gx-ct"><span class="gx-pill k-' + k + '">' + (k === 'idle' ? ic('pause') : k === 'warn' ? ic('warn') : k === 'down' || k === 'off' ? ic('x') : '<i></i>') + GKS[k] + '</span>' + (f.ver ? '<span class="gx-ver' + (f.shOk ? '' : ' new') + '">v' + esc(f.ver) + '</span>' : '') + '</span>' +
+			'<b class="gx-nm">' + esc(d.name) + '</b>' +
+			'<span class="gx-ln">' + ic('cal') + '<span>' + (d.on && d.title ? esc(d.title) : 'Nincs aktív rendezvény') + '</span></span>' +
+			'<span class="gx-ln">' + ic('pin') + '<span>' + (d.on && d.loc ? esc(d.loc) : 'Raktár') + '</span></span>' +
+			'<span class="gx-ck">' + ck.map(c => '<span class="' + c[2] + '" title="' + c[1] + ': ' + (c[2] === 'ok' ? 'rendben' : c[2] === 'bad' ? 'hiba' : 'nincs adat') + '">' + ic(c[0]) + (c[2] === 'na' ? '' : ic(c[2] === 'ok' ? 'ok' : 'x', 'sm')) + '</span>').join('') + '</span>' +
+			'<span class="gx-ft"><span>' + ic('prn') + (d.on && d.title ? (d.prints || 0) : '–') + '</span><span>' + ic('clock') + tm + '</span></span></span></button>';
+	}
+	function gTable(L, r) {
+		return '<div class="gx-tw"><table class="gx-t"><thead><tr><th>Gép</th><th>Állapot</th><th>Rendezvény</th><th>Helyszín</th><th>Nyomtató / kamera / net</th><th class="n">Nyomat</th><th>Verzió</th></tr></thead><tbody>' +
+			L.map(d => { const k = gKind(d), f = gFresh(d, r); return '<tr class="' + (G.sel === d.id ? 'sel' : '') + '" data-gsel="' + esc(d.id) + '" tabindex="0"><td><b>' + esc(d.name) + '</b></td><td><span class="gx-pill k-' + k + '"><i></i>' + GKS[k] + (d.prs.length ? ' · ' + d.prs.length : '') + '</span></td><td>' + esc(d.on ? d.title || '–' : '–') + '</td><td>' + esc(d.on ? d.loc || 'Raktár' : '–') + '</td><td class="gx-ck">' + gChecks(d).map(c => '<span class="' + c[2] + '">' + ic(c[0]) + '</span>').join('') + '</td><td class="n">' + (d.on && d.title ? d.prints || 0 : '–') + '</td><td><span class="gx-ver' + (f.shOk ? '' : ' new') + '">' + (f.ver ? 'v' + esc(f.ver) : '–') + '</span></td></tr>'; }).join('') +
+			'</tbody></table></div>';
+	}
+	/* térkép: a Logisztika Leaflet-betöltője mintájára; a rendezvény nélküli / helyszín nélküli gépek a raktárnál */
+	let LFP = null;
+	function gLeaflet() {
+		if (window.L && window.L.map) return Promise.resolve();
+		if (LFP) return LFP;
+		LFP = new Promise((res, rej) => {
+			const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'; document.head.appendChild(css);
+			const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = () => res(); s.onerror = () => { LFP = null; rej(new Error('A térkép nem tölthető be.')); }; document.head.appendChild(s);
+		});
+		return LFP;
+	}
+	async function gMap(box, L, r) {
+		if (!box.querySelector('.gx-map')) box.innerHTML = '<div class="gx-map"><div class="cpx-muted" style="padding:16px">Térkép betöltése…</div></div><p class="gx-mapn"></p>';
+		try { await gLeaflet(); } catch (e) { box.innerHTML = '<div class="cpx-empty err">' + esc(e.message) + '</div>'; return; }
+		const el = box.querySelector('.gx-map'); if (!el || !el.isConnected) return;
+		if (!G.map || G.mapEl !== el) { el.innerHTML = ''; G.map = window.L.map(el, { scrollWheelZoom: false }); G.mapEl = el; window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '© OpenStreetMap', referrerPolicy: 'origin' }).addTo(G.map); G.ml = window.L.layerGroup().addTo(G.map); G.fit = 0; }
+		G.ml.clearLayers();
+		const pts = [], at = {}, home = r.home && r.home.ll, noLoc = [];
+		L.forEach(d => {
+			const ll = d.on && d.ll ? d.ll : home; if (!ll) { noLoc.push(d.name); return; }
+			const key = ll.join(','), n = at[key] = (at[key] || 0) + 1, off = (n - 1) * 0.0009, p = [ll[0] + off, ll[1] + off], k = gKind(d);
+			pts.push(p);
+			window.L.marker(p, { icon: window.L.divIcon({ className: 'gx-pin k-' + k, html: '<span>' + esc(d.name.replace(/^Selfie\s*/i, '').slice(0, 10) || d.name) + '</span>', iconSize: null }) }).addTo(G.ml)
+				.on('click', () => { G.sel = d.id; gDraw(S.main); })
+				.bindTooltip('<b>' + esc(d.name) + '</b><br>' + GKS[k] + (d.on && d.title ? '<br>' + esc(d.title) : '') + (d.on && d.loc ? '<br>' + esc(d.loc) : ll === home ? '<br>Raktár' : ''), { direction: 'top', offset: [0, -14] });
+		});
+		if (pts.length && !G.fit) { G.map.fitBounds(pts, { padding: [40, 40], maxZoom: 12 }); G.fit = 1; }
+		if (!pts.length) G.map.setView([47.25, 19.3], 7);
+		setTimeout(() => G.map && G.map.invalidateSize(), 50);
+		const nn = box.querySelector('.gx-mapn'); if (nn) nn.textContent = noLoc.length ? 'Helyszín nélkül (nem találtam a térképen): ' + noLoc.join(', ') : '';
+	}
 	function gDraw(main) {
-		const r = G.r, L = G.list, cards = main.querySelector('[data-gcards]'), det = main.querySelector('[data-gdet]');
-		const n = { all: L.length, on: L.filter(d => d.on).length, warn: L.filter(d => gKind(d) === 'warn').length, down: L.filter(d => !d.on).length, ev: L.filter(d => d.on && d.title).length };
-		const K = [['all', 'Összes gép'], ['on', 'Fut'], ['ev', 'Rendezvényen'], ['warn', 'Figyelmeztetés'], ['down', 'Nem fut']];
-		main.querySelector('[data-gkpi]').innerHTML = K.map(k => '<button type="button" class="gx-k k-' + k[0] + ((G.f || 'all') === k[0] ? ' on' : '') + '" data-gf="' + k[0] + '" aria-pressed="' + ((G.f || 'all') === k[0]) + '"><b>' + n[k[0]] + '</b><span>' + k[1] + '</span></button>').join('');
-		/* riasztások: a futó gépek mostani hibái, gépenként */
-		const al = L.filter(d => d.on && d.prs.length), ab = main.querySelector('[data-gal]');
-		const pc = main.querySelector('[data-gpc]'); if (pc) pc.innerHTML = gChart(r.pday);
-		ab.hidden = !al.length;
-		ab.innerHTML = al.length ? '<h3>Aktív riasztások <small>' + al.reduce((x, d) => x + d.prs.length, 0) + '</small></h3><ul>' + al.map(d => '<li><button type="button" data-gsel="' + esc(d.id) + '"><b>' + esc(d.name) + '</b> ' + d.prs.map(t => '<span>' + esc(t) + '</span>').join('<i aria-hidden="true"> · </i>') + '</button></li>').join('') + '</ul>' : '';
-		const vis = L.filter(gFilter);
-		cards.innerHTML = vis.map(d => {
-			const k = gKind(d), f = gFresh(d, r);
-			const sub = d.off ? 'a panelben letiltott gépkulcs' : d.on ? (/^(live|photo|review|busy|draw|form|aistyle|modes)$/.test(d.scr) ? 'fotóznak' : /^(settings|sbed|tped|tpls)$/.test(d.scr) ? 'kezelői képernyő' : 'fut') + ' · ' + (r.now - d.beat) + ' mp-e' : d.lastAt ? 'utoljára ' + esc(ago(d.lastAt)) : 'még nem jelentkezett';
-			return '<button type="button" class="gx-c k-' + k + (G.sel === d.id ? ' sel' : '') + '" data-gsel="' + esc(d.id) + '" aria-pressed="' + (G.sel === d.id) + '"><span class="gx-art">' + gArt(gType(d), k) + '</span><span class="gx-cb">' +
-				'<span class="gx-ch"><b>' + esc(d.name) + '</b>' + (f.ver ? '<span class="gp-vb' + (f.shOk ? '' : ' new') + '">v' + esc(f.ver) + '</span>' : '') + '</span>' +
-				'<span class="gx-st"><i aria-hidden="true"></i>' + GK[k] + (d.prs.length ? ' · ' + d.prs.length + ' hiba' : '') + '</span>' +
-				'<span class="gx-ev">' + (d.on && d.title ? esc(d.title) : '<em>' + sub + '</em>') + '</span>' +
-				'<span class="gx-ic">' + gChecks(d).map(c => '<span class="' + c[2] + '" title="' + c[1] + ': ' + (c[2] === 'ok' ? 'rendben' : c[2] === 'bad' ? 'hiba' : 'nincs adat') + '">' + GI[c[0]] + '</span>').join('') +
-				(d.on && d.paper != null ? '<span class="' + (d.paper <= 30 ? 'bad' : 'ok') + '" title="Papír: ' + d.paper + ' lap">' + GI.pap + '<small>' + d.paper + '</small></span>' : '') +
-				(d.on && d.title ? '<span class="gx-pn" title="Nyomatok a rendezvényen">' + (d.prints || 0) + ' nyomat</span>' : '') + '</span>' +
-				'</span></button>';
-		}).join('') || '<div class="cpx-empty">' + (L.length ? 'Ebben a szűrésben nincs gép.' : 'Nincs még szelfigép a panelben.') + '</div>';
-		const d = L.find(x => x.id === G.sel);
+		const r = G.r, L = G.list; if (!r || !main) return;
+		main.querySelector('[data-gkpi]').innerHTML = gKpi(L);
+		main.querySelector('[data-gsys]').innerHTML = gSys(r, L);
+		main.querySelector('[data-gpc]').innerHTML = gPrints(r);
+		main.querySelector('[data-gal]').innerHTML = gAlerts(r, L);
+		const vis = L.filter(gFilter), vt = G.vt || 'grid';
+		main.querySelector('[data-gvt]').innerHTML = [['grid', 'grid', 'Gépek (' + vis.length + ')'], ['map', 'map', 'Térkép'], ['list', 'list', 'Lista']].map(t => '<button type="button" role="tab" data-gvtb="' + t[0] + '" aria-selected="' + (vt === t[0]) + '"' + (vt === t[0] ? ' class="on"' : '') + '>' + ic(t[1]) + t[2] + '</button>').join('');
+		const fs = main.querySelector('[data-gfs]'); fs.innerHTML = [['all', 'Minden állapot'], ['ev', 'Rendezvényen'], ['idle', 'Tétlen'], ['warn', 'Figyelmeztetés'], ['down', 'Offline']].map(o => '<option value="' + o[0] + '"' + ((G.f || 'all') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + (G.f === 'on' ? '<option value="on" selected>Online</option>' : '');
+		const evs = [...new Set(L.filter(d => d.on && d.title).map(d => d.title))].sort(), fe = main.querySelector('[data-gfe]');
+		if (G.fe && evs.indexOf(G.fe) < 0) G.fe = ''; fe.innerHTML = '<option value="">Minden rendezvény</option>' + evs.map(t => '<option' + (G.fe === t ? ' selected' : '') + '>' + esc(t) + '</option>').join(''); fe.hidden = !evs.length;
+		const body = main.querySelector('[data-gbody]');
+		if (vt === 'map') { if (!body.querySelector('.gx-map')) body.innerHTML = ''; gMap(body, vis, r); }
+		else { G.map = null; body.innerHTML = !vis.length ? '<div class="cpx-empty">' + (L.length ? 'Ebben a szűrésben nincs gép.' : 'Nincs még szelfigép a panelben.') + '</div>' : vt === 'list' ? gTable(vis, r) : '<div class="gx-cards">' + vis.map(d => gCard(d, r)).join('') + '</div>'; }
+		const d = L.find(x => x.id === G.sel), det = main.querySelector('[data-gdet]');
 		det.innerHTML = d ? gDetail(d, r) : '<p class="cpx-muted">Válassz egy gépet.</p>';
 		main.querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => { G.f = b.dataset.gf; gDraw(main); }));
-		main.querySelectorAll('[data-gsel]').forEach(b => b.addEventListener('click', () => {
-			G.sel = b.dataset.gsel; gDraw(main);
-			if (window.matchMedia('(max-width:1099px)').matches) { const x = main.querySelector('[data-gdet]'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-		}));
-		if (d) gBindDet(det, d);
+		fs.onchange = () => { G.f = fs.value; gDraw(main); }; fe.onchange = () => { G.fe = fe.value; gDraw(main); };
+		main.querySelectorAll('[data-gvtb]').forEach(b => b.addEventListener('click', () => { G.vt = b.dataset.gvtb; gDraw(main); }));
+		const pd = main.querySelector('[data-gpd]'); if (pd) pd.onchange = () => { G.pd = pd.value; main.querySelector('[data-gpc]').innerHTML = gPrints(r); gDraw(main); };
+		const aa = main.querySelector('[data-galall]'); if (aa) aa.onclick = () => { G.alAll = !G.alAll; gDraw(main); };
+		main.querySelectorAll('[data-gsel]').forEach(b => { const go1 = () => { G.sel = b.dataset.gsel; gDraw(main); if (window.matchMedia('(max-width:1199px)').matches) { const x = main.querySelector('[data-gdet]'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }; b.addEventListener('click', go1); if (b.tagName === 'TR') b.addEventListener('keydown', e => { if (e.key === 'Enter') go1(); }); });
+		if (d) { gBindDet(det, d); gShotLoad(det, d); }
+	}
+	/* a részletek fejlécében a gép utolsó képernyőképe (24 óráig őrizzük) */
+	async function gShotLoad(det, d) {
+		const box = det.querySelector('[data-gshotbox]'); if (!box || !d.shot) return;
+		G.shots = G.shots || {}; let c = G.shots[d.id];
+		if (!c || c.at !== d.shot) { try { const r = await post('cp_bdg_shot', { dev: d.id }); if (r && r.at) c = G.shots[d.id] = { at: r.at, img: r.img }; } catch (e) { return; } }
+		if (c && box.isConnected) { const im = box.querySelector('img'); im.src = c.img; im.hidden = false; box.querySelector('.gx-shph').hidden = true; im.onclick = () => gShotView(c); }
 	}
 	function gDetail(d, r) {
-		const k = gKind(d), f = gFresh(d, r), tab = G.tab || 'ov', pend = c => (d.cmd || []).indexOf(c) >= 0;
+		const k = gKind(d), f = gFresh(d, r), tab = G.tab || 'ov', pend = c => (d.cmd || []).indexOf(c) >= 0, v20 = gCmp(f.ver || '0', '0.20.20') >= 0, ck = gChecks(d);
 		const up = d.upd && !d.upd.done, upBad = d.upd && d.upd.done === 2, upNew = d.upd && d.upd.done === 1 && r.now - d.upd.at < 86400;
-		const row = (ic, t, v, cls) => '<li class="' + (cls || '') + '"><span class="gx-ri">' + ic + '</span><span>' + t + '</span><b>' + v + '</b></li>';
-		const ck = gChecks(d), cs = c => c === 'ok' ? 'rendben' : c === 'bad' ? 'hiba' : 'nincs adat';
-		let h = '<header class="gx-dh"><span class="gx-art big">' + gArt(gType(d), k) + '</span><div><h3>' + esc(d.name) + '</h3><span class="gx-st k-' + k + '"><i aria-hidden="true"></i>' + GK[k] + '</span><small>' + (d.on ? (r.now - d.beat) + ' mp-e jelzett' : d.lastAt ? esc(dt(d.lastAt)) + ' · ' + esc(ago(d.lastAt)) : 'még nem jelentkezett') + '</small></div>' + (f.ver ? '<span class="gp-vb' + (f.shOk ? '' : ' new') + '">v' + esc(f.ver) + '</span>' : '') + '</header>';
-		if (d.title) h += '<div class="gp-evt">' + (d.deal ? '<button type="button" class="gp-deal" data-gdeal="' + d.deal + '">' + esc(d.title) + '</button>' : '<span class="gp-deal">' + esc(d.title) + '</span>') + '<span class="gp-evm">' + (d.ops && d.ops.length ? '<span>Kezelő: ' + esc(d.ops.join(', ')) + '</span>' : '') + (d.gal ? '<a class="gp-gal" href="' + esc(d.gal) + '" target="_blank" rel="noopener">Galéria</a>' : '') + '</span></div>';
-		h += '<div class="gx-tabs" role="tablist"><button type="button" role="tab" data-gtab="ov" aria-selected="' + (tab === 'ov') + '"' + (tab === 'ov' ? ' class="on"' : '') + '>Áttekintés</button><button type="button" role="tab" data-gtab="log" aria-selected="' + (tab === 'log') + '"' + (tab === 'log' ? ' class="on"' : '') + '>Napló</button></div>';
+		let h = '<header class="gx-dh"><span class="gx-art big">' + gArt(gType(d), k) + '</span><div><h3><i class="gx-dot k-' + k + '" aria-hidden="true"></i>' + esc(d.name) + '</h3>' +
+			'<span class="gx-ln">' + ic('cal') + (d.on && d.title ? (d.deal ? '<button type="button" class="gp-deal" data-gdeal="' + d.deal + '">' + esc(d.title) + '</button>' : '<span>' + esc(d.title) + '</span>') : '<span>Nincs aktív rendezvény</span>') + '</span>' +
+			'<span class="gx-ln">' + ic('pin') + '<span>' + (d.on && d.loc ? esc(d.loc) : 'Raktár') + '</span></span>' + (d.on && d.ops && d.ops.length ? '<span class="gx-ln">' + ic('log') + '<span>Kezelő: ' + esc(d.ops.join(', ')) + '</span></span>' : '') + '</div>' +
+			'<span class="gx-ver' + (f.shOk ? '' : ' new') + '">' + (f.ver ? 'v' + esc(f.ver) : '–') + '</span></header>';
+		h += '<div class="gx-dtabs" role="tablist">' + [['ov', 'Áttekintés'], ['diag', 'Diagnosztika'], ['log', 'Naplók'], ['set', 'Beállítások']].map(t => '<button type="button" role="tab" data-gtab="' + t[0] + '" aria-selected="' + (tab === t[0]) + '"' + (tab === t[0] ? ' class="on"' : '') + '>' + t[1] + '</button>').join('') + '</div>';
+		const cmd = (c, t, i, cls, need) => '<button type="button" class="gx-act' + (cls ? ' ' + cls : '') + '" data-gcmd="' + esc(d.id) + '|' + c + '"' + (pend(c) || need ? ' disabled' : '') + (need ? ' title="' + need + '"' : '') + '>' + ic(i) + '<span>' + (pend(c) ? 'Kérve – vár a gépre' : t) + '</span></button>';
+		const need20 = v20 ? '' : 'Ehhez 0.20.20-as program kell';
 		if (tab === 'log') return h + '<div class="gx-log">' + gLogSec(d) + '</div>';
-		h += d.prs.length ? '<ul class="gp-pr">' + d.prs.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : d.on ? '<p class="gp-note ok">Nincs hiba</p>' : '';
-		h += '<ul class="gx-rows">' + row(GI.prn, 'Nyomtató', cs(ck[0][2]), ck[0][2]) + row(GI.pap, 'Papír', d.paper != null ? d.paper + ' lap' : 'nincs adat', d.paper != null && d.paper <= 30 ? 'bad' : d.paper != null ? 'ok' : 'na') +
-			row(GI.cam, 'Kamera', cs(ck[1][2]), ck[1][2]) + row(GI.net, 'Internet', cs(ck[2][2]) + (d.queue ? ' · ' + d.queue + ' kép vár feltöltésre' : ''), ck[2][2]) +
-			(d.title ? row(GI.prn, 'Nyomatok a rendezvényen', String(d.prints || 0), '') : '') +
-			(d.on && d.sys ? row('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>', 'Terhelés', [d.sys.cpu != null ? 'CPU ' + d.sys.cpu + '%' : '', d.sys.ram != null ? 'RAM ' + d.sys.ram + '%' : '', d.sys.temp != null ? d.sys.temp + ' °C' : ''].filter(Boolean).join(' · ') || 'nincs adat', (d.sys.cpu > 90 || d.sys.ram > 92 || d.sys.temp > 85) ? 'bad' : 'ok') : '') + '</ul>';
-		h += !f.shOk ? '<p class="gp-note new">Új program: <b>' + esc(r.shell_new) + '</b></p>' : !f.uiOk ? '<p class="gp-note">Új felület vár – a gép indításkor magától betölti</p>' : '';
-		h += upBad ? '<p class="gp-note bad">Frissítés sikertelen: ' + esc(d.upd.res) + '</p>' : upNew ? '<p class="gp-note ok">Frissítve: ' + esc(d.upd.res) + ' · ' + esc(ago(d.upd.at)) + '</p>' : '';
+		if (tab === 'diag') {
+			h += (d.prs.length ? '<ul class="gp-pr">' + d.prs.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : d.on ? '<p class="gp-note ok">Nincs hiba</p>' : '<p class="gp-note">A gép nem fut.</p>');
+			if (d.v20 && !d.off) h += '<div class="gp-ev"><span>Expozíció' + (d.xp ? ': <b>' + esc(d.xp) + '</b>' : '') + (d.evp ? ' <small>(' + (d.evp > 0 ? '+' : '−') + Math.abs(d.evp) + '/3 vár a gépre)</small>' : '') + '</span><button type="button" class="cpx-btn ghost sm" data-gev="' + esc(d.id) + '|evdn" title="Sötétebb – egyharmad fényérték">−⅓</button><button type="button" class="cpx-btn ghost sm" data-gev="' + esc(d.id) + '|evup" title="Világosabb – egyharmad fényérték">+⅓</button></div>';
+			h += '<ul class="gx-rows">' + '<li><span>Program</span><b>' + (f.ver ? 'v' + esc(f.ver) : '–') + (f.shOk ? '' : ' → ' + esc(r.shell_new)) + '</b></li><li><span>Felület</span><b>' + esc(d.build || '–') + (f.uiOk ? '' : ' (új vár)') + '</b></li><li><span>Utoljára jelzett</span><b>' + (d.beat ? esc(dt(d.beat)) : '–') + '</b></li>' + (d.sys && d.sys.up ? '<li><span>A gép bekapcsolva</span><b>' + gDur(d.sys.up) + '</b></li>' : '') + '</ul>';
+			h += upBad ? '<p class="gp-note bad">Frissítés sikertelen: ' + esc(d.upd.res) + '</p>' : upNew ? '<p class="gp-note ok">Frissítve: ' + esc(d.upd.res) + ' · ' + esc(ago(d.upd.at)) + '</p>' : '';
+			return h + '<div class="gx-acts">' + '<button type="button" class="gx-act" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + ic('log') + '<span>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</span></button></div>';
+		}
+		if (tab === 'set') {
+			return h + '<label class="gx-type">Gép típusa (kép) <select data-gtype="' + esc(d.id) + '"><option value="auto">' + GT[gType(Object.assign({}, d, { type: '' }))] + ' (a névből)</option>' + ['tripod', 'pole', 'mirror'].map(t => '<option value="' + t + '"' + (d.type === t ? ' selected' : '') + '>' + GT[t] + '</option>').join('') + '</select></label>' +
+				(d.v20 ? '<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>– az új felületet előbb ez kapja</small></label>' : '') +
+				(d.v20 && !f.uiOk ? '<div class="gx-acts">' + cmd('uinow', 'Új felület betöltése most', 'upd') + '</div>' : '') + '<p class="gp-note">A gépkulcsokat lent, a „Gépkulcsok” résznél kezelheted.</p>';
+		}
+		/* Áttekintés */
+		h += '<div class="gx-shot" data-gshotbox><img alt="A gép képernyője" hidden><div class="gx-shph">' + (d.shot ? 'Képernyőkép betöltése…' : 'Még nincs képernyőkép') + '</div>' + (d.shot ? '<span class="gx-shb">Képernyőkép · ' + esc(ago(d.shot)) + '</span>' : '') + (d.v20 && d.on ? '<button type="button" class="gx-shr" data-gcmd="' + esc(d.id) + '|shot"' + (pend('shot') ? ' disabled' : '') + '>' + ic('restart') + (pend('shot') ? 'Kérve…' : 'Friss kép') + '</button>' : '') + '</div>';
+		const row = (i, t, v, st) => '<li><span class="gx-ri">' + ic(i) + '</span><span>' + t + '</span><b>' + v + '</b><span class="gx-si ' + st + '">' + ic(st === 'ok' ? 'ok' : st === 'bad' ? 'x' : 'info') + '</span></li>';
+		const S2 = { ok: 'Működik', bad: 'Hiba', na: 'Nincs adat' }, sy = d.sys || {};
+		h += '<ul class="gx-rows">' + row('prn', 'Nyomtató', S2[ck[0][2]] + (d.paper != null ? ' · ' + d.paper + ' lap' : '') + (d.title ? ' · ' + (d.prints || 0) + ' nyomat' : ''), d.paper != null && d.paper <= 30 ? 'bad' : ck[0][2]) +
+			row('cam', 'Kamera', ck[1][2] === 'ok' ? 'Elérhető' : S2[ck[1][2]], ck[1][2]) +
+			row('disk', 'Tárhely', d.on && d.disk ? d.disk + '% foglalt' : 'Nincs adat', !d.on || !d.disk ? 'na' : d.disk >= 85 ? 'bad' : 'ok') +
+			row('chip', 'CPU / RAM', sy.cpu != null || sy.ram != null ? (sy.cpu != null ? sy.cpu + '%' : '–') + ' / ' + (sy.ram != null ? sy.ram + '%' : '–') : 'Nincs adat', !d.on || (sy.cpu == null && sy.ram == null) ? 'na' : sy.cpu > 90 || sy.ram > 92 ? 'bad' : 'ok') +
+			row('temp', 'Hőmérséklet', sy.temp != null ? sy.temp + ' °C' : 'Nincs adat', !d.on || sy.temp == null ? 'na' : sy.temp > 85 ? 'bad' : 'ok') +
+			row('net', 'Hálózat', !d.on ? 'Offline' : ck[2][2] === 'bad' ? 'Nincs internet' : 'Online' + (d.queue ? ' · ' + d.queue + ' kép vár' : ''), ck[2][2]) + '</ul>';
 		if (d.off) return h;
-		if (d.v20) h += '<div class="gp-ev"><span>Expozíció' + (d.xp ? ': <b>' + esc(d.xp) + '</b>' : '') + (d.evp ? ' <small>(' + (d.evp > 0 ? '+' : '−') + Math.abs(d.evp) + '/3 vár a gépre)</small>' : '') + '</span><button type="button" class="cpx-btn ghost sm" data-gev="' + esc(d.id) + '|evdn" title="Sötétebb – egyharmad fényérték">−⅓</button><button type="button" class="cpx-btn ghost sm" data-gev="' + esc(d.id) + '|evup" title="Világosabb – egyharmad fényérték">+⅓</button></div>';
-		const cmd = (c, t) => '<button type="button" class="cpx-btn ghost sm" data-gcmd="' + esc(d.id) + '|' + c + '"' + (pend(c) ? ' disabled' : '') + '>' + (pend(c) ? 'Kérve – vár a gépre' : t) + '</button>';
 		h += '<h4 class="gx-h">Távoli műveletek</h4><div class="gx-acts">' +
-			(!f.shOk || up ? '<button type="button" class="cpx-btn sm gp-upbtn" data-gupd="' + esc(d.id) + '"' + (up ? ' disabled' : '') + '>' + (up ? 'Frissítés folyamatban' : 'Program frissítése') + '</button>' : '') +
-			(d.v20 ? cmd('shot', 'Képernyőkép') : '') + (d.shot ? '<button type="button" class="cpx-btn ghost sm" data-gshotv="' + esc(d.id) + '">Utolsó képernyőkép (' + esc(ago(d.shot)) + ')</button>' : '') +
-			'<button type="button" class="cpx-btn ghost sm" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</button>' +
-			(d.v20 && !f.uiOk ? cmd('uinow', 'Új felület betöltése most') : '') +
-			(gCmp(f.ver || '0', '0.20.20') >= 0 ? cmd('tprint', 'Tesztnyomtatás') + cmd('clearq', 'Nyomtatási sor törlése') + cmd('restart', 'Program újraindítása') + cmd('reboot', 'Gép újraindítása') : '') +
-			(d.crd ? '<a class="cpx-btn ghost sm" href="' + esc(d.crd) + '" target="_blank" rel="noopener">Távoli asztal</a>' : '') + '</div>' +
-			'<label class="gx-type">Gép típusa <select data-gtype="' + esc(d.id) + '"><option value="auto">' + GT[gType(Object.assign({}, d, { type: '' }))] + ' (a névből)</option>' + ['tripod', 'pole', 'mirror'].map(t => '<option value="' + t + '"' + (d.type === t ? ' selected' : '') + '>' + GT[t] + '</option>').join('') + '</select></label>' +
-			(d.v20 ? '<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>– az új felületet előbb ez kapja</small></label>' : '');
+			cmd('restart', 'Program újraindítása', 'restart', 'pri', need20) + cmd('reboot', 'Gép újraindítása', 'power', 'danger', need20) +
+			cmd('tprint', 'Tesztnyomtatás', 'prn', '', need20) + cmd('clearq', 'Nyomtatási sor törlése', 'clearq', '', need20) +
+			(d.v20 ? cmd('shot', 'Képernyőkép', 'shot') : '') + (d.crd ? '<a class="gx-act" href="' + esc(d.crd) + '" target="_blank" rel="noopener">' + ic('remote') + '<span>Távoli asztal</span></a>' : '') +
+			'<button type="button" class="gx-act" data-gupd="' + esc(d.id) + '"' + (f.shOk || up ? ' disabled' : '') + '>' + ic('upd') + '<span>' + (up ? 'Frissítés folyamatban' : f.shOk ? 'Naprakész' : 'Frissítés telepítése') + '</span></button>' +
+			'<button type="button" class="gx-act" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + ic('log') + '<span>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</span></button></div>';
 		return h;
 	}
 	/* a gép eseményei és teljes naplója (Napló fül) */
@@ -745,37 +850,60 @@
 		'.gp-evl{list-style:none;margin:8px 0 4px;padding:0;border-top:1px solid var(--li);max-height:360px;overflow:auto}.gp-evl li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;padding:5px 2px;border-bottom:1px solid #F1EFEA;font-size:13px}.gp-evl time{color:var(--mu);font-variant-numeric:tabular-nums;white-space:nowrap}.gp-evl span{overflow-wrap:anywhere}.gp-evl li.bad span{color:#9B2C1F}.gp-evl em{font-style:normal;font-weight:700;background:#F1EFEA;border-radius:6px;padding:0 6px;margin-right:2px}' +
 		'.gp-lg>summary{cursor:pointer;font-size:12.5px;color:#2F5BD8;margin-top:6px}' +
 		'@media (max-width:760px){.gp-mh .gp-btns{margin-left:0;width:100%}.gp-evl li{grid-template-columns:78px minmax(0,1fr)}}' +
-		/* 12-13: flottanézet */
-		'.gx-top{display:flex;align-items:stretch;gap:10px;margin:0 0 12px;flex-wrap:wrap}.gx-top>.cpx-btn{align-self:center;margin-left:auto}' +
-		'.gx-kpi{display:flex;gap:8px;flex-wrap:wrap}.gx-k{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:104px;padding:9px 14px;background:#fff;border:1px solid var(--li);border-radius:12px;cursor:pointer;font:500 12.5px Inter,sans-serif;color:var(--mu);text-align:left;transition:border-color .15s,background-color .15s}' +
-		'.gx-k b{font:800 22px/1.1 "Plus Jakarta Sans",sans-serif;color:var(--ink,#1A1F2B);font-variant-numeric:tabular-nums}.gx-k:hover{border-color:#CFC9BF}.gx-k.on{border-color:#2F5BD8;background:#EEF3FD;color:#1F3F9E}.gx-k:focus-visible,.gx-c:focus-visible,.gx-tabs button:focus-visible,.gx-al button:focus-visible{outline:2px solid #2F5BD8;outline-offset:2px}' +
-		'.gx-k.k-warn b{color:#B4540A}.gx-k.k-down b{color:#9B2C1F}.gx-k.k-on b,.gx-k.k-ev b{color:#1E6B3A}' +
-		'.gx-al{background:#FFF8EC;border:1px solid #F2D9AE;border-radius:12px;padding:10px 14px;margin:0 0 12px}.gx-al h3{font:700 13.5px Inter,sans-serif;margin:0 0 6px;color:#7A4A0B}.gx-al h3 small{font-weight:600;background:#F6E2BC;border-radius:999px;padding:1px 8px;margin-left:4px}' +
-		'.gx-al ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}.gx-al button{display:block;width:100%;border:0;background:none;padding:4px 6px;border-radius:6px;text-align:left;cursor:pointer;font:13px/1.4 Inter,sans-serif;color:#5A3A0A;overflow-wrap:anywhere}.gx-al button:hover{background:#FBEBD0}.gx-al b{font-weight:700;margin-right:4px}.gx-al i{font-style:normal;color:#B98A3E}' +
-		'.gx-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start;margin-bottom:10px}.gx-cards{grid-template-columns:repeat(auto-fill,minmax(258px,1fr));margin:0;gap:10px}' +
-		'.gx-c{display:flex;flex-direction:column;gap:6px;min-width:0;text-align:left;background:#fff;border:1px solid var(--li);border-radius:12px;padding:11px 13px;cursor:pointer;font:13px Inter,sans-serif;color:var(--ink,#1A1F2B);box-shadow:0 1px 2px rgba(20,24,36,.04);transition:border-color .15s,box-shadow .15s}' +
-		'.gx-c:hover{border-color:#CFC9BF;box-shadow:0 2px 8px rgba(20,24,36,.07)}.gx-c.sel{border-color:#2F5BD8;box-shadow:0 0 0 1px #2F5BD8,0 2px 8px rgba(47,91,216,.12)}.gx-c.k-down,.gx-c.k-off{background:#FBFAF8}.gx-c.k-down .gx-ch b,.gx-c.k-off .gx-ch b{color:var(--mu)}' +
-		'.gx-ch{display:flex;align-items:flex-start;gap:8px;min-width:0}.gx-ch b{flex:1;min-width:0;font:700 14.5px Inter,sans-serif;overflow-wrap:anywhere}.gx-ch .gp-vb{margin-top:0}' +
-		'.gx-st{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--mu)}.gx-st i{width:8px;height:8px;border-radius:50%;background:#C9C4BB;flex:none}' +
-		'.k-live .gx-st,.gx-st.k-live,.k-idle .gx-st,.gx-st.k-idle{color:#1E6B3A}.k-live .gx-st i,.gx-st.k-live i,.k-idle .gx-st i,.gx-st.k-idle i{background:#17A34A;box-shadow:0 0 0 3px #DDF3E6}.k-warn .gx-st,.gx-st.k-warn{color:#B4540A}.k-warn .gx-st i,.gx-st.k-warn i{background:#E8890C;box-shadow:0 0 0 3px #FCEBD2}.k-down .gx-st,.gx-st.k-down{color:#9B2C1F}.k-down .gx-st i,.gx-st.k-down i{background:#D9534F}' +
-		'.gx-ev{font-size:12.5px;color:#2B3245;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gx-ev em{font-style:normal;color:var(--mu)}' +
-		'.gx-ic{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}.gx-ic>span{display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-variant-numeric:tabular-nums}.gx-ic svg,.gx-ri svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}' +
-		'.gx-ic .ok{color:#1E8A4A}.gx-ic .bad{color:#C2392F}.gx-ic .na{color:#B9B3A9}.gx-ic .gx-pn{margin-left:auto;color:var(--mu);font-weight:600}' +
-		'.gx-det{position:sticky;top:12px;background:#fff;border:1px solid var(--li);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px;min-width:0;max-height:calc(100vh - 24px);overflow:auto}' +
-		'.gx-dh{display:flex;align-items:flex-start;gap:10px}.gx-dh>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.gx-dh h3{margin:0;font:800 18px "Plus Jakarta Sans",sans-serif;overflow-wrap:anywhere}.gx-dh small{color:var(--mu);font-size:12px;font-variant-numeric:tabular-nums}' +
-		'.gx-tabs{display:flex;gap:4px;border-bottom:1px solid var(--li)}.gx-tabs button{border:0;background:none;padding:7px 10px;margin-bottom:-1px;border-bottom:2px solid transparent;font:600 13px Inter,sans-serif;color:var(--mu);cursor:pointer}.gx-tabs button.on{color:#1F3F9E;border-bottom-color:#2F5BD8}.gx-tabs button:hover{color:var(--ink,#1A1F2B)}' +
-		'.gx-rows{list-style:none;margin:0;padding:0}.gx-rows li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #F1EFEA;font-size:13px}.gx-rows li:last-child{border-bottom:0}.gx-rows b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.gx-ri{color:var(--mu);display:flex}' +
-		'.gx-rows li.ok b{color:#1E6B3A}.gx-rows li.bad b,.gx-rows li.bad .gx-ri{color:#B42318}.gx-rows li.na b{color:var(--mu);font-weight:500}' +
-		'.gx-acts [data-gcmd$="|reboot"]{color:#B42318}.gx-h{margin:4px 0 0;font:700 13px Inter,sans-serif}.gx-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gx-acts .cpx-btn{margin:0;justify-content:center;text-align:center;text-decoration:none}.gx-det .gp-ev{margin:0}.gx-log .gp-evl{max-height:none;margin-top:0;border-top:0}' +
-		'.gx-c{flex-direction:row;gap:10px;align-items:stretch}.gx-cb{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.gx-art{flex:none;width:28px;display:flex;align-items:center}.gx-art svg{width:100%;height:auto;display:block}.gx-art.big{width:46px}' +
-		'.gx-type{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mu)}.gx-type select{font:500 12.5px Inter,sans-serif;padding:4px 8px;border:1px solid var(--li);border-radius:8px;background:#fff;color:var(--ink,#1A1F2B)}' +
-		'.gx-mid{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:12px;margin:0 0 12px;align-items:start}.gx-mid>.gx-al{margin:0}.gx-mid:has(.gx-al[hidden]){grid-template-columns:minmax(260px,380px)}' +
-		'.gx-pc{background:#fff;border:1px solid var(--li);border-radius:12px;padding:10px 14px}.gx-pc h3{margin:0;font:700 13.5px Inter,sans-serif}.gx-pn2{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 6px}.gx-pn2 b{font:800 26px/1.1 "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums}.gx-pn2 span{font-size:12px;color:var(--mu)}.gx-pn2 .up{color:#1E6B3A;font-weight:600}.gx-pn2 .dn{color:#9B2C1F;font-weight:600}' +
-		'.gx-bars{display:block;width:100%;height:64px}.gx-bars rect{fill:#AFC3F2}.gx-bars rect.now{fill:#2F5BD8}.gx-bars rect.z{fill:#ECE9E3}.gx-ax{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu);font-variant-numeric:tabular-nums;margin-top:3px}' +
-		'@media (max-width:760px){.gx-mid,.gx-mid:has(.gx-al[hidden]){grid-template-columns:1fr}}' +
-		'@media (max-width:1099px){.gx-wrap{grid-template-columns:1fr}.gx-det{position:static;max-height:none}}' +
-		'@media (max-width:760px){.gx-k{min-width:0;flex:1 1 30%;padding:8px 10px}.gx-k b{font-size:19px}.gx-cards{grid-template-columns:1fr 1fr}.gx-acts{grid-template-columns:1fr}}' +
-		'@media (max-width:480px){.gx-cards{grid-template-columns:1fr}}' +
+		/* 12-13: flottaáttekintés */
+		'.gx{--ac:#6A4DE8;--ac2:#F1EDFF;--ac3:#E4DDFF;--okc:#15803D;--okb:#E6F6EC;--wc:#C2410C;--wb:#FFF1E2;--bc:#B91C1C;--bb:#FDECEC;--card:#fff;--bd:#ECE8F4;--sh:0 1px 2px rgba(31,22,64,.04),0 6px 18px rgba(31,22,64,.05)}' +
+		'.gx .gx-i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}.gx .gx-i.sm{width:13px;height:13px;stroke-width:2.4}' +
+		'.gx-head{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}.gx-head>div{flex:1;min-width:220px}.gx-head h2{margin:0;font:800 24px/1.15 "Plus Jakarta Sans",sans-serif;letter-spacing:-.01em}.gx-head p{margin:3px 0 0;color:var(--mu);font-size:13.5px}' +
+		'.gx-search{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:0 12px;height:40px;min-width:min(320px,100%);color:var(--mu)}.gx-search svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.gx-search input{border:0;outline:0;background:none;font:14px Inter,sans-serif;flex:1;min-width:0;color:var(--ink,#1A1F2B)}.gx-search:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px var(--ac2)}' +
+		'.gx-ib{width:40px;height:40px;border-radius:50%;border:1px solid var(--bd);background:var(--card);display:grid;place-items:center;cursor:pointer;color:#3B3F55}.gx-ib:hover{border-color:var(--ac);color:var(--ac)}.gx-ib svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}' +
+		'.gx-kpi{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:0 0 12px}.gx-k{display:flex;align-items:center;gap:12px;padding:14px;background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--sh);cursor:pointer;text-align:left;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s}' +
+		'.gx-k:hover{border-color:var(--ac3)}.gx-k.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac),var(--sh)}.gx-kic{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;flex:none;background:#F2F1F6;color:#4B4F66}.gx-kic .gx-i{width:20px;height:20px}' +
+		'.gx-k.k-on .gx-kic{background:var(--okb);color:var(--okc)}.gx-k.k-idle .gx-kic{background:var(--ac2);color:var(--ac)}.gx-k.k-warn .gx-kic{background:var(--wb);color:var(--wc)}.gx-k.k-down .gx-kic{background:var(--bb);color:var(--bc)}.gx-k.k-ev{background:linear-gradient(135deg,#F6F3FF,#fff)}.gx-k.k-ev .gx-kic{background:var(--ac2);color:var(--ac)}' +
+		'.gx-kt{display:flex;flex-direction:column;min-width:0}.gx-kt b{font:800 24px/1.05 "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums;color:#16182A}.gx-kt span{font-size:12.5px;color:#3B3F55;margin-top:2px}.gx-kt small{font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}' +
+		'.gx-row3{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.15fr) minmax(0,1fr);gap:12px;margin:0 0 12px}.gx-box{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px 16px;box-shadow:var(--sh);min-width:0}.gx-box h3{margin:0;font:700 15px "Plus Jakarta Sans",sans-serif;display:flex;align-items:center;gap:6px}' +
+		'.gx-bh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}.gx-bh select,.gx-bar select{font:500 12.5px Inter,sans-serif;padding:6px 10px;border:1px solid var(--bd);border-radius:10px;background:#fff;color:#2B2F45;cursor:pointer}.gx-chip{display:inline-block;font:600 11.5px Inter,sans-serif;background:var(--ac2);color:var(--ac);border-radius:999px;padding:2px 8px}' +
+		'.gx-lnk{border:0;background:none;color:var(--ac);font:600 12.5px Inter,sans-serif;cursor:pointer;padding:2px 4px}.gx-lnk:hover{text-decoration:underline}' +
+		'.gx-sys{list-style:none;margin:10px 0 0;padding:0}.gx-sys li{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #F3F1F7;font-size:13.5px}.gx-sys li:first-child{border-top:0}.gx-sys small{color:var(--mu);font-size:12px;text-align:right}' +
+		'.gx-si{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;flex:none}.gx-si .gx-i{width:15px;height:15px}.gx-si.ok{background:var(--okb);color:var(--okc)}.gx-si.warn,.gx-si.bad{background:var(--wb);color:var(--wc)}.gx-si.bad{background:var(--bb);color:var(--bc)}.gx-si.info,.gx-si.na{background:#EFF2FB;color:#4A5BB5}.gx-si.na{background:#F2F1F6;color:#9A9CAE}' +
+		'.gx-pn2{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.gx-pn2 b{font:800 30px/1.1 "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums;color:#16182A}.gx-pn2 span{font:700 12.5px Inter,sans-serif}.gx-pn2 .up{color:var(--okc)}.gx-pn2 .dn{color:var(--bc)}.gx-pn2 small{font-size:12px;color:var(--mu)}' +
+		'.gx-line{display:block;width:100%;height:110px;margin-top:6px;overflow:visible}.gx-line .gl{stroke:#EFECF5;stroke-width:1}.gx-line .cur{fill:none;stroke:var(--ac);stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round}.gx-line .prev{fill:none;stroke:#C9C3DC;stroke-width:1.4;stroke-dasharray:4 4;vector-effect:non-scaling-stroke}.gx-line .dot{fill:var(--ac);stroke:#fff;stroke-width:2;vector-effect:non-scaling-stroke}' +
+		'.gx-ax{display:flex;justify-content:space-between;font-size:11px;color:var(--mu);font-variant-numeric:tabular-nums;margin-top:4px}' +
+		'.gx-alr{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.gx-alr button{display:flex;gap:10px;align-items:flex-start;width:100%;border:0;background:none;padding:6px;border-radius:10px;text-align:left;cursor:pointer;font:13px/1.35 Inter,sans-serif;color:#24263A}.gx-alr button:hover{background:#F7F5FC}.gx-alr b{font-weight:700}.gx-alr small{display:block;color:var(--mu);font-size:12px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gx-alr button>span:last-child{min-width:0;flex:1}.gx-alr .gx-at{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}' +
+		'.gx-none{display:flex;align-items:center;gap:8px;color:var(--okc);font-size:13.5px;font-weight:600;margin:8px 0 0}' +
+		'.gx-wrap{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:14px;align-items:start;margin-bottom:14px}.gx-mainc{min-width:0}' +
+		'.gx-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:6px 8px;margin:0 0 12px;box-shadow:var(--sh)}.gx-bar select{margin-left:4px;width:auto;max-width:240px;min-width:0}.gx-bar .gx-tabs{margin-right:auto}' +
+		'.gx-tabs{display:flex;gap:2px}.gx-tabs button{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:8px 12px;border-radius:10px;font:600 13.5px Inter,sans-serif;color:#4B4F66;cursor:pointer}.gx-tabs button .gx-i{width:16px;height:16px}.gx-tabs button:hover{background:#F6F4FB}.gx-tabs button.on{background:var(--ac2);color:var(--ac)}' +
+		'.gx-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}' +
+		'.gx-c{display:flex;gap:12px;min-width:0;text-align:left;background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:12px;cursor:pointer;font:13px Inter,sans-serif;color:#24263A;box-shadow:var(--sh);transition:border-color .15s,box-shadow .15s,transform .15s}' +
+		'.gx-c:hover{border-color:var(--ac3);transform:translateY(-1px)}.gx-c.sel{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac),0 8px 22px rgba(106,77,232,.14)}.gx-c.k-down,.gx-c.k-off{background:#FBFAFC}.gx-c.k-down .gx-nm,.gx-c.k-off .gx-nm{color:#6B6E82}' +
+		'.gx-art{flex:none;width:66px;border-radius:12px;background:linear-gradient(160deg,#EDE9F8,#F8F6FC);display:flex;align-items:center;justify-content:center;padding:8px 6px}.gx-art svg{width:100%;height:auto;max-height:100px;display:block}.gx-art.big{width:78px;padding:10px 8px}.gx-c.k-down .gx-art,.gx-c.k-off .gx-art{filter:grayscale(1);opacity:.75}' +
+		'.gx-cb{display:flex;flex-direction:column;gap:5px;min-width:0;flex:1}.gx-ct{display:flex;align-items:center;justify-content:space-between;gap:6px}.gx-nm{font:800 16px/1.2 "Plus Jakarta Sans",sans-serif;color:#16182A;overflow-wrap:anywhere}' +
+		'.gx-pill{display:inline-flex;align-items:center;gap:5px;font:600 12px Inter,sans-serif;padding:3px 9px;border-radius:999px;white-space:nowrap}.gx-pill .gx-i{width:12px;height:12px;stroke-width:2.4}.gx-pill i{width:7px;height:7px;border-radius:50%;background:currentColor}' +
+		'.gx-pill.k-live{background:var(--okb);color:var(--okc)}.gx-pill.k-idle{background:var(--ac2);color:var(--ac)}.gx-pill.k-warn{background:var(--wb);color:var(--wc)}.gx-pill.k-down{background:var(--bb);color:var(--bc)}.gx-pill.k-off{background:#F2F1F6;color:#6B6E82}' +
+		'.gx-ver{font:600 11.5px Inter,sans-serif;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:999px;background:#F2F1F6;color:#4B4F66;white-space:nowrap}.gx-ver.new{background:#FFF1D6;color:#8A4B00}' +
+		'.gx-ln{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#4B4F66;min-width:0}.gx-ln .gx-i{width:15px;height:15px;color:#8A8DA3}.gx-ln span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+		'.gx-ck{display:flex;align-items:center;gap:14px;margin-top:3px}.gx-ck>span{display:inline-flex;align-items:center;gap:2px}.gx-ck .ok{color:#3B3F55}.gx-ck .ok .sm{color:var(--okc)}.gx-ck .bad{color:var(--bc)}.gx-ck .na{color:#BDBECB}' +
+		'.gx-ft{display:flex;align-items:center;gap:16px;margin-top:2px;padding-top:7px;border-top:1px solid #F3F1F7;font-size:12.5px;color:#4B4F66;font-variant-numeric:tabular-nums}.gx-ft span{display:inline-flex;align-items:center;gap:6px}.gx-ft .gx-i{width:15px;height:15px;color:#8A8DA3}' +
+		'.gx-tw{overflow-x:auto;background:var(--card);border:1px solid var(--bd);border-radius:16px;box-shadow:var(--sh)}.gx-t{width:100%;border-collapse:collapse;font-size:13px}.gx-t th{text-align:left;font:600 12px Inter,sans-serif;color:var(--mu);padding:10px 12px;border-bottom:1px solid var(--bd);white-space:nowrap}.gx-t td{padding:9px 12px;border-bottom:1px solid #F3F1F7;vertical-align:middle}.gx-t .n{text-align:right;font-variant-numeric:tabular-nums}' +
+		'.gx-t tbody tr{cursor:pointer}.gx-t tbody tr:hover td{background:#FAF9FD}.gx-t tr.sel td{background:var(--ac2)}.gx-t tr:focus-visible{outline:2px solid var(--ac);outline-offset:-2px}.gx-t .gx-ck{gap:8px;margin:0}' +
+		'.gx-map{height:520px;border-radius:16px;overflow:hidden;border:1px solid var(--bd);box-shadow:var(--sh);background:#EEF0F4}.gx-mapn{font-size:12.5px;color:var(--mu);margin:8px 2px 0}' +
+		'.gx-pin{background:none;border:0}.gx-pin span{display:inline-block;transform:translate(-50%,-100%);white-space:nowrap;font:700 11.5px Inter,sans-serif;color:#fff;background:#6B6E82;border-radius:999px;padding:4px 9px;box-shadow:0 2px 6px rgba(0,0,0,.25);border:2px solid #fff;cursor:pointer}' +
+		'.gx-pin.k-live span{background:#16A34A}.gx-pin.k-idle span{background:var(--ac)}.gx-pin.k-warn span{background:#EA7A0C}.gx-pin.k-down span{background:#DC2626}' +
+		'.gx-det{position:sticky;top:12px;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0;max-height:calc(100vh - 24px);overflow:auto;box-shadow:var(--sh)}' +
+		'.gx-dh{display:flex;align-items:flex-start;gap:12px}.gx-dh>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.gx-dh h3{margin:0 0 2px;font:800 19px "Plus Jakarta Sans",sans-serif;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}.gx-dh .gp-deal{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}' +
+		'.gx-dot{width:9px;height:9px;border-radius:50%;flex:none;background:#B9BBC8}.gx-dot.k-live{background:#16A34A}.gx-dot.k-idle{background:var(--ac)}.gx-dot.k-warn{background:#EA7A0C}.gx-dot.k-down{background:#DC2626}' +
+		'.gx-dtabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);overflow-x:auto}.gx-dtabs button{border:0;background:none;padding:9px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;font:600 13.5px Inter,sans-serif;color:#6B6E82;cursor:pointer;white-space:nowrap}.gx-dtabs button.on{color:var(--ac);border-bottom-color:var(--ac)}.gx-dtabs button:hover{color:#16182A}' +
+		'.gx-shot{position:relative;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#1B1537,#3A2A7A 55%,#7A3FB8);aspect-ratio:16/10;display:grid;place-items:center}.gx-shot img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}.gx-shph{color:#D9D2F5;font-size:13px}' +
+		'.gx-shb{position:absolute;top:10px;right:10px;background:rgba(14,10,30,.62);color:#fff;font:600 11.5px Inter,sans-serif;padding:4px 9px;border-radius:8px;backdrop-filter:blur(4px)}.gx-shr{position:absolute;bottom:10px;right:10px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:9px;background:rgba(255,255,255,.92);color:#2B2F45;font:600 12px Inter,sans-serif;padding:6px 10px;cursor:pointer}.gx-shr .gx-i{width:14px;height:14px}.gx-shr:disabled{opacity:.7;cursor:default}' +
+		'.gx-rows{list-style:none;margin:0;padding:0}.gx-rows li{display:grid;grid-template-columns:24px minmax(0,1fr) auto 26px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #F3F1F7;font-size:13.5px}.gx-rows li:last-child{border-bottom:0}.gx-rows b{font-weight:500;color:#4B4F66;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}.gx-ri{display:flex;color:#6B6E82}.gx-rows .gx-si{width:22px;height:22px}.gx-rows .gx-si .gx-i{width:13px;height:13px;stroke-width:2.4}' +
+		'.gx-tab .gx-rows li,.gx-det .gx-rows li:not(:has(.gx-ri)){grid-template-columns:minmax(0,1fr) auto}' +
+		'.gx-h{margin:2px 0 0;font:700 15px "Plus Jakarta Sans",sans-serif}.gx-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
+		'.gx-act{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 12px;border:1px solid var(--bd);border-radius:12px;background:#fff;font:600 13px Inter,sans-serif;color:#24263A;cursor:pointer;text-align:left;text-decoration:none;transition:border-color .15s,background-color .15s}.gx-act:hover:not(:disabled){border-color:var(--ac3);background:#FAF9FE}.gx-act:disabled{opacity:.5;cursor:not-allowed}' +
+		'.gx-act.pri{background:var(--ac);border-color:var(--ac);color:#fff}.gx-act.pri:hover:not(:disabled){background:#5B3FD6;border-color:#5B3FD6}.gx-act.danger{color:var(--bc)}.gx-act:focus-visible,.gx-k:focus-visible,.gx-c:focus-visible,.gx-tabs button:focus-visible,.gx-dtabs button:focus-visible,.gx-alr button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}' +
+		'.gx-type{display:flex;align-items:center;gap:8px;font-size:13px;color:#4B4F66}.gx-type select{font:500 13px Inter,sans-serif;padding:6px 10px;border:1px solid var(--bd);border-radius:10px;background:#fff}.gx-det .gp-ev{margin:0}.gx-log .gp-evl{max-height:none;margin-top:0;border-top:0}' +
+		'@media (max-width:1399px){.gx-kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.gx-wrap{grid-template-columns:minmax(0,1fr) 380px}}' +
+		'@media (max-width:1199px){.gx-row3{grid-template-columns:1fr 1fr}.gx-row3>[data-gal]{grid-column:1/-1}.gx-wrap{grid-template-columns:1fr}.gx-det{position:static;max-height:none}}' +
+		'@media (max-width:760px){.gx-kpi{grid-template-columns:1fr 1fr}.gx-k{padding:10px;gap:8px}.gx-kic{width:34px;height:34px}.gx-kt b{font-size:20px}.gx-row3{grid-template-columns:1fr}.gx-cards{grid-template-columns:1fr}.gx-acts{grid-template-columns:1fr}.gx-map{height:380px}.gx-search{min-width:0;flex:1}.gx-bar select{flex:1;margin:0;max-width:none}.gx-bar .gx-tabs{width:100%}.gx-head>div{flex-basis:100%}.gx-search{order:2}.gx-ib{order:3}}' +
 		'.srv-bar{display:flex;height:12px;border-radius:6px;overflow:hidden;background:#F5F3EF;margin:0 0 12px}.srv-bar i{display:block;height:100%}.srv-bar .u{background:#2F5BD8}.srv-bar .w{background:#D9534F}.srv-bar .f{background:#1F9D55}' +
 		'.srv-two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.srv-t td{padding:4px 8px;font-size:12.5px;font-variant-numeric:tabular-nums}.an-kpi small{display:block;color:var(--mu);font-size:11.5px;margin-top:2px}' +
 		'@media (max-width:760px){.srv-two{grid-template-columns:1fr}.an-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}.an-two{grid-template-columns:1fr}.an-t th:nth-child(n+6),.an-t td:nth-child(n+6){display:none}}';

@@ -100,7 +100,8 @@ function cp_bdg_ajax_list() {
 		$gk = $x['dev'] !== '' ? $x['dev'] : 'i:' . $x['inst']; $cap[$gk] = ($cap[$gk] ?? 0) + 1; if ($cap[$gk] > 80) { continue; }
 		$rows[] = array('id' => (int) $x['id'], 'at' => (int) $x['at'], 'dev' => (string) $x['dev'], 'name' => (string) $x['name'], 'r' => json_decode((string) $x['reasons'], true) ?: array(), 'm' => json_decode((string) $x['meta'], true) ?: new stdClass(), 'ln' => (int) $x['ln']);
 	}
-	$req = cp_bdg_req_all(); $devs = array();
+	$req = cp_bdg_req_all(); $devs = array(); $gb = 2; /* 12-13: térkép – a Logisztika helyszín-gyorsítótára, lekérésenként legfeljebb 2 új címmel */
+	$geo = function ($q) use (&$gb) { if (!function_exists('cp_logi_geo') || trim((string) $q) === '') { return null; } $g = cp_logi_geo((string) $q, $gb); return is_array($g) ? array(round($g[0], 5), round($g[1], 5)) : null; };
 	foreach (cp_booth_devs() as $id => $d) {
 		if ($id === 'panel') { continue; }
 		$b = function_exists('cp_booth_beat_get') ? cp_booth_beat_get($id) : null;
@@ -112,6 +113,7 @@ function cp_bdg_ajax_list() {
 			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'evp' => (int) ((cp_bdg_cmd_all()[$id] ?? array())['ev'] ?? 0), 'xp' => $b ? (string) ($b['xp'] ?? '') : '', 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
 			/* 12-13: flottanézet – mai nyomatok, papír (a legkevesebb a gép nyomtatói közül / DNP-számláló), képernyő, távoli asztal */
 			'prints' => $b ? (int) ($b['prints'] ?? 0) : 0, 'paper' => $b ? (function () use ($b) { $v = array_filter(array_map(function ($x) { return $x === null ? null : (int) $x; }, (array) ($b['paper'] ?? array())), function ($x) { return $x !== null; }); if (!empty($b['dnp']['l'])) { $v[] = (int) $b['dnp']['l']; } return $v ? min($v) : null; })() : null,
+			'loc' => ($vn = $b && !empty($b['deal']) && function_exists('cp_crm_t') ? (string) $wpdb->get_var($wpdb->prepare('SELECT venue FROM ' . cp_crm_t('deals') . ' WHERE id = %d', (int) $b['deal'])) : ''), 'll' => $vn !== '' ? $geo($vn) : null, 'disk' => $b ? (int) ($b['disk'] ?? 0) : 0,
 			'sys' => $b && is_array($b['sys'] ?? null) ? $b['sys'] : null, 'type' => (string) ((get_option('cp_bdg_type', array()) ?: array())[$id] ?? ''), 'scr' => $b ? (string) ($b['scr'] ?? '') : '', 'crd' => function_exists('cp_bn_crd_link') ? cp_bn_crd_link((string) $id, '') : '',
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)),
 			/* 2026-12-04: a Beosztásban erre a dealre véglegesített kezelő(k) – így látszik, ki van a gépnél */
@@ -121,7 +123,10 @@ function cp_bdg_ajax_list() {
 	$shell_new = CP_BOOTH_SHELL_LATEST; foreach ($devs as $dv) { $sv = cp_bdg_shell($dv['ver']); if ($sv !== '' && version_compare($sv, $shell_new, '>')) { $shell_new = $sv; } }
 	$ph = get_option('cp_booth_ph', array()); $ph = is_array($ph) ? $ph : array(); $td = $ph[wp_date('Y-m-d')] ?? array(); $yd = $ph[wp_date('Y-m-d', time() - DAY_IN_SECONDS)] ?? array();
 	$pday = array('h' => array_map('intval', array_replace(array_fill(0, 24, 0), (array) ($td['h'] ?? array()))), 'dev' => (array) ($td['d'] ?? array()), 'y' => array_sum((array) ($yd['h'] ?? array())), 'yh' => array_sum(array_slice(array_replace(array_fill(0, 24, 0), (array) ($yd['h'] ?? array())), 0, (int) wp_date('G') + 1)), 'hn' => (int) wp_date('G'));
-	wp_send_json_success(array('pday' => $pday, 'shell_new' => $shell_new, 'ui_new' => cp_bdg_builds()['stable'], 'rows' => $rows, 'devs' => $devs, 'anon' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_bdg_t() . " WHERE dev = ''"), 'now' => time()));
+	$hm = function_exists('cp_logi_opts') ? (string) cp_logi_opts()['home'] : ''; $hll = $hm !== '' ? $geo($hm) : null;
+	$pdays = array(); foreach ($ph as $k => $v) { $pdays[$k] = array_map('intval', array_replace(array_fill(0, 24, 0), (array) ($v['h'] ?? array()))); } ksort($pdays);
+	$bn = function_exists('cp_bn_cfg') ? cp_bn_cfg() : null;
+	wp_send_json_success(array('home' => $hll ? array('ll' => $hll, 'n' => $hm) : null, 'pdays' => $pdays, 'notif' => $bn ? (int) (!empty($bn['k']['booth_down']['on']) || !empty($bn['k']['booth_help']['on'])) : null, 'pday' => $pday, 'shell_new' => $shell_new, 'ui_new' => cp_bdg_builds()['stable'], 'rows' => $rows, 'devs' => $devs, 'anon' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_bdg_t() . " WHERE dev = ''"), 'now' => time()));
 }
 function cp_bdg_ajax_log() {
 	cp_bdg_guard();
