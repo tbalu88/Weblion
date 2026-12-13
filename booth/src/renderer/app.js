@@ -2000,7 +2000,14 @@
     const g = $('[data-act=updgo]'); g.hidden = true; updText('Keresés…');
     try {
       const r = await call(B.updCheck);
-      if (!r.avail) { updText('A program naprakész (' + esc(r.cur) + ').'); return; }
+      /* 12-13: a gomb a felületet is frissíti (a kezelő kérte – rendezvény alatt is) */
+      if (!r.avail) {
+        updText('A program naprakész (' + esc(r.cur) + '). Felület keresése…');
+        const had = S.uiNew, u = B.uiCheck ? await call(B.uiCheck).catch(() => false) : false;
+        if ((u || had) && B.reloadUi) { updText('A program naprakész (' + esc(r.cur) + '). Új felület letöltve – betöltés pár másodperc múlva…'); B.log('kezelő: felület frissítése (Frissítés keresése)'); S.uiNew = false; setTimeout(() => { if (!S.busy) B.reloadUi(); }, 2500); }
+        else updText('A program és a felület is naprakész (' + esc(r.cur) + (S.uiVer ? ' · ' + esc(S.uiVer) : '') + ').');
+        return;
+      }
       S.updV = r.avail.v;
       updText('Új változat érhető el: <b>' + esc(r.avail.v) + '</b> (most: ' + esc(r.cur) + ', ' + (r.avail.small ? 'kis frissítés, csak a programkód: ' : 'teljes csomag: ') + Math.max(1, Math.round((r.avail.size || 0) / 1048576)) + ' MB). A telepítés után a program magától újraindul – a beállítások, képek és sablonok megmaradnak. Rendezvény közben ne indítsd.');
       g.hidden = false; g.textContent = 'Letöltés és telepítés (' + r.avail.v + ')';
