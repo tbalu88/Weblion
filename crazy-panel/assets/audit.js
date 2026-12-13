@@ -488,10 +488,17 @@
 	}
 	/* a részletek fejlécében a gép utolsó képernyőképe (24 óráig őrizzük) */
 	async function gShotLoad(det, d) {
-		const box = det.querySelector('[data-gshotbox]'); if (!box || !d.shot) return;
+		const box = det.querySelector('[data-gshotbox]'); if (!box) return;
+		/* 12-13: ha a kép 5 percnél régebbi (vagy nincs), a futó géptől magától kérünk frissebbet – gépenként legfeljebb 5 percenként */
+		G.shotAsk = G.shotAsk || {}; G.shots = G.shots || {};
+		if (d.on && d.v20 && (!d.shot || G.r.now - d.shot > 300) && (d.cmd || []).indexOf('shot') < 0 && Date.now() - (G.shotAsk[d.id] || 0) > 300000) {
+			G.shotAsk[d.id] = Date.now(); const b = box.querySelector('[data-gcmd]'); if (b) { b.disabled = true; b.lastChild.textContent = 'Frissítés…'; }
+			post('cp_bdg_cmd', { dev: d.id, cmd: 'shot' }).then(() => { const t0 = d.shot || 0, end = Date.now() + 90000; const w = async () => { if (Date.now() > end || S.mode !== 'gep') return; try { const r = await post('cp_bdg_shot', { dev: d.id }); if (r && r.at && r.at > t0) { G.shots[d.id] = { at: r.at, img: r.img }; const x = G.list.find(v => v.id === d.id); if (x) { x.shot = r.at; x.cmd = (x.cmd || []).filter(c => c !== 'shot'); } if (G.sel === d.id) gDraw(S.main); return; } } catch (e) { /* */ } setTimeout(w, 4000); }; setTimeout(w, 4000); }, () => {});
+		}
+		if (!d.shot) return;
 		G.shots = G.shots || {}; let c = G.shots[d.id];
 		if (!c || c.at !== d.shot) { try { const r = await post('cp_bdg_shot', { dev: d.id }); if (r && r.at) c = G.shots[d.id] = { at: r.at, img: r.img }; } catch (e) { return; } }
-		if (c && box.isConnected) { const im = box.querySelector('img'); im.src = c.img; im.hidden = false; box.querySelector('.gx-shph').hidden = true; im.onclick = () => gShotView(c); }
+		if (c && box.isConnected) { const im = box.querySelector('img'); im.src = c.img; im.hidden = false; box.classList.add('has'); box.querySelector('.gx-shph').hidden = true; im.onclick = () => gShotView(c); }
 	}
 	function gDetail(d, r) {
 		const k = gKind(d), f = gFresh(d, r), tab = G.tab || 'ov', pend = c => (d.cmd || []).indexOf(c) >= 0, v20 = gCmp(f.ver || '0', '0.20.20') >= 0, ck = gChecks(d);
@@ -522,9 +529,9 @@
 		const S2 = { ok: 'Működik', bad: 'Hiba', na: 'Nincs adat' }, sy = d.sys || {};
 		h += '<ul class="gx-rows">' + row('prn', 'Nyomtató', S2[ck[0][2]] + (d.paper != null ? ' · ' + d.paper + ' lap' : '') + (d.title ? ' · ' + (d.prints || 0) + ' nyomat' : ''), d.paper != null && d.paper <= 30 ? 'bad' : ck[0][2]) +
 			row('cam', 'Kamera', ck[1][2] === 'ok' ? 'Elérhető' : S2[ck[1][2]], ck[1][2]) +
-			row('disk', 'Tárhely', d.on && d.disk ? d.disk + '% foglalt' : 'Nincs adat', !d.on || !d.disk ? 'na' : d.disk >= 85 ? 'bad' : 'ok') +
-			row('chip', 'CPU / RAM', sy.cpu != null || sy.ram != null ? (sy.cpu != null ? sy.cpu + '%' : '–') + ' / ' + (sy.ram != null ? sy.ram + '%' : '–') : 'Nincs adat', !d.on || (sy.cpu == null && sy.ram == null) ? 'na' : sy.cpu > 90 || sy.ram > 92 ? 'bad' : 'ok') +
-			row('temp', 'Hőmérséklet', sy.temp != null ? sy.temp + ' °C' : 'Nincs adat', !d.on || sy.temp == null ? 'na' : sy.temp > 85 ? 'bad' : 'ok') +
+			(d.on && d.disk ? row('disk', 'Tárhely', d.disk + '% foglalt', d.disk >= 85 ? 'bad' : 'ok') : '') +
+			(d.on && (sy.cpu != null || sy.ram != null) ? row('chip', 'CPU / RAM', (sy.cpu != null ? sy.cpu + '%' : '–') + ' / ' + (sy.ram != null ? sy.ram + '%' : '–'), sy.cpu > 90 || sy.ram > 92 ? 'bad' : 'ok') : '') +
+			(d.on && sy.temp != null ? row('temp', 'Hőmérséklet', sy.temp + ' °C', sy.temp > 85 ? 'bad' : 'ok') : '') +
 			row('net', 'Hálózat', !d.on ? 'Offline' : ck[2][2] === 'bad' ? 'Nincs internet' : 'Online' + (d.queue ? ' · ' + d.queue + ' kép vár' : ''), ck[2][2]) + '</ul>';
 		if (d.off) return h;
 		h += '<h4 class="gx-h">Távoli műveletek</h4><div class="gx-acts">' +
@@ -892,8 +899,8 @@
 		'.gx-det{position:sticky;top:12px;background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0;max-height:calc(100vh - 24px);overflow:auto;box-shadow:var(--sh)}' +
 		'.gx-dh{display:flex;align-items:flex-start;gap:12px}.gx-dh>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}.gx-dh h3{margin:0 0 2px;font:800 19px "Plus Jakarta Sans",sans-serif;display:flex;align-items:center;gap:8px;overflow-wrap:anywhere}.gx-dh .gp-deal{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}' +
 		'.gx-dot{width:9px;height:9px;border-radius:50%;flex:none;background:#B9BBC8}.gx-dot.k-live{background:#16A34A}.gx-dot.k-idle{background:var(--ac)}.gx-dot.k-warn{background:#EA7A0C}.gx-dot.k-down{background:#DC2626}' +
-		'.gx-dtabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);overflow-x:auto}.gx-dtabs button{border:0;background:none;padding:9px 12px;margin-bottom:-1px;border-bottom:2px solid transparent;font:600 13.5px Inter,sans-serif;color:#6B6E82;cursor:pointer;white-space:nowrap}.gx-dtabs button.on{color:var(--ac);border-bottom-color:var(--ac)}.gx-dtabs button:hover{color:#16182A}' +
-		'.gx-shot{position:relative;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#1B1537,#3A2A7A 55%,#7A3FB8);aspect-ratio:16/10;display:grid;place-items:center}.gx-shot img{width:100%;height:100%;object-fit:cover;display:block;cursor:zoom-in}.gx-shph{color:#D9D2F5;font-size:13px}' +
+		'.gx-dtabs{display:flex;flex-wrap:wrap;gap:0 2px;border-bottom:1px solid var(--bd)}.gx-dtabs button{border:0;background:none;padding:9px 10px;line-height:1.2;margin-bottom:-1px;border-bottom:2px solid transparent;font:600 13.5px Inter,sans-serif;color:#6B6E82;cursor:pointer;white-space:nowrap}.gx-dtabs button.on{color:var(--ac);border-bottom-color:var(--ac)}.gx-dtabs button:hover{color:#16182A}' +
+		'.gx-shot{position:relative;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,#1B1537,#3A2A7A 55%,#7A3FB8);min-height:120px;display:grid;place-items:center}.gx-shot.has{background:#0E0B1C;min-height:0}.gx-shot img{width:100%;height:auto;max-height:420px;object-fit:contain;display:block;cursor:zoom-in}.gx-shph{color:#D9D2F5;font-size:13px}' +
 		'.gx-shb{position:absolute;top:10px;right:10px;background:rgba(14,10,30,.62);color:#fff;font:600 11.5px Inter,sans-serif;padding:4px 9px;border-radius:8px;backdrop-filter:blur(4px)}.gx-shr{position:absolute;bottom:10px;right:10px;display:inline-flex;align-items:center;gap:6px;border:0;border-radius:9px;background:rgba(255,255,255,.92);color:#2B2F45;font:600 12px Inter,sans-serif;padding:6px 10px;cursor:pointer}.gx-shr .gx-i{width:14px;height:14px}.gx-shr:disabled{opacity:.7;cursor:default}' +
 		'.gx-rows{list-style:none;margin:0;padding:0}.gx-rows li{display:grid;grid-template-columns:24px minmax(0,1fr) auto 26px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #F3F1F7;font-size:13.5px}.gx-rows li:last-child{border-bottom:0}.gx-rows b{font-weight:500;color:#4B4F66;text-align:right;font-size:12.5px;font-variant-numeric:tabular-nums}.gx-ri{display:flex;color:#6B6E82}.gx-rows .gx-si{width:22px;height:22px}.gx-rows .gx-si .gx-i{width:13px;height:13px;stroke-width:2.4}' +
 		'.gx-tab .gx-rows li,.gx-det .gx-rows li:not(:has(.gx-ri)){grid-template-columns:minmax(0,1fr) auto}' +
