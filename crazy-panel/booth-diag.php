@@ -110,6 +110,9 @@ function cp_bdg_ajax_list() {
 			'cam' => $b ? ($b['cam'] ?? null) : null, 'bnet' => $b ? !empty($b['net']) : null, 'queue' => $b ? (int) ($b['queue'] ?? 0) : 0, 'err' => $b && !empty($b['err']) && time() - (int) ($b['err_at'] ?? 0) < 1800 ? (string) $b['err'] : '',
 			'build' => $b && strpos((string) $b['ver'], '/') !== false ? (string) substr(strrchr((string) $b['ver'], '/'), 1) : '', 'build_new' => (function () use ($id) { $bl = cp_bdg_builds(); $t = $bl['stable']; if (!empty(cp_bdg_canary_all()[$id]) && $bl['canary'] > $t) { $t = $bl['canary']; } return $t; })(),
 			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'evp' => (int) ((cp_bdg_cmd_all()[$id] ?? array())['ev'] ?? 0), 'xp' => $b ? (string) ($b['xp'] ?? '') : '', 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
+			/* 12-13: flottanézet – mai nyomatok, papír (a legkevesebb a gép nyomtatói közül / DNP-számláló), képernyő, távoli asztal */
+			'prints' => $b ? (int) ($b['prints'] ?? 0) : 0, 'paper' => $b ? (function () use ($b) { $v = array_filter(array_map(function ($x) { return $x === null ? null : (int) $x; }, (array) ($b['paper'] ?? array())), function ($x) { return $x !== null; }); if (!empty($b['dnp']['l'])) { $v[] = (int) $b['dnp']['l']; } return $v ? min($v) : null; })() : null,
+			'scr' => $b ? (string) ($b['scr'] ?? '') : '', 'crd' => function_exists('cp_bn_crd_link') ? cp_bn_crd_link((string) $id, '') : '',
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)),
 			/* 2026-12-04: a Beosztásban erre a dealre véglegesített kezelő(k) – így látszik, ki van a gépnél */
 			'ops' => $b && !empty($b['deal']) ? cp_bdg_ops((int) $b['deal']) : array());
