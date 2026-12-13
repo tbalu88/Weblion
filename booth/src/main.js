@@ -369,6 +369,30 @@ ipcMain.handle('cloud:status', wrap(async () => cloud.status()));
 ipcMain.handle('cloud:tok', wrap(async n => cloud.newTok(n || 10)));
 ipcMain.handle('cloud:urls', wrap(async (ev, ph) => ({ photo: ph ? cloud.photoUrl(ev, ph) : '', event: cloud.eventUrl(ev) })));
 ipcMain.handle('app:quit', wrap(async () => app.quit()));
+/* 0.20.20: távoli műveletek a panelből – program / Windows újraindítása, nyomtatási sor törlése, gép-terhelés */
+ipcMain.handle('app:restart', wrap(async () => { log('a panel kérte: program újraindítása'); app.relaunch(); setTimeout(() => app.quit(), 300); return true; }));
+ipcMain.handle('sys:reboot', wrap(async () => {
+  if (process.platform !== 'win32') throw new Error('Gép-újraindítás csak Windowson');
+  log('a panel kérte: Windows újraindítása 60 mp múlva');
+  await new Promise((res, rej) => require('child_process').execFile('shutdown', ['/r', '/t', '60', '/c', 'Crazy Booth: újraindítás a Crazy panelből'], { windowsHide: true }, e => e ? rej(e) : res()));
+  return true;
+}));
+ipcMain.handle('print:clear', wrap(async () => {
+  if (process.platform !== 'win32') throw new Error('Csak Windowson');
+  const ps = 'Get-Printer | ForEach-Object { Get-PrintJob -PrinterName $_.Name -ErrorAction SilentlyContinue | Remove-PrintJob -ErrorAction SilentlyContinue }';
+  await new Promise((res, rej) => require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], { windowsHide: true, timeout: 30000 }, e => e ? rej(e) : res()));
+  log('a panel kérte: nyomtatási sorok törölve'); return true;
+}));
+let cpuPrev = null, tempAt = 0, tempV = null;
+function cpuNow() { const t = require('os').cpus().reduce((a, c) => { const x = c.times; a.idle += x.idle; a.all += x.user + x.nice + x.sys + x.idle + x.irq; return a; }, { idle: 0, all: 0 }); const p = cpuPrev; cpuPrev = t; return p && t.all > p.all ? Math.round((1 - (t.idle - p.idle) / (t.all - p.all)) * 100) : null; }
+ipcMain.handle('sys:stats', wrap(async () => {
+  const os = require('os'), ram = Math.round((1 - os.freemem() / os.totalmem()) * 100);
+  if (process.platform === 'win32' && Date.now() - tempAt > 5 * 60000) {   /* hőmérséklet: ha a gép engedi (WMI), 5 percenként */
+    tempAt = Date.now();
+    require('child_process').execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', '(Get-CimInstance -Namespace root/wmi -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction Stop | Measure-Object CurrentTemperature -Maximum).Maximum'], { windowsHide: true, timeout: 15000 }, (e, out) => { const k = parseFloat(String(out || '').trim()); tempV = !e && k > 2000 ? Math.round(k / 10 - 273.15) : null; });
+  }
+  return { cpu: cpuNow(), ram, temp: tempV, up: Math.round(os.uptime()) };
+}));
 /* 0.17.0: önfrissítés – csak kézzel (Beállítások → Gép → Program frissítése) */
 let upd = null;
 const U = () => upd || (upd = require('./self-update').make({ app, log }));

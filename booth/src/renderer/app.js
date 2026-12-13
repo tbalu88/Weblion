@@ -1763,6 +1763,17 @@
   $('[data-gform]').addEventListener('submit', e => { e.preventDefault(); gfSend(); });
   /* ---------- 7. fázis: állapotjelentés a panelnek (percenként) + a panelből kapott beállítások (a deal adatlapján) */
   /* 0.20.0: a panel parancsai az állapotjelentés válaszában – próbagép, azonnali felületfrissítés, visszalépés, képernyőkép */
+  /* 0.20.20: tesztnyomat (4×6", fekvő) – géppel, dátummal, rendezvénnyel */
+  function testPrint() {
+    const c = document.createElement('canvas'); c.width = 1800; c.height = 1200; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 1800, 1200); g.strokeStyle = '#141C33'; g.lineWidth = 8; g.strokeRect(40, 40, 1720, 1120);
+    const grd = g.createLinearGradient(120, 0, 1680, 0); grd.addColorStop(0, '#E8894A'); grd.addColorStop(1, '#2F5BD8'); g.fillStyle = grd; g.fillRect(120, 760, 1560, 120);
+    g.fillStyle = '#141C33'; g.textAlign = 'center'; g.font = '800 120px "Segoe UI", sans-serif'; g.fillText('Tesztnyomat', 900, 330);
+    g.font = '400 56px "Segoe UI", sans-serif'; g.fillText((S.cfg.event && S.cfg.event.title) || 'Kézi rendezvény', 900, 470, 1560);
+    g.fillText(new Date().toLocaleString('hu-HU') + ' · Crazy Booth ' + (S.cfg.version || ''), 900, 570, 1560);
+    g.font = '400 40px "Segoe UI", sans-serif'; g.fillStyle = '#5B6275'; g.fillText('A panelből kért próba – ha a színsáv egyenletes és a keret teljes, a nyomtató rendben van.', 900, 1000, 1560);
+    return c.toDataURL('image/jpeg', 0.92);
+  }
   async function panelCmds(r) {
     try {
       if (r.canary !== undefined && B.uiCanary && !!r.canary !== !!S.cfg.uiCanary) { await call(B.uiCanary, !!r.canary); S.cfg.uiCanary = !!r.canary; }
@@ -1770,6 +1781,13 @@
       if (r.uinow && !S.uiNowAt) { S.uiNowAt = 1; B.log('a panel kérte: felület frissítése most'); if (B.uiHold) await call(B.uiHold, 0).catch(() => {}); try { localStorage.removeItem('cb_lastshot'); } catch (e) { /* */ } if (B.uiCheck) { const u = await call(B.uiCheck).catch(() => false); if (!u && S.uiNew) uiSwap(true); } else if (S.uiNew) uiSwap(true); setTimeout(() => { S.uiNowAt = 0; }, 120000); }
       if (r.uiback && B.uiRollback && !S.uiBackAt) { S.uiBackAt = 1; B.log('a panel kérte: vissza az előző felületre'); if (B.uiHold) await call(B.uiHold, Date.now() + 2 * 3600 * 1000).catch(() => {}); await call(B.uiRollback); }
       if (r.ev) await expoManual(Number(r.ev) || 0);
+      /* 0.20.20: távoli műveletek – újraindítás és tesztnyomat csak tétlen kezdőképernyőn (különben megvárja), a sor törlése azonnal */
+      S.pend = S.pend || {}; ['restart', 'reboot', 'tprint'].forEach(k => { if (r[k]) S.pend[k] = 1; });
+      if (r.clearq && B.printClear) { try { await call(B.printClear); note('A panel kérte: nyomtatási sor törölve'); } catch (e) { B.log('nyomtatási sor törlése: ' + e.message); } }
+      const idle = !S.busy && /^(start|standby)$/.test(S.scr);
+      if (S.pend.tprint && idle) { delete S.pend.tprint; try { await printLocal({ url: testPrint(), land: true }, 1); B.log('a panel kérte: tesztnyomat elküldve'); } catch (e) { B.log('tesztnyomat: ' + e.message); } }
+      if (S.pend.reboot && idle && B.sysReboot) { delete S.pend.reboot; try { await call(B.sysReboot); note('A gép 1 perc múlva újraindul (a panel kérte).'); } catch (e) { B.log('gép-újraindítás: ' + e.message); } }
+      else if (S.pend.restart && idle && B.appRestart) { delete S.pend.restart; await call(B.appRestart); }
       if (r.shot && B.winShot && B.sendShot && !S.shotBusy) { S.shotBusy = true; try { const d = await call(B.winShot); await call(B.sendShot, d); B.log('képernyőkép elküldve a panelnek'); } catch (e) { B.log('képernyőkép: ' + e.message); } finally { S.shotBusy = false; } }
     } catch (e) { B.log('panelparancs: ' + e.message); }
   }
@@ -1801,7 +1819,8 @@
     const cam = isStation() ? null : WEB() ? (S.stream ? S.stream.getVideoTracks().some(t => t.readyState === 'live') : null) : !(S.camBadAt && Date.now() - S.camBadAt < 10 * 60000);
     const pp = {}; if (!remote() || isStation()) printList().forEach(n => { pp[n || 'alapértelmezett'] = paperLeft(n); });
     dnpPoll().catch(() => {});
-    const body = { deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
+    let sys = null; if (B.sysStats) { try { sys = await call(B.sysStats); } catch (e) { sys = null; } }
+    const body = { sys, deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
     try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }

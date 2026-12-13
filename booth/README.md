@@ -42,6 +42,7 @@ A gépre telepített program csak a „keret” (kamera, nyomtató, fájlok, fel
 - 0.20.9: DNP DS620 papírszámláló a nyomtató saját állapot-DLL-jéből (CspStat.dll, ha a gépen van) – csak tétlen nyomtatónál, külön folyamatban; kijelzés az Áttekintésen és a panelben, a kézi számlálót még nem írja felül.
 - 0.20.10: kamerakezelő – beragadt fényképezőnél is 4 mp-en belül elindul (a kapcsolódás a háttérben folytatódik, a program nem fagy le); a „foglalt” élőkép-leállítást exponálás előtt újrapróbálja (Nikon „Invalid status”).
 - 0.20.11: nyomtatás – ha a Windows nem készít oldalt, hiba (eddig sikernek látszott); a naplóba kerül, látszik-e a feladat a sorban. Fókuszhiba („Unable to focus”) után nem indul újra a kamerakezelő, egyszer újrapróbál.
+- 0.20.20 (12-13): távoli műveletek a panelből – program és Windows újraindítása, tesztnyomtatás, nyomtatási sor törlése (újraindítás és tesztnyomat csak tétlen kezdőképernyőn); CPU / RAM / hőmérséklet a jelentésben.
 - 0.20.19 (12-13): „Képek mappája” a CrazyBooth gyökérmappát nyitja meg (nem a mai nap mappáját).
 - 0.20.18 (12-13): Kezelő → Tárhely: „Képek mappája” (megnyitja a mai nap mappáját) és „Mentési hely módosítása” (másik mappa / meghajtó; ha nem elérhető, az alap Képek\CrazyBooth-ba ment és figyelmeztet).
 - 0.20.17 (12-11): DNP-számláló – a telepített PrinterInfo DLL-je az első (nem a kézzel átmásolt), a Cv… függvényeket is próbálja; ha nem olvasható, az nem hiba (a nyomtatást nem érinti).

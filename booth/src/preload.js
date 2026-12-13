@@ -52,6 +52,11 @@ contextBridge.exposeInMainWorld('booth', {
   procs: () => ipcRenderer.invoke('sys:procs'),
   remoteReady: () => ipcRenderer.invoke('sys:remote'),
   /* 0.20.18 */
+  /* 0.20.20 */
+  appRestart: () => ipcRenderer.invoke('app:restart'),
+  sysReboot: () => ipcRenderer.invoke('sys:reboot'),
+  printClear: () => ipcRenderer.invoke('print:clear'),
+  sysStats: () => ipcRenderer.invoke('sys:stats'),
   picInfo: () => ipcRenderer.invoke('pic:info'),
   picOpen: day => ipcRenderer.invoke('pic:open', !!day),
   picPick: reset => ipcRenderer.invoke('pic:pick', !!reset),
