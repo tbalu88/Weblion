@@ -86,6 +86,7 @@
 	/* a cél megnyitása: „feladatok:12”, „feladatok:mine”, „mail:3” */
 	function go(link) {
 		const i = String(link).indexOf(':'), tab = i < 0 ? link : link.slice(0, i), arg = i < 0 ? '' : link.slice(i + 1);
+		if (tab === 'kbfault') { kbFault(arg); return; }
 		if (tab === 'mail' && window.CPMail && window.CPMail.open) { window.CPMail.open(Number(arg)); return; }
 		if (tab === 'munkanaplo' && window.CPWorklog) { window.CPWorklog.open(arg); return; }
 		if (tab === 'deals' && window.CPCrm) { if (window.CPXGo) window.CPXGo('deals'); setTimeout(() => window.CPCrm.deep && window.CPCrm.deep(arg), 60); return; }
@@ -224,6 +225,16 @@
 	S.actAt = Date.now();
 	['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev => document.addEventListener(ev, () => { S.actAt = Date.now(); }, { passive: true, capture: true }));
 	document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - (S.lastPing || 0) > 20000) poll(); });
+	/* 12-13: géphiba-értesítés → a hiba vizsgálata után kézzel vehető fel a Feladatok → Géphibák listára */
+	async function kbFault(tok) {
+		let r; try { r = await post('cp_kb_fault', { tok }); } catch (e) { window.alert(e.message); return; }
+		if (r.cid) window.alert('Ez a géphiba már a Feladatok → Géphibák listán van' + (r.by ? ' (felvette: ' + r.by + ')' : '') + '.');
+		else if (window.confirm('Felveszed feladatnak a Feladatok → Géphibák listára?\n\n' + r.t + '\n\n' + r.d + '\n\nHa a hiba a rendezvényen elhárult, nyomd a Mégse gombot.')) {
+			try { await post('cp_kb_fault', { tok, add: 1 }); window.alert('Felvéve a Géphibák listára.'); } catch (e) { window.alert(e.message); }
+		}
+		if (r.deal) go('deals:' + r.deal);
+	}
+	if (window.CPX_KBF) { const tk = window.CPX_KBF; window.CPX_KBF = ''; setTimeout(() => kbFault(tk), 1200); }
 	window.CPNotify = { go, poll, view: m => view(m), refresh: () => view() };
 	/* a levél megnyitása / olvasottnak jelölése után hamarabb frissüljön a szám */
 	document.addEventListener('click', e => { if (e.target.closest && e.target.closest('.ml-item, [data-one="read"], [data-bulk], [data-tab="mail"]')) { clearTimeout(S.mt); S.mt = setTimeout(() => poll(true), 2500); } }, true);

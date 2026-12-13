@@ -621,6 +621,30 @@ function cp_kb_fault_card($title, $descr, $deal = 0) {
 	$now = cp_kb_now();
 	$wpdb->insert($C, array('board_id' => $bid, 'list_id' => $lid, 'pos' => $top, 'title' => mb_substr($title, 0, 250), 'descr' => $descr, 'assignees' => implode(',', $ak), 'labels' => '', 'deal_id' => $deal ? (int) $deal : null, 'created_by' => 'Crazy panel', 'created_at' => $now, 'updated_at' => $now));
 	$cid = (int) $wpdb->insert_id;
-	if ($cid) { $wpdb->insert(cp_kb_t('activity'), array('card_id' => $cid, 'text' => 'Automatikusan létrehozva (kezelői adatlap – gépprobléma)', 'author_uid' => null, 'author' => 'Crazy panel', 'created_at' => $now)); }
+	if ($cid) { $wpdb->insert(cp_kb_t('activity'), array('card_id' => $cid, 'text' => 'Felvéve a géphiba-értesítésből (kezelői adatlap – gépprobléma)', 'author_uid' => null, 'author' => 'Crazy panel', 'created_at' => $now)); }
 	return $cid;
+}
+
+/* 12-13: a géphiba nem lesz magától kártya – az értesítés linkjével (Pumble / panel) vehető fel, ha a hiba nem hárult el */
+function cp_kb_fault_pend($title, $descr, $deal = 0) {
+	$m = get_option('cp_kb_fpend', array()); if (!is_array($m)) { $m = array(); }
+	foreach ($m as $k => $x) { if ((int) ($x['at'] ?? 0) < time() - 90 * DAY_IN_SECONDS) { unset($m[$k]); } }
+	$tok = strtolower(wp_generate_password(12, false, false));
+	$m[$tok] = array('t' => mb_substr((string) $title, 0, 250), 'd' => (string) $descr, 'deal' => (int) $deal, 'at' => time(), 'cid' => 0);
+	update_option('cp_kb_fpend', $m, false);
+	return $tok;
+}
+add_action('wp_ajax_nopriv_cp_kb_fault', 'cp_kb_ajax_fault'); add_action('wp_ajax_cp_kb_fault', 'cp_kb_ajax_fault');
+function cp_kb_ajax_fault() {
+	cp_kb_req();
+	$tok = preg_replace('/[^a-z0-9]/', '', strtolower((string) wp_unslash($_POST['tok'] ?? '')));
+	$m = get_option('cp_kb_fpend', array()); $x = is_array($m) && $tok !== '' && isset($m[$tok]) ? $m[$tok] : null;
+	if (!$x) { wp_send_json_error(array('msg' => 'Ez a géphiba-jelzés már nem található (90 napnál régebbi?).'), 404); }
+	if (!empty($_POST['add']) && empty($x['cid'])) {
+		$x['cid'] = (int) cp_kb_fault_card($x['t'], $x['d'], (int) $x['deal']);
+		if (!$x['cid']) { wp_send_json_error(array('msg' => 'A kártya nem jött létre.'), 500); }
+		$x['by'] = function_exists('cp_kb_who') ? cp_kb_who() : ''; $m[$tok] = $x; update_option('cp_kb_fpend', $m, false);
+		wp_send_json_success(array('added' => 1, 'cid' => $x['cid'], 'deal' => (int) $x['deal'], 't' => $x['t']));
+	}
+	wp_send_json_success(array('t' => $x['t'], 'd' => mb_substr($x['d'], 0, 600), 'deal' => (int) $x['deal'], 'cid' => (int) $x['cid'], 'by' => (string) ($x['by'] ?? '')));
 }

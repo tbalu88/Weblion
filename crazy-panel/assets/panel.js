@@ -34,6 +34,8 @@
   /* ------------------------------------------------------------ state */
   /* v1.36: mélylink (#feladatok:12, #mail:3) – a belépés előtt megnyitott link a belépés után is érvényes */
   try { const h = sessionStorage.getItem('cp_after'); sessionStorage.removeItem('cp_after'); if (h && !location.hash) history.replaceState(null, '', h); } catch (e) { /* privát mód */ }
+  /* 12-13: Pumble-link „Feladat a Géphibákhoz” (#kbfault:<token>) – az értesítések modulja kérdez rá, a fül az utolsó marad */
+  { const m = /^#kbfault:([a-z0-9]+)$/.exec(location.hash); if (m) { window.CPX_KBF = m[1]; history.replaceState(null, '', location.pathname + location.search); } }
   /* v2.7.10: éjszakai mód (a böngésző megjegyzi) */
   try { if (localStorage.getItem('cpx_theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) { /* privát mód */ }
   const DEEP = location.hash.indexOf(':') > 0 ? location.hash.slice(location.hash.indexOf(':') + 1) : '';
