@@ -212,7 +212,7 @@ function cp_bdg_ajax_cmd() {
 	$cmd = sanitize_key(wp_unslash($_POST['cmd'] ?? ''));
 	$L = array('evup' => 'expozíció +⅓', 'evdn' => 'expozíció −⅓', 'uinow' => 'felület frissítése most', 'uiback' => 'vissza az előző felületre', 'shot' => 'képernyőkép kérése', 'canary_on' => 'próbagép bekapcsolva', 'canary_off' => 'próbagép kikapcsolva');
 	$L += array('restart' => 'program újraindítása', 'reboot' => 'gép (Windows) újraindítása', 'tprint' => 'tesztnyomtatás', 'clearq' => 'nyomtatási sor törlése');
-	$L += array('type_tripod' => 'gép típusa: állványos', 'type_pole' => 'gép típusa: oszlopos', 'type_mirror' => 'gép típusa: tükrös', 'type_auto' => 'gép típusa: a névből');
+	$L += array('type_tripod' => 'gép típusa: állványos', 'type_pole' => 'gép típusa: oszlopos', 'type_mirror' => 'gép típusa: tükrös', 'type_laptop' => 'gép típusa: teszt / laptop', 'type_auto' => 'gép típusa: a névből');
 	if (!isset($L[$cmd])) { cp_el_err('Ismeretlen parancs.'); }
 	if (strpos($cmd, 'type_') === 0) {
 		$t = get_option('cp_bdg_type', array()); if (!is_array($t)) { $t = array(); } if ($cmd === 'type_auto') { unset($t[$id]); } else { $t[$id] = substr($cmd, 5); } update_option('cp_bdg_type', $t, false);
