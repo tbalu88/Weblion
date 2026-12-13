@@ -114,6 +114,7 @@ function cp_bdg_ajax_list() {
 			/* 12-13: flottanézet – mai nyomatok, papír (a legkevesebb a gép nyomtatói közül / DNP-számláló), képernyő, távoli asztal */
 			'prints' => $b ? (int) ($b['prints'] ?? 0) : 0, 'paper' => $b ? (function () use ($b) { $v = array_filter(array_map(function ($x) { return $x === null ? null : (int) $x; }, (array) ($b['paper'] ?? array())), function ($x) { return $x !== null; }); if (!empty($b['dnp']['l'])) { $v[] = (int) $b['dnp']['l']; } return $v ? min($v) : null; })() : null,
 			'loc' => ($vn = $b && !empty($b['deal']) && function_exists('cp_crm_t') ? (string) $wpdb->get_var($wpdb->prepare('SELECT venue FROM ' . cp_crm_t('deals') . ' WHERE id = %d', (int) $b['deal'])) : ''), 'll' => $vn !== '' ? $geo($vn) : null, 'disk' => $b ? (int) ($b['disk'] ?? 0) : 0,
+			'em' => ($emx = cp_bdg_em_all()[$id] ?? null) && empty($emx['off']) && time() - (int) $emx['at'] < DAY_IN_SECONDS ? array('txt' => $emx['txt'], 'at' => (int) $emx['at'], 'by' => (string) $emx['by'], 'shown' => (int) $emx['shown'], 'ack' => (int) $emx['ack']) : null,
 			'sys' => $b && is_array($b['sys'] ?? null) ? $b['sys'] : null, 'type' => (string) ((get_option('cp_bdg_type', array()) ?: array())[$id] ?? ''), 'scr' => $b ? (string) ($b['scr'] ?? '') : '', 'crd' => function_exists('cp_bn_crd_link') ? cp_bn_crd_link((string) $id, '') : '',
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)),
 			/* 2026-12-04: a Beosztásban erre a dealre véglegesített kezelő(k) – így látszik, ki van a gépnél */
@@ -193,6 +194,20 @@ function cp_bdg_builds() {
 	return $o;
 }
 function cp_bdg_cmd_all() { $c = get_option('cp_bdg_cmd', array()); return is_array($c) ? $c : array(); }
+function cp_bdg_em_all() { $c = get_option('cp_bdg_em', array()); return is_array($c) ? $c : array(); }
+/* 12-13: vészjelzés küldése / visszavonása egy gépre (a gép alján sárga sáv, amíg a kezelő nem nyugtázza) */
+add_action('wp_ajax_nopriv_cp_bdg_em', 'cp_bdg_ajax_em'); add_action('wp_ajax_cp_bdg_em', 'cp_bdg_ajax_em');
+function cp_bdg_ajax_em() {
+	cp_bdg_guard();
+	$id = sanitize_text_field(wp_unslash($_POST['dev'] ?? '')); $devs = cp_booth_devs();
+	if (!isset($devs[$id]) || $id === 'panel') { cp_el_err('Nincs ilyen gép.', 404); }
+	$a = cp_bdg_em_all(); $who = function_exists('cp_panel_who') ? (string) cp_panel_who() : '';
+	if (($_POST['op'] ?? '') === 'off') { if (isset($a[$id])) { $a[$id]['off'] = time(); } $log = 'visszavonva'; }
+	else { $txt = trim(mb_substr(sanitize_text_field(wp_unslash((string) ($_POST['txt'] ?? ''))), 0, 160)); if ($txt === '') { $txt = 'Hívd fel a rendezvénykoordinátort!'; } $a[$id] = array('id' => strtolower(wp_generate_password(8, false, false)), 'txt' => $txt, 'by' => $who, 'at' => time(), 'shown' => 0, 'ack' => 0, 'off' => 0); $log = 'elküldve: ' . $txt; }
+	update_option('cp_bdg_em', $a, false); set_transient('cp_bdg_hot', 1, 3 * MINUTE_IN_SECONDS);
+	if (function_exists('cp_audit_add')) { cp_audit_add('rendszer', 'booth_em', 'Szelfigép-vészjelzés ' . $log . ' – ' . $devs[$id]['name'], '', ''); }
+	wp_send_json_success(array('ok' => 1));
+}
 function cp_bdg_canary_all() { $c = get_option('cp_bdg_canary', array()); return is_array($c) ? $c : array(); }
 /* a beat válaszához: a kiadott egyszeri parancsok (és törlésük) + a próbagép-jelölés */
 function cp_bdg_cmd_take($dev) {

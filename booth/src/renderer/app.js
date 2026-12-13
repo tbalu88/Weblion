@@ -1774,6 +1774,21 @@
     g.font = '400 40px "Segoe UI", sans-serif'; g.fillStyle = '#5B6275'; g.fillText('A panelből kért próba – ha a színsáv egyenletes és a keret teljes, a nyomtató rendben van.', 900, 1000, 1560);
     return c.toDataURL('image/jpeg', 0.92);
   }
+  /* 12-13: vészjelzés a panelből – sárga sáv a képernyő alján, amíg a kezelő nem nyugtázza */
+  function emApply(em) {
+    let el = document.getElementById('cb-em');
+    if (!em || em.id === S.emAck) { if (el) el.remove(); return; }
+    if (el && el.dataset.id === em.id) return;
+    if (el) el.remove();
+    el = document.createElement('div'); el.id = 'cb-em'; el.dataset.id = em.id; el.setAttribute('role', 'alert');
+    el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 1.8 20.5h20.4L12 3z" fill="#1A1A1A"/><path d="M12 9.5v5" stroke="#FFC400" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.4" fill="#FFC400"/></svg>' +
+      '<div><b></b><small></small></div><button type="button">Rendben, hívom</button>';
+    el.querySelector('b').textContent = em.txt || 'Hívd fel a rendezvénykoordinátort!';
+    el.querySelector('small').textContent = 'Üzenet a Crazy panelből' + (em.by ? ' · ' + em.by : '') + ' · ' + new Date().toLocaleTimeString('hu-HU', { hour: '2-digit', minute: '2-digit' });
+    el.querySelector('button').addEventListener('click', () => { S.emAck = em.id; el.remove(); B.log('vészjelzés nyugtázva: ' + (em.txt || '')); beat().catch(() => {}); });
+    if (!document.getElementById('cb-em-css')) { const st = document.createElement('style'); st.id = 'cb-em-css'; st.textContent = '#cb-em{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;display:flex;align-items:center;gap:16px;background:#FFC400;color:#1A1A1A;border-radius:16px;padding:14px 18px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-family:Inter,"Segoe UI",sans-serif;animation:cbEm 1.6s ease-in-out infinite}#cb-em svg{width:48px;height:48px;flex:none}#cb-em div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}#cb-em b{font-size:24px;font-weight:800;line-height:1.2}#cb-em small{font-size:14px;opacity:.75}#cb-em button{flex:none;border:0;border-radius:12px;background:#1A1A1A;color:#FFC400;font:700 18px Inter,"Segoe UI",sans-serif;padding:14px 20px;cursor:pointer}@keyframes cbEm{0%,100%{box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 0 rgba(255,196,0,.6)}50%{box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 10px rgba(255,196,0,0)}}@media (prefers-reduced-motion:reduce){#cb-em{animation:none}}'; document.head.appendChild(st); }
+    document.body.appendChild(el); S.emShown = em.id; B.log('vészjelzés megjelent: ' + (em.txt || ''));
+  }
   async function panelCmds(r) {
     try {
       if (r.canary !== undefined && B.uiCanary && !!r.canary !== !!S.cfg.uiCanary) { await call(B.uiCanary, !!r.canary); S.cfg.uiCanary = !!r.canary; }
@@ -1820,10 +1835,10 @@
     const pp = {}; if (!remote() || isStation()) printList().forEach(n => { pp[n || 'alapértelmezett'] = paperLeft(n); });
     dnpPoll().catch(() => {});
     let sys = null; if (B.sysStats) { try { sys = await call(B.sysStats); } catch (e) { sys = null; } }
-    const body = { sys, disk: S.disk || 0, deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
+    const body = { em_s: S.emShown || '', em_a: S.emAck || '', sys, disk: S.disk || 0, deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
-    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); if (r && 'em' in r) emApply(r.em); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   /* 12-11: percenként; ha a panelen épp nézik a Szelfigépek oldalt (válaszban fast=1), 8 mp-enként – így a távparancs 10 mp alatt átmegy */
   (function beatLoop() { setTimeout(async () => { try { await beat(); } catch (e) { /* */ } beatLoop(); }, S.beatFast && Date.now() < S.beatFast ? 8000 : 60000); })();
