@@ -39,6 +39,7 @@ const DEF = {
   reviewSec: 25,                      /* ennyi mp után vissza a kezdőképernyőre */
   boothKey: '',                       /* a panelben (Beállítások → Crazy Booth gépek) kapott gépkulcs */
   event: null,                        /* a kiválasztott rendezvény: { deal, title, date, ev, template } – null = kézi */
+  picRoot: '',                       /* 0.20.18: a képek mentési helye (üres = Képek\\CrazyBooth) */
   uiCanary: false,                    /* 0.20.0: próbagép – a felület próba-csatornáját követi (a panelből állítható) */
   ui: {}                              /* a felület saját beállításai (módok, időzítések…) – az online felület bővítheti új program nélkül */
 };
@@ -59,9 +60,17 @@ function loadCfg() {
   if (MOCK || (MAC && cfg.camera === 'dcc')) cfg.camera = 'webcam'; /* a digiCamControl csak Windowson fut */
 }
 function saveCfg() { fs.mkdirSync(path.dirname(CFG_FILE()), { recursive: true }); fs.writeFileSync(CFG_FILE(), JSON.stringify(cfg, null, 2)); }
+/* 0.20.18: a képek gyökérmappája – a Kezelőben választható; ha nem írható (pl. kihúzott meghajtó), az alap Képek\\CrazyBooth */
+let picBad = '';
+function picRoot() {
+  const def = path.join(app.getPath('pictures'), 'CrazyBooth');
+  if (!cfg.picRoot) return def;
+  try { fs.mkdirSync(cfg.picRoot, { recursive: true }); fs.accessSync(cfg.picRoot, fs.constants.W_OK); picBad = ''; return cfg.picRoot; }
+  catch (e) { if (picBad !== cfg.picRoot) { picBad = cfg.picRoot; log('mentési hely nem elérhető (' + cfg.picRoot + ') – az alap mappába ment: ' + e.message); } return def; }
+}
 function dayDir() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
-  return path.join(app.getPath('pictures'), 'CrazyBooth', d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()));
+  return path.join(picRoot(), d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()));
 }
 /* 0.18.0: beépített digiCamControl – DSLR-módban a program maga indítja és tartja életben (webszerverrel) */
 let dccRun = null;
@@ -428,9 +437,19 @@ const HOLD = () => path.join(app.getPath('userData'), 'ui-hold.json');
 const held = () => { try { return Number(JSON.parse(fs.readFileSync(HOLD(), 'utf8')).until || 0) > Date.now(); } catch (e) { return false; } };
 /* 0.20.7: tárhely (a Képek mappa meghajtója) és a régi rendezvények képeinek végleges törlése –
    a még feltöltésre váró (a sorban lévő) fájlt tartalmazó mappa kimarad */
-ipcMain.handle('sys:disk', wrap(async () => { const s = await fs.promises.statfs(app.getPath('pictures')); const total = s.blocks * s.bsize, free = s.bavail * s.bsize; return { total, free, pct: total ? Math.round((1 - free / total) * 100) : 0 }; }));
+/* 0.20.18: képek mappája – megnyitás az Intézőben / Finderben, másik mentési hely választása */
+ipcMain.handle('pic:info', wrap(async () => ({ root: picRoot(), def: path.join(app.getPath('pictures'), 'CrazyBooth'), set: cfg.picRoot || '', bad: !!cfg.picRoot && picRoot() !== cfg.picRoot })));
+ipcMain.handle('pic:open', wrap(async () => { const d = dayDir(), t = fs.existsSync(d) ? d : picRoot(); fs.mkdirSync(t, { recursive: true }); const e = await require('electron').shell.openPath(t); if (e) throw new Error(e); return t; }));
+ipcMain.handle('pic:pick', wrap(async reset => {
+  if (reset) { cfg.picRoot = ''; saveCfg(); log('mentési hely: alap (' + picRoot() + ')'); return picRoot(); }
+  const r = await require('electron').dialog.showOpenDialog(win, { title: 'Hová mentse a képeket?', defaultPath: picRoot(), properties: ['openDirectory', 'createDirectory'] });
+  if (r.canceled || !r.filePaths || !r.filePaths[0]) return null;
+  const dir = r.filePaths[0]; fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK);
+  cfg.picRoot = dir; saveCfg(); log('mentési hely: ' + dir); return dir;
+}));
+ipcMain.handle('sys:disk', wrap(async () => { const s = await fs.promises.statfs(picRoot()); const total = s.blocks * s.bsize, free = s.bavail * s.bsize; return { total, free, pct: total ? Math.round((1 - free / total) * 100) : 0 }; }));
 function oldPics(days) {
-  const root = path.join(app.getPath('pictures'), 'CrazyBooth'), lim = Date.now() - days * 864e5, q = new Set(), qd = path.join(app.getPath('userData'), 'queue');
+  const root = picRoot(), lim = Date.now() - days * 864e5, q = new Set(), qd = path.join(app.getPath('userData'), 'queue');
   try { for (const f of fs.readdirSync(qd)) { try { const j = JSON.parse(fs.readFileSync(path.join(qd, f), 'utf8').replace(/^﻿/, '')); ['file', 'poster'].forEach(k => { if (j[k]) q.add(path.resolve(j[k]).toLowerCase()); }); } catch (e) { /* */ } } } catch (e) { /* */ }
   let dirs = []; try { dirs = fs.readdirSync(root, { withFileTypes: true }).filter(d => d.isDirectory()); } catch (e) { return []; }
   const out = [];
@@ -457,8 +476,8 @@ ipcMain.handle('ui:rollback', wrap(async () => { const v = ui.rollback(); if (!v
 app.on('second-instance', () => { try { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } } catch (e) { /* */ } });
 app.whenReady().then(() => {
   loadCfg(); makeCam();
-  lan = require('./lan').make({ picDir: () => path.join(app.getPath('pictures'), 'CrazyBooth'), log });
-  cloud = require('./cloud').make({ dataDir: app.getPath('userData'), picDir: () => path.join(app.getPath('pictures'), 'CrazyBooth'), key: () => cfg.boothKey, log });
+  lan = require('./lan').make({ picDir: () => picRoot(), log });
+  cloud = require('./cloud').make({ dataDir: app.getPath('userData'), picDir: () => picRoot(), key: () => cfg.boothKey, log });
   log('indítás ' + app.getVersion() + ' ' + process.platform + (MOCK ? ' (próbamód)' : ''));
   setTimeout(() => { try { U().started(); } catch (e) { log('önfrissítés jelzés: ' + e.message); } }, 3000); /* az új változat visszajelez a cserélő szkriptnek */
   /* webkamera: Macen a rendszer engedélyt kér (Adatvédelem → Kamera); a felületnek a kamera / mikrofon kérését engedjük */

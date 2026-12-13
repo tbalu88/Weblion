@@ -797,6 +797,13 @@
       } catch (e) { $('[data-stmsg]').textContent = 'A segítségkérés nem ment el: ' + e.message + ' – hívd fel az irodát.'; }
       finally { if (b) { b.disabled = false; b.textContent = '🆘 Segítséget kérek'; } }
     }
+    else if (act === 'picopen') { if (!B.picOpen) { err('Ehhez új program kell (0.20.18) – Program frissítése.'); return; } try { await call(B.picOpen); } catch (e) { err('A mappa nem nyitható meg: ' + e.message); } }
+    else if (act === 'picpick' || act === 'picdef') {
+      if (!B.picPick) { err('Ehhez új program kell (0.20.18) – Program frissítése.'); return; }
+      if (evLive() && !await ask('Rendezvény közben?', 'A mentési hely váltása rendezvény alatt nem ajánlott: az eddigi képek a régi helyen maradnak, az újak az új helyre mennek.', [['y', 'Mégis módosítom', 'del'], ['', 'Mégse', 'ghost']])) return;
+      try { const d = await call(B.picPick, act === 'picdef'); if (d) { S.cfg.picRoot = act === 'picdef' ? '' : d; note('Mentési hely: ' + d); } } catch (e) { err('Ebbe a mappába nem lehet menteni: ' + e.message); }
+      picInfo();
+    }
     else if (act === 'oldpics') {
       /* 0.20.7: a 30 napnál régebbi rendezvények képei véglegesen törlődnek a gépről (a még fel nem töltöttek maradnak; a felhős galéria marad) */
       if (!B.oldPics) return;
@@ -1184,6 +1191,7 @@
     if (!remote() && !isStation() && !noPrn && B.printers && modeList().some(k => !MODES[k].clip)) {
       try { const pr = ((await B.printers()).v) || []; printList().forEach(name => { const p = name ? pr.find(x => x.name === name) : (pr.find(x => x.def || x.isDefault) || pr[0]); if (!p) { if (name) L.push(['Nyomtató nem található: ' + name, '']); return; } const st = prState(p); if (st[0] === 'bad') L.push(['Nyomtató (' + pName(p.name) + '): ' + st[1], '']); }); } catch (e) { /* */ }
     }
+    if (B.picInfo) { try { const pi = await call(B.picInfo); if (pi.bad) L.push(['A választott mentési hely nem elérhető (' + pi.set + ') – a képek az alap mappába mennek', 'mid']); } catch (e) { /* */ } }
     if (S.expoWarn) L.push([S.expoWarn, '']); if (S.wbWarn) L.push([S.wbWarn, '']);
     S.warnL = L.map(x => x[0]);
     diagProblems('kezdőképernyő', L.filter(x => !x[1]).map(x => x[0]));
@@ -1211,7 +1219,12 @@
     try { const j = JSON.parse(await f.text()); if (!j || j.crazyBooth !== 1) throw new Error('Ez nem Crazy Booth beállításfájl'); const o = {}; EXP_KEYS.forEach(k => { if (j.cfg && j.cfg[k] !== undefined) o[k] = j.cfg[k]; }); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, o)); if (Array.isArray(j.presets)) preStore(j.presets); await fillForm(); modeInfo(); $('[data-stmsg]').textContent = 'Beállítások betöltve.'; }
     catch (x) { $('[data-stmsg]').textContent = 'Importálás: ' + x.message; }
   });
-  function tplInfo() { sbSlots(); { const tb = $('[data-tplback]'); if (tb) tb.hidden = !(S.tpl && /^a gépen/.test(S.tplName || '')); } /* 12-12: a rétegszerkesztővel mentett sablonról is vissza lehessen állni */ const pv = $('[data-tplprev]'); if (pv) { pv.hidden = !(S.tpl && S.tpl.img); if (S.tpl && S.tpl.img) pv.src = S.tpl.img.src; } const el = $('[data-tplinfo]'); if (el) el.textContent = 'Sablon: ' + (S.tpl ? S.tplName + ' · ' + S.tpl.shots + ' fotó' : (S.cfg.event && S.cfg.event.deal ? 'nincs – alap keret' : 'nincs rendezvény kiválasztva – alap keret')); }
+  /* 0.20.18: hová ment a gép (Kezelő → Tárhely) */
+  async function picInfo() {
+    const m = $('[data-picmsg]'), b = $('[data-picdef]'); if (!m || !B.picInfo) return;
+    try { const i = await call(B.picInfo); m.textContent = 'A képek helye: ' + i.root + (i.bad ? ' – a választott hely (' + i.set + ') nem elérhető, ezért az alap mappába ment' : ''); if (b) b.hidden = !i.set; } catch (e) { m.textContent = ''; }
+  }
+  function tplInfo() { picInfo(); sbSlots(); { const tb = $('[data-tplback]'); if (tb) tb.hidden = !(S.tpl && /^a gépen/.test(S.tplName || '')); } /* 12-12: a rétegszerkesztővel mentett sablonról is vissza lehessen állni */ const pv = $('[data-tplprev]'); if (pv) { pv.hidden = !(S.tpl && S.tpl.img); if (S.tpl && S.tpl.img) pv.src = S.tpl.img.src; } const el = $('[data-tplinfo]'); if (el) el.textContent = 'Sablon: ' + (S.tpl ? S.tplName + ' · ' + S.tpl.shots + ' fotó' : (S.cfg.event && S.cfg.event.deal ? 'nincs – alap keret' : 'nincs rendezvény kiválasztva – alap keret')); }
   /* a panelből visszatérve a sablon újratöltődik */
   /* v0.9.1: a panel-ablak bezárásakor (sablonszerkesztő) azonnal újratöltjük a sablont */
   if (B.onChildClosed) B.onChildClosed(() => { if (S.tplEditing) window.dispatchEvent(new Event('focus')); });

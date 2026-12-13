@@ -51,6 +51,10 @@ contextBridge.exposeInMainWorld('booth', {
   /* 0.20.0 */
   procs: () => ipcRenderer.invoke('sys:procs'),
   remoteReady: () => ipcRenderer.invoke('sys:remote'),
+  /* 0.20.18 */
+  picInfo: () => ipcRenderer.invoke('pic:info'),
+  picOpen: () => ipcRenderer.invoke('pic:open'),
+  picPick: reset => ipcRenderer.invoke('pic:pick', !!reset),
   procKill: () => ipcRenderer.invoke('sys:kill'),
   camReset: () => ipcRenderer.invoke('cam:reset'),
   /* 0.20.7 */
