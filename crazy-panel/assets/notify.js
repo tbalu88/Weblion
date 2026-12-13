@@ -234,6 +234,7 @@
 		}
 		if (r.deal) go('deals:' + r.deal);
 	}
+	{ const m = /^#kbfault:([a-z0-9]+)$/.exec(location.hash); if (m) { window.CPX_KBF = m[1]; history.replaceState(null, '', location.pathname + location.search); } } /* a notify.js a panel.js előtt fut */
 	if (window.CPX_KBF) { const tk = window.CPX_KBF; window.CPX_KBF = ''; setTimeout(() => kbFault(tk), 1200); }
 	window.CPNotify = { go, poll, view: m => view(m), refresh: () => view() };
 	/* a levél megnyitása / olvasottnak jelölése után hamarabb frissüljön a szám */
