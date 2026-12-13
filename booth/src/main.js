@@ -439,7 +439,7 @@ const held = () => { try { return Number(JSON.parse(fs.readFileSync(HOLD(), 'utf
    a még feltöltésre váró (a sorban lévő) fájlt tartalmazó mappa kimarad */
 /* 0.20.18: képek mappája – megnyitás az Intézőben / Finderben, másik mentési hely választása */
 ipcMain.handle('pic:info', wrap(async () => ({ root: picRoot(), def: path.join(app.getPath('pictures'), 'CrazyBooth'), set: cfg.picRoot || '', bad: !!cfg.picRoot && picRoot() !== cfg.picRoot })));
-ipcMain.handle('pic:open', wrap(async () => { const d = dayDir(), t = fs.existsSync(d) ? d : picRoot(); fs.mkdirSync(t, { recursive: true }); const e = await require('electron').shell.openPath(t); if (e) throw new Error(e); return t; }));
+ipcMain.handle('pic:open', wrap(async day => { const d = dayDir(), t = day && fs.existsSync(d) ? d : picRoot(); /* 0.20.19: alapból a gyökér (CrazyBooth) mappa */ fs.mkdirSync(t, { recursive: true }); const e = await require('electron').shell.openPath(t); if (e) throw new Error(e); return t; }));
 ipcMain.handle('pic:pick', wrap(async reset => {
   if (reset) { cfg.picRoot = ''; saveCfg(); log('mentési hely: alap (' + picRoot() + ')'); return picRoot(); }
   const r = await require('electron').dialog.showOpenDialog(win, { title: 'Hová mentse a képeket?', defaultPath: picRoot(), properties: ['openDirectory', 'createDirectory'] });
