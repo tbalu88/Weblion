@@ -112,7 +112,7 @@ function cp_bdg_ajax_list() {
 			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'evp' => (int) ((cp_bdg_cmd_all()[$id] ?? array())['ev'] ?? 0), 'xp' => $b ? (string) ($b['xp'] ?? '') : '', 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
 			/* 12-13: flottanézet – mai nyomatok, papír (a legkevesebb a gép nyomtatói közül / DNP-számláló), képernyő, távoli asztal */
 			'prints' => $b ? (int) ($b['prints'] ?? 0) : 0, 'paper' => $b ? (function () use ($b) { $v = array_filter(array_map(function ($x) { return $x === null ? null : (int) $x; }, (array) ($b['paper'] ?? array())), function ($x) { return $x !== null; }); if (!empty($b['dnp']['l'])) { $v[] = (int) $b['dnp']['l']; } return $v ? min($v) : null; })() : null,
-			'type' => (string) ((get_option('cp_bdg_type', array()) ?: array())[$id] ?? ''), 'scr' => $b ? (string) ($b['scr'] ?? '') : '', 'crd' => function_exists('cp_bn_crd_link') ? cp_bn_crd_link((string) $id, '') : '',
+			'sys' => $b && is_array($b['sys'] ?? null) ? $b['sys'] : null, 'type' => (string) ((get_option('cp_bdg_type', array()) ?: array())[$id] ?? ''), 'scr' => $b ? (string) ($b['scr'] ?? '') : '', 'crd' => function_exists('cp_bn_crd_link') ? cp_bn_crd_link((string) $id, '') : '',
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)),
 			/* 2026-12-04: a Beosztásban erre a dealre véglegesített kezelő(k) – így látszik, ki van a gépnél */
 			'ops' => $b && !empty($b['deal']) ? cp_bdg_ops((int) $b['deal']) : array());
@@ -193,7 +193,7 @@ function cp_bdg_canary_all() { $c = get_option('cp_bdg_canary', array()); return
 function cp_bdg_cmd_take($dev) {
 	$dev = (string) $dev; $all = cp_bdg_cmd_all(); $out = array('canary' => !empty(cp_bdg_canary_all()[$dev]) ? 1 : 0);
 	if (!empty($all[$dev]) && is_array($all[$dev])) {
-		foreach (array('uinow', 'uiback', 'shot') as $k) { if (!empty($all[$dev][$k]) && time() - (int) $all[$dev][$k] < DAY_IN_SECONDS) { $out[$k] = 1; } }
+		foreach (array('uinow', 'uiback', 'shot', 'restart', 'reboot', 'tprint', 'clearq') as $k) { if (!empty($all[$dev][$k]) && time() - (int) $all[$dev][$k] < DAY_IN_SECONDS) { $out[$k] = 1; } }
 		if (!empty($all[$dev]['ev'])) { $out['ev'] = max(-9, min(9, (int) $all[$dev]['ev'])); } /* 12-11: kézi expozíció, harmad fényértékben (összesítve) */
 		unset($all[$dev]); update_option('cp_bdg_cmd', $all, false);
 	}
@@ -206,6 +206,7 @@ function cp_bdg_ajax_cmd() {
 	if (!isset($devs[$id]) || $id === 'panel') { cp_el_err('Nincs ilyen gép.', 404); }
 	$cmd = sanitize_key(wp_unslash($_POST['cmd'] ?? ''));
 	$L = array('evup' => 'expozíció +⅓', 'evdn' => 'expozíció −⅓', 'uinow' => 'felület frissítése most', 'uiback' => 'vissza az előző felületre', 'shot' => 'képernyőkép kérése', 'canary_on' => 'próbagép bekapcsolva', 'canary_off' => 'próbagép kikapcsolva');
+	$L += array('restart' => 'program újraindítása', 'reboot' => 'gép (Windows) újraindítása', 'tprint' => 'tesztnyomtatás', 'clearq' => 'nyomtatási sor törlése');
 	$L += array('type_tripod' => 'gép típusa: állványos', 'type_pole' => 'gép típusa: oszlopos', 'type_mirror' => 'gép típusa: tükrös', 'type_auto' => 'gép típusa: a névből');
 	if (!isset($L[$cmd])) { cp_el_err('Ismeretlen parancs.'); }
 	if (strpos($cmd, 'type_') === 0) {

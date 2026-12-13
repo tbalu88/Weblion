@@ -412,7 +412,8 @@
 		h += d.prs.length ? '<ul class="gp-pr">' + d.prs.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul>' : d.on ? '<p class="gp-note ok">Nincs hiba</p>' : '';
 		h += '<ul class="gx-rows">' + row(GI.prn, 'Nyomtató', cs(ck[0][2]), ck[0][2]) + row(GI.pap, 'Papír', d.paper != null ? d.paper + ' lap' : 'nincs adat', d.paper != null && d.paper <= 30 ? 'bad' : d.paper != null ? 'ok' : 'na') +
 			row(GI.cam, 'Kamera', cs(ck[1][2]), ck[1][2]) + row(GI.net, 'Internet', cs(ck[2][2]) + (d.queue ? ' · ' + d.queue + ' kép vár feltöltésre' : ''), ck[2][2]) +
-			(d.title ? row(GI.prn, 'Nyomatok a rendezvényen', String(d.prints), '') : '') + '</ul>';
+			(d.title ? row(GI.prn, 'Nyomatok a rendezvényen', String(d.prints || 0), '') : '') +
+			(d.on && d.sys ? row('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>', 'Terhelés', [d.sys.cpu != null ? 'CPU ' + d.sys.cpu + '%' : '', d.sys.ram != null ? 'RAM ' + d.sys.ram + '%' : '', d.sys.temp != null ? d.sys.temp + ' °C' : ''].filter(Boolean).join(' · ') || 'nincs adat', (d.sys.cpu > 90 || d.sys.ram > 92 || d.sys.temp > 85) ? 'bad' : 'ok') : '') + '</ul>';
 		h += !f.shOk ? '<p class="gp-note new">Új program: <b>' + esc(r.shell_new) + '</b></p>' : !f.uiOk ? '<p class="gp-note">Új felület vár – a gép indításkor magától betölti</p>' : '';
 		h += upBad ? '<p class="gp-note bad">Frissítés sikertelen: ' + esc(d.upd.res) + '</p>' : upNew ? '<p class="gp-note ok">Frissítve: ' + esc(d.upd.res) + ' · ' + esc(ago(d.upd.at)) + '</p>' : '';
 		if (d.off) return h;
@@ -423,6 +424,7 @@
 			(d.v20 ? cmd('shot', 'Képernyőkép') : '') + (d.shot ? '<button type="button" class="cpx-btn ghost sm" data-gshotv="' + esc(d.id) + '">Utolsó képernyőkép (' + esc(ago(d.shot)) + ')</button>' : '') +
 			'<button type="button" class="cpx-btn ghost sm" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</button>' +
 			(d.v20 && !f.uiOk ? cmd('uinow', 'Új felület betöltése most') : '') +
+			(gCmp(f.ver || '0', '0.20.20') >= 0 ? cmd('tprint', 'Tesztnyomtatás') + cmd('clearq', 'Nyomtatási sor törlése') + cmd('restart', 'Program újraindítása') + cmd('reboot', 'Gép újraindítása') : '') +
 			(d.crd ? '<a class="cpx-btn ghost sm" href="' + esc(d.crd) + '" target="_blank" rel="noopener">Távoli asztal</a>' : '') + '</div>' +
 			'<label class="gx-type">Gép típusa <select data-gtype="' + esc(d.id) + '"><option value="auto">' + GT[gType(Object.assign({}, d, { type: '' }))] + ' (a névből)</option>' + ['tripod', 'pole', 'mirror'].map(t => '<option value="' + t + '"' + (d.type === t ? ' selected' : '') + '>' + GT[t] + '</option>').join('') + '</select></label>' +
 			(d.v20 ? '<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>– az új felületet előbb ez kapja</small></label>' : '');
@@ -447,7 +449,11 @@
 		}));
 		det.querySelectorAll('[data-gcmd]').forEach(b => b.addEventListener('click', async () => {
 			const [dev, cmd] = b.dataset.gcmd.split('|');
-			const Q = { uinow: 'A gép most letölti és betölti a legújabb buildet – akkor is, ha épp rendezvényen van (csak tétlen kezdőképernyőn cserél, fotózás közben soha). Mehet?' };
+			const Q = { uinow: 'A gép most letölti és betölti a legújabb buildet – akkor is, ha épp rendezvényen van (csak tétlen kezdőképernyőn cserél, fotózás közben soha). Mehet?',
+				restart: 'Újraindítod a Crazy Booth programot ezen a gépen? Csak tétlen kezdőképernyőn indul újra (fotózás közben megvárja), kb. 20 másodperc.',
+				reboot: 'Újraindítod a Windowst ezen a gépen? Tétlen kezdőképernyőn 1 perces visszaszámlálással indul; kb. 2–3 percig nem lesz elérhető. Rendezvény közben csak végszükségben!',
+				clearq: 'Törlöd a gép összes nyomtatási sorát? A még ki nem nyomtatott képek nem jönnek ki (a galériában megmaradnak).',
+				tprint: 'Kinyomtat egy tesztlapot a gép nyomtatóján (tétlen kezdőképernyőn). Mehet?' };
 			if (Q[cmd] && !window.confirm(Q[cmd])) return;
 			b.disabled = true; const t0 = b.textContent; b.textContent = 'Kérve – vár a gépre';
 			try { await post('cp_bdg_cmd', { dev, cmd }); if (cmd === 'shot') gShotWait(dev, b, t0); }
@@ -760,7 +766,7 @@
 		'.gx-tabs{display:flex;gap:4px;border-bottom:1px solid var(--li)}.gx-tabs button{border:0;background:none;padding:7px 10px;margin-bottom:-1px;border-bottom:2px solid transparent;font:600 13px Inter,sans-serif;color:var(--mu);cursor:pointer}.gx-tabs button.on{color:#1F3F9E;border-bottom-color:#2F5BD8}.gx-tabs button:hover{color:var(--ink,#1A1F2B)}' +
 		'.gx-rows{list-style:none;margin:0;padding:0}.gx-rows li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #F1EFEA;font-size:13px}.gx-rows li:last-child{border-bottom:0}.gx-rows b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.gx-ri{color:var(--mu);display:flex}' +
 		'.gx-rows li.ok b{color:#1E6B3A}.gx-rows li.bad b,.gx-rows li.bad .gx-ri{color:#B42318}.gx-rows li.na b{color:var(--mu);font-weight:500}' +
-		'.gx-h{margin:4px 0 0;font:700 13px Inter,sans-serif}.gx-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gx-acts .cpx-btn{margin:0;justify-content:center;text-align:center;text-decoration:none}.gx-det .gp-ev{margin:0}.gx-log .gp-evl{max-height:none;margin-top:0;border-top:0}' +
+		'.gx-acts [data-gcmd$="|reboot"]{color:#B42318}.gx-h{margin:4px 0 0;font:700 13px Inter,sans-serif}.gx-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gx-acts .cpx-btn{margin:0;justify-content:center;text-align:center;text-decoration:none}.gx-det .gp-ev{margin:0}.gx-log .gp-evl{max-height:none;margin-top:0;border-top:0}' +
 		'.gx-c{flex-direction:row;gap:10px;align-items:stretch}.gx-cb{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.gx-art{flex:none;width:28px;display:flex;align-items:center}.gx-art svg{width:100%;height:auto;display:block}.gx-art.big{width:46px}' +
 		'.gx-type{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mu)}.gx-type select{font:500 12.5px Inter,sans-serif;padding:4px 8px;border:1px solid var(--li);border-radius:8px;background:#fff;color:var(--ink,#1A1F2B)}' +
 		'.gx-mid{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:12px;margin:0 0 12px;align-items:start}.gx-mid>.gx-al{margin:0}.gx-mid:has(.gx-al[hidden]){grid-template-columns:minmax(260px,380px)}' +

@@ -519,6 +519,7 @@ add_action('rest_api_init', function () {
 			'ev' => preg_match('/^[a-z0-9]{6,32}$/', (string) ($j['ev'] ?? '')) ? (string) $j['ev'] : '',
 			/* 0.20.9: a DNP DS620 saját papírszámlálója (l: maradt, i: tekercs, a: mikor olvasta) */
 			'dnp' => isset($j['dnp']['l']) ? array('l' => max(0, (int) $j['dnp']['l']), 'i' => isset($j['dnp']['i']) ? max(0, (int) $j['dnp']['i']) : null, 'a' => max(0, (int) ($j['dnp']['a'] ?? 0))) : null,
+			'sys' => is_array($j['sys'] ?? null) ? array('cpu' => isset($j['sys']['cpu']) ? max(0, min(100, (int) $j['sys']['cpu'])) : null, 'ram' => isset($j['sys']['ram']) ? max(0, min(100, (int) $j['sys']['ram'])) : null, 'temp' => isset($j['sys']['temp']) ? max(0, min(120, (int) $j['sys']['temp'])) : null, 'up' => max(0, (int) ($j['sys']['up'] ?? 0))) : null,
 			'probs' => array_values(array_slice(array_filter(array_map(function ($x) { return mb_substr(sanitize_text_field((string) $x), 0, 180); }, is_array($j['probs'] ?? null) ? $j['probs'] : array())), 0, 8)),
 			/* 12-11: a gép expozíció-állapota a panel csempéjéhez (pl. „ISO 500” vagy „webkamera +2/3”) */
 			'xp' => mb_substr(sanitize_text_field((string) ($j['xp'] ?? '')), 0, 60));
