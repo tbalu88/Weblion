@@ -209,7 +209,7 @@
 		/* 12-13: flottanézet – állapotsáv (szűrő), riasztások, tömör gépkártyák, jobbra a kiválasztott gép részletei */
 		main.innerHTML = '<div class="au gp"><div class="au-head"><div class="au-ht"><h2>Szelfigépek</h2></div><p>A gépek percenként jelentkeznek; a hibáikat és a naplójukat maguktól küldik. Kattints egy gépre a részletekhez és a távoli műveletekhez.</p></div>' +
 			'<div class="gx-top"><div class="gx-kpi" data-gkpi role="group" aria-label="Szűrés állapot szerint"></div><button type="button" class="cpx-btn ghost sm" data-gre>↻ Frissítés</button></div>' +
-			'<div class="gx-al" data-gal hidden></div>' +
+			'<div class="gx-mid"><div data-gpc></div><div class="gx-al" data-gal hidden></div></div>' +
 			'<div class="gx-wrap"><div class="gp-devs gx-cards" data-gcards><div class="cpx-muted">Betöltés…</div></div><aside class="gx-det" data-gdet aria-live="polite"></aside></div>' +
 			(C.au.adm ? '<h3 class="gp-h">Expozíció-referencia</h3><div class="gp-keys" data-gxref><p class="cpx-muted">Betöltés…</p></div>' : '') + (C.au.adm ? '<h3 class="gp-h">Gépkulcsok</h3><div class="gp-keys" data-gkeys><p class="cpx-muted">Betöltés…</p></div>' : '') + '</div>';
 		bindSeg(main);
@@ -338,6 +338,24 @@
 		net: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.6 15.8a5 5 0 0 1 6.8 0"/><circle cx="12" cy="19" r="1.2"/></svg>',
 		pap: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4M9 12h6M9 16h6"/></svg>'
 	};
+	/* 12-13: sematikus gépkép a weboldal fotói alapján – állványos (tálas vakuval), oszlopos (ovális fej), tükrös; a kijelző színe az állapot */
+	const gType = d => d.type || (/mirror|tükör/i.test(d.name) ? 'mirror' : /stand/i.test(d.name) ? 'pole' : 'tripod');
+	const GT = { tripod: 'Állványos', pole: 'Oszlopos', mirror: 'Tükrös' };
+	function gArt(t, k) {
+		const sc = { live: '#8B5CF6', idle: '#2F5BD8', warn: '#E8890C', down: '#C9C4BB', off: '#C9C4BB' }[k] || '#C9C4BB', bd = k === 'down' || k === 'off' ? '#8A8F9C' : '#1A1F2B';
+		const svg = b => '<svg viewBox="0 0 60 100" aria-hidden="true">' + b + '</svg>';
+		if (t === 'pole') return svg('<rect x="16.5" y="5.5" width="27" height="41" rx="13.5" fill="none" stroke="' + sc + '" stroke-width="1.6"/><rect x="18" y="7" width="24" height="38" rx="12" fill="' + bd + '"/><rect x="22" y="16" width="16" height="15" rx="2" fill="' + sc + '"/><circle cx="30" cy="12" r="1.2" fill="#5B6275"/><rect x="28" y="46" width="4" height="44" fill="' + bd + '"/><rect x="29.3" y="58" width="1.4" height="20" rx=".7" fill="' + sc + '"/><ellipse cx="30" cy="93" rx="14" ry="4" fill="' + bd + '"/>');
+		if (t === 'mirror') return svg('<circle cx="30" cy="6" r="4" fill="#F3D27A"/><rect x="12" y="11" width="36" height="86" rx="5" fill="' + bd + '"/><rect x="13.6" y="12.6" width="32.8" height="82.8" rx="4" fill="none" stroke="' + sc + '" stroke-width="1.3"/><circle cx="30" cy="18" r="1.3" fill="#5B6275"/><rect x="19" y="25" width="22" height="30" rx="1.5" fill="' + sc + '"/>');
+		return svg('<circle cx="30" cy="13" r="10.5" fill="#D9DCE2" stroke="#9AA0AE" stroke-width="1"/><circle cx="30" cy="13" r="4" fill="#F4F5F7"/><path d="M30 24v8" stroke="' + bd + '" stroke-width="1.6"/><rect x="13" y="32" width="34" height="30" rx="4" fill="' + bd + '"/><rect x="17" y="40" width="26" height="18" rx="1.5" fill="' + sc + '"/><circle cx="30" cy="36" r="1.3" fill="#5B6275"/><path d="M30 62 16 98M30 62l14 36M30 62v36" stroke="' + bd + '" stroke-width="2.2" stroke-linecap="round"/>');
+	}
+	/* 12-13: mai nyomatok óránként (a gépek jelentéseiből gyűjtve) */
+	function gChart(p) {
+		if (!p) return '';
+		const h = p.h || [], tot = h.reduce((a, b) => a + b, 0), mx = Math.max(1, ...h), dl = p.yh ? Math.round((tot - p.yh) / p.yh * 100) : null;
+		const bars = h.map((v, i) => '<rect x="' + (i * 10 + 1) + '" y="' + (60 - Math.round(v / mx * 56)) + '" width="8" height="' + Math.max(v ? 2 : 1, Math.round(v / mx * 56)) + '" rx="1.5" class="' + (i === p.hn ? 'now' : v ? '' : 'z') + '"><title>' + String(i).padStart(2, '0') + ':00–' + String(i).padStart(2, '0') + ':59 · ' + v + ' nyomat</title></rect>').join('');
+		return '<section class="gx-pc"><h3>Nyomatok ma</h3><div class="gx-pn2"><b>' + tot.toLocaleString('hu-HU') + '</b>' + (dl !== null ? '<span class="' + (dl >= 0 ? 'up' : 'dn') + '">' + (dl >= 0 ? '+' : '−') + Math.abs(dl) + '% a tegnapi ugyanekkorához</span>' : p.y ? '<span>tegnap egész nap: ' + p.y + '</span>' : '') + '</div>' +
+			'<svg class="gx-bars" viewBox="0 0 240 72" preserveAspectRatio="none" role="img" aria-label="Nyomatok óránként ma">' + bars + '</svg><div class="gx-ax"><span>0</span><span>6</span><span>12</span><span>18</span><span>23 óra</span></div></section>';
+	}
 	/* állapot a kártyához: kind = live | warn | idle | down | off */
 	function gKind(d) { return d.off ? 'off' : !d.on ? 'down' : d.prs.length ? 'warn' : d.title ? 'live' : 'idle'; }
 	const GK = { live: 'Rendezvényen', idle: 'Fut', warn: 'Figyelmeztetés', down: 'Nem fut', off: 'Letiltva' };
@@ -357,20 +375,21 @@
 		main.querySelector('[data-gkpi]').innerHTML = K.map(k => '<button type="button" class="gx-k k-' + k[0] + ((G.f || 'all') === k[0] ? ' on' : '') + '" data-gf="' + k[0] + '" aria-pressed="' + ((G.f || 'all') === k[0]) + '"><b>' + n[k[0]] + '</b><span>' + k[1] + '</span></button>').join('');
 		/* riasztások: a futó gépek mostani hibái, gépenként */
 		const al = L.filter(d => d.on && d.prs.length), ab = main.querySelector('[data-gal]');
+		const pc = main.querySelector('[data-gpc]'); if (pc) pc.innerHTML = gChart(r.pday);
 		ab.hidden = !al.length;
 		ab.innerHTML = al.length ? '<h3>Aktív riasztások <small>' + al.reduce((x, d) => x + d.prs.length, 0) + '</small></h3><ul>' + al.map(d => '<li><button type="button" data-gsel="' + esc(d.id) + '"><b>' + esc(d.name) + '</b> ' + d.prs.map(t => '<span>' + esc(t) + '</span>').join('<i aria-hidden="true"> · </i>') + '</button></li>').join('') + '</ul>' : '';
 		const vis = L.filter(gFilter);
 		cards.innerHTML = vis.map(d => {
 			const k = gKind(d), f = gFresh(d, r);
 			const sub = d.off ? 'a panelben letiltott gépkulcs' : d.on ? (/^(live|photo|review|busy|draw|form|aistyle|modes)$/.test(d.scr) ? 'fotóznak' : /^(settings|sbed|tped|tpls)$/.test(d.scr) ? 'kezelői képernyő' : 'fut') + ' · ' + (r.now - d.beat) + ' mp-e' : d.lastAt ? 'utoljára ' + esc(ago(d.lastAt)) : 'még nem jelentkezett';
-			return '<button type="button" class="gx-c k-' + k + (G.sel === d.id ? ' sel' : '') + '" data-gsel="' + esc(d.id) + '" aria-pressed="' + (G.sel === d.id) + '">' +
+			return '<button type="button" class="gx-c k-' + k + (G.sel === d.id ? ' sel' : '') + '" data-gsel="' + esc(d.id) + '" aria-pressed="' + (G.sel === d.id) + '"><span class="gx-art">' + gArt(gType(d), k) + '</span><span class="gx-cb">' +
 				'<span class="gx-ch"><b>' + esc(d.name) + '</b>' + (f.ver ? '<span class="gp-vb' + (f.shOk ? '' : ' new') + '">v' + esc(f.ver) + '</span>' : '') + '</span>' +
 				'<span class="gx-st"><i aria-hidden="true"></i>' + GK[k] + (d.prs.length ? ' · ' + d.prs.length + ' hiba' : '') + '</span>' +
 				'<span class="gx-ev">' + (d.on && d.title ? esc(d.title) : '<em>' + sub + '</em>') + '</span>' +
 				'<span class="gx-ic">' + gChecks(d).map(c => '<span class="' + c[2] + '" title="' + c[1] + ': ' + (c[2] === 'ok' ? 'rendben' : c[2] === 'bad' ? 'hiba' : 'nincs adat') + '">' + GI[c[0]] + '</span>').join('') +
 				(d.on && d.paper != null ? '<span class="' + (d.paper <= 30 ? 'bad' : 'ok') + '" title="Papír: ' + d.paper + ' lap">' + GI.pap + '<small>' + d.paper + '</small></span>' : '') +
-				(d.on && d.title ? '<span class="gx-pn" title="Nyomatok a rendezvényen">' + d.prints + ' nyomat</span>' : '') + '</span>' +
-				'</button>';
+				(d.on && d.title ? '<span class="gx-pn" title="Nyomatok a rendezvényen">' + (d.prints || 0) + ' nyomat</span>' : '') + '</span>' +
+				'</span></button>';
 		}).join('') || '<div class="cpx-empty">' + (L.length ? 'Ebben a szűrésben nincs gép.' : 'Nincs még szelfigép a panelben.') + '</div>';
 		const d = L.find(x => x.id === G.sel);
 		det.innerHTML = d ? gDetail(d, r) : '<p class="cpx-muted">Válassz egy gépet.</p>';
@@ -386,7 +405,7 @@
 		const up = d.upd && !d.upd.done, upBad = d.upd && d.upd.done === 2, upNew = d.upd && d.upd.done === 1 && r.now - d.upd.at < 86400;
 		const row = (ic, t, v, cls) => '<li class="' + (cls || '') + '"><span class="gx-ri">' + ic + '</span><span>' + t + '</span><b>' + v + '</b></li>';
 		const ck = gChecks(d), cs = c => c === 'ok' ? 'rendben' : c === 'bad' ? 'hiba' : 'nincs adat';
-		let h = '<header class="gx-dh"><div><h3>' + esc(d.name) + '</h3><span class="gx-st k-' + k + '"><i aria-hidden="true"></i>' + GK[k] + '</span><small>' + (d.on ? (r.now - d.beat) + ' mp-e jelzett' : d.lastAt ? esc(dt(d.lastAt)) + ' · ' + esc(ago(d.lastAt)) : 'még nem jelentkezett') + '</small></div>' + (f.ver ? '<span class="gp-vb' + (f.shOk ? '' : ' new') + '">v' + esc(f.ver) + '</span>' : '') + '</header>';
+		let h = '<header class="gx-dh"><span class="gx-art big">' + gArt(gType(d), k) + '</span><div><h3>' + esc(d.name) + '</h3><span class="gx-st k-' + k + '"><i aria-hidden="true"></i>' + GK[k] + '</span><small>' + (d.on ? (r.now - d.beat) + ' mp-e jelzett' : d.lastAt ? esc(dt(d.lastAt)) + ' · ' + esc(ago(d.lastAt)) : 'még nem jelentkezett') + '</small></div>' + (f.ver ? '<span class="gp-vb' + (f.shOk ? '' : ' new') + '">v' + esc(f.ver) + '</span>' : '') + '</header>';
 		if (d.title) h += '<div class="gp-evt">' + (d.deal ? '<button type="button" class="gp-deal" data-gdeal="' + d.deal + '">' + esc(d.title) + '</button>' : '<span class="gp-deal">' + esc(d.title) + '</span>') + '<span class="gp-evm">' + (d.ops && d.ops.length ? '<span>Kezelő: ' + esc(d.ops.join(', ')) + '</span>' : '') + (d.gal ? '<a class="gp-gal" href="' + esc(d.gal) + '" target="_blank" rel="noopener">Galéria</a>' : '') + '</span></div>';
 		h += '<div class="gx-tabs" role="tablist"><button type="button" role="tab" data-gtab="ov" aria-selected="' + (tab === 'ov') + '"' + (tab === 'ov' ? ' class="on"' : '') + '>Áttekintés</button><button type="button" role="tab" data-gtab="log" aria-selected="' + (tab === 'log') + '"' + (tab === 'log' ? ' class="on"' : '') + '>Napló</button></div>';
 		if (tab === 'log') return h + '<div class="gx-log">' + gLogSec(d) + '</div>';
@@ -405,6 +424,7 @@
 			'<button type="button" class="cpx-btn ghost sm" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</button>' +
 			(d.v20 && !f.uiOk ? cmd('uinow', 'Új felület betöltése most') : '') +
 			(d.crd ? '<a class="cpx-btn ghost sm" href="' + esc(d.crd) + '" target="_blank" rel="noopener">Távoli asztal</a>' : '') + '</div>' +
+			'<label class="gx-type">Gép típusa <select data-gtype="' + esc(d.id) + '"><option value="auto">' + GT[gType(Object.assign({}, d, { type: '' }))] + ' (a névből)</option>' + ['tripod', 'pole', 'mirror'].map(t => '<option value="' + t + '"' + (d.type === t ? ' selected' : '') + '>' + GT[t] + '</option>').join('') + '</select></label>' +
 			(d.v20 ? '<label class="gp-can"><input type="checkbox" data-gcan="' + esc(d.id) + '"' + (d.canary ? ' checked' : '') + '> Próbagép <small>– az új felületet előbb ez kapja</small></label>' : '');
 		return h;
 	}
@@ -434,6 +454,7 @@
 			catch (e) { b.disabled = false; b.textContent = e.message; }
 		}));
 		det.querySelectorAll('[data-gcan]').forEach(x => x.addEventListener('change', async () => { x.disabled = true; try { await post('cp_bdg_cmd', { dev: x.dataset.gcan, cmd: x.checked ? 'canary_on' : 'canary_off' }); } catch (e) { x.checked = !x.checked; window.alert(e.message); } finally { x.disabled = false; } }));
+		det.querySelectorAll('[data-gtype]').forEach(x => x.addEventListener('change', async () => { x.disabled = true; try { await post('cp_bdg_cmd', { dev: x.dataset.gtype, cmd: 'type_' + x.value }); const g = G.list.find(v => v.id === x.dataset.gtype); if (g) g.type = x.value === 'auto' ? '' : x.value; gDraw(S.main); } catch (e) { window.alert(e.message); x.disabled = false; } }));
 		det.querySelectorAll('[data-gshotv]').forEach(b => b.addEventListener('click', () => gShotShow(b.dataset.gshotv)));
 		det.querySelectorAll('[data-gask]').forEach(b => b.addEventListener('click', async () => { b.disabled = true; b.textContent = 'Bekérve – vár a gépre'; try { await post('cp_bdg_ask', { dev: b.dataset.gask }); } catch (e) { b.disabled = false; b.textContent = e.message; } }));
 		det.querySelectorAll('[data-glog]').forEach(x => { const ld = async () => { if (!x.open || x.dataset.done) return; x.dataset.done = 1; const pre = x.querySelector('pre'), id = x.dataset.glog, ln = x.dataset.gln, c = G.logs[id]; if (c && c.ln === ln) { pre.innerHTML = c.h; pre.scrollTop = pre.scrollHeight; return; } try { const l = (await post('cp_bdg_log', { id: id })).log; pre.textContent = l; pre.innerHTML = pre.innerHTML.replace(/^(.*(?:HIBA|KRITIKUS|hiba|Error|error).*)$/gm, '<mark>$1</mark>'); G.logs[id] = { ln: ln, h: pre.innerHTML }; pre.scrollTop = pre.scrollHeight; } catch (e) { pre.textContent = e.message; } };
@@ -725,7 +746,7 @@
 		'.gx-k.k-warn b{color:#B4540A}.gx-k.k-down b{color:#9B2C1F}.gx-k.k-on b,.gx-k.k-ev b{color:#1E6B3A}' +
 		'.gx-al{background:#FFF8EC;border:1px solid #F2D9AE;border-radius:12px;padding:10px 14px;margin:0 0 12px}.gx-al h3{font:700 13.5px Inter,sans-serif;margin:0 0 6px;color:#7A4A0B}.gx-al h3 small{font-weight:600;background:#F6E2BC;border-radius:999px;padding:1px 8px;margin-left:4px}' +
 		'.gx-al ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1px}.gx-al button{display:block;width:100%;border:0;background:none;padding:4px 6px;border-radius:6px;text-align:left;cursor:pointer;font:13px/1.4 Inter,sans-serif;color:#5A3A0A;overflow-wrap:anywhere}.gx-al button:hover{background:#FBEBD0}.gx-al b{font-weight:700;margin-right:4px}.gx-al i{font-style:normal;color:#B98A3E}' +
-		'.gx-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start;margin-bottom:10px}.gx-cards{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));margin:0;gap:10px}' +
+		'.gx-wrap{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px;align-items:start;margin-bottom:10px}.gx-cards{grid-template-columns:repeat(auto-fill,minmax(258px,1fr));margin:0;gap:10px}' +
 		'.gx-c{display:flex;flex-direction:column;gap:6px;min-width:0;text-align:left;background:#fff;border:1px solid var(--li);border-radius:12px;padding:11px 13px;cursor:pointer;font:13px Inter,sans-serif;color:var(--ink,#1A1F2B);box-shadow:0 1px 2px rgba(20,24,36,.04);transition:border-color .15s,box-shadow .15s}' +
 		'.gx-c:hover{border-color:#CFC9BF;box-shadow:0 2px 8px rgba(20,24,36,.07)}.gx-c.sel{border-color:#2F5BD8;box-shadow:0 0 0 1px #2F5BD8,0 2px 8px rgba(47,91,216,.12)}.gx-c.k-down,.gx-c.k-off{background:#FBFAF8}.gx-c.k-down .gx-ch b,.gx-c.k-off .gx-ch b{color:var(--mu)}' +
 		'.gx-ch{display:flex;align-items:flex-start;gap:8px;min-width:0}.gx-ch b{flex:1;min-width:0;font:700 14.5px Inter,sans-serif;overflow-wrap:anywhere}.gx-ch .gp-vb{margin-top:0}' +
@@ -740,6 +761,12 @@
 		'.gx-rows{list-style:none;margin:0;padding:0}.gx-rows li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #F1EFEA;font-size:13px}.gx-rows li:last-child{border-bottom:0}.gx-rows b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}.gx-ri{color:var(--mu);display:flex}' +
 		'.gx-rows li.ok b{color:#1E6B3A}.gx-rows li.bad b,.gx-rows li.bad .gx-ri{color:#B42318}.gx-rows li.na b{color:var(--mu);font-weight:500}' +
 		'.gx-h{margin:4px 0 0;font:700 13px Inter,sans-serif}.gx-acts{display:grid;grid-template-columns:1fr 1fr;gap:6px}.gx-acts .cpx-btn{margin:0;justify-content:center;text-align:center;text-decoration:none}.gx-det .gp-ev{margin:0}.gx-log .gp-evl{max-height:none;margin-top:0;border-top:0}' +
+		'.gx-c{flex-direction:row;gap:10px;align-items:stretch}.gx-cb{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}.gx-art{flex:none;width:28px;display:flex;align-items:center}.gx-art svg{width:100%;height:auto;display:block}.gx-art.big{width:46px}' +
+		'.gx-type{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mu)}.gx-type select{font:500 12.5px Inter,sans-serif;padding:4px 8px;border:1px solid var(--li);border-radius:8px;background:#fff;color:var(--ink,#1A1F2B)}' +
+		'.gx-mid{display:grid;grid-template-columns:minmax(260px,380px) minmax(0,1fr);gap:12px;margin:0 0 12px;align-items:start}.gx-mid>.gx-al{margin:0}.gx-mid:has(.gx-al[hidden]){grid-template-columns:minmax(260px,380px)}' +
+		'.gx-pc{background:#fff;border:1px solid var(--li);border-radius:12px;padding:10px 14px}.gx-pc h3{margin:0;font:700 13.5px Inter,sans-serif}.gx-pn2{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 6px}.gx-pn2 b{font:800 26px/1.1 "Plus Jakarta Sans",sans-serif;font-variant-numeric:tabular-nums}.gx-pn2 span{font-size:12px;color:var(--mu)}.gx-pn2 .up{color:#1E6B3A;font-weight:600}.gx-pn2 .dn{color:#9B2C1F;font-weight:600}' +
+		'.gx-bars{display:block;width:100%;height:64px}.gx-bars rect{fill:#AFC3F2}.gx-bars rect.now{fill:#2F5BD8}.gx-bars rect.z{fill:#ECE9E3}.gx-ax{display:flex;justify-content:space-between;font-size:10.5px;color:var(--mu);font-variant-numeric:tabular-nums;margin-top:3px}' +
+		'@media (max-width:760px){.gx-mid,.gx-mid:has(.gx-al[hidden]){grid-template-columns:1fr}}' +
 		'@media (max-width:1099px){.gx-wrap{grid-template-columns:1fr}.gx-det{position:static;max-height:none}}' +
 		'@media (max-width:760px){.gx-k{min-width:0;flex:1 1 30%;padding:8px 10px}.gx-k b{font-size:19px}.gx-cards{grid-template-columns:1fr 1fr}.gx-acts{grid-template-columns:1fr}}' +
 		'@media (max-width:480px){.gx-cards{grid-template-columns:1fr}}' +

@@ -523,6 +523,14 @@ add_action('rest_api_init', function () {
 			/* 12-11: a gép expozíció-állapota a panel csempéjéhez (pl. „ISO 500” vagy „webkamera +2/3”) */
 			'xp' => mb_substr(sanitize_text_field((string) ($j['xp'] ?? '')), 0, 60));
 		$prev = cp_booth_beat_get($d['id']);
+		/* 12-13: óránkénti nyomatszám (a flottanézet grafikonjához) – az előző jelentéshez képesti növekmény, ugyanannál a dealnél */
+		$pv = cp_booth_beat_get($d['id']);
+		if ($pv && (int) ($pv['deal'] ?? 0) === $deal && $deal && $b['prints'] > (int) ($pv['prints'] ?? 0)) {
+			$inc = min(200, $b['prints'] - (int) ($pv['prints'] ?? 0)); $ph = get_option('cp_booth_ph', array()); if (!is_array($ph)) { $ph = array(); }
+			$dk = wp_date('Y-m-d'); $hk = (int) wp_date('G'); $ph[$dk]['h'][$hk] = (int) ($ph[$dk]['h'][$hk] ?? 0) + $inc; $ph[$dk]['d'][$d['id']] = (int) ($ph[$dk]['d'][$d['id']] ?? 0) + $inc;
+			foreach (array_keys($ph) as $x) { if ($x < wp_date('Y-m-d', time() - 14 * DAY_IN_SECONDS)) { unset($ph[$x]); } }
+			update_option('cp_booth_ph', $ph, false);
+		}
 		set_transient('cp_bb_' . $d['id'], $b, 3 * DAY_IN_SECONDS);
 		if (function_exists('cp_blog_beat')) { cp_blog_beat($d['id'], $prev, $b); } /* v2.9.256: eseménynapló */
 		/* a nyomatok száma dealenként és gépenként (a riporthoz: a legnagyobb jelentett érték marad meg) */

@@ -112,14 +112,16 @@ function cp_bdg_ajax_list() {
 			'canary' => !empty(cp_bdg_canary_all()[$id]), 'cmd' => array_keys((array) (cp_bdg_cmd_all()[$id] ?? array())), 'evp' => (int) ((cp_bdg_cmd_all()[$id] ?? array())['ev'] ?? 0), 'xp' => $b ? (string) ($b['xp'] ?? '') : '', 'shot' => (int) get_transient('cp_bshot_at_' . md5((string) $id)), 'v20' => $b ? version_compare(cp_bdg_shell($b['ver']), '0.20.0', '>=') : false,
 			/* 12-13: flottanézet – mai nyomatok, papír (a legkevesebb a gép nyomtatói közül / DNP-számláló), képernyő, távoli asztal */
 			'prints' => $b ? (int) ($b['prints'] ?? 0) : 0, 'paper' => $b ? (function () use ($b) { $v = array_filter(array_map(function ($x) { return $x === null ? null : (int) $x; }, (array) ($b['paper'] ?? array())), function ($x) { return $x !== null; }); if (!empty($b['dnp']['l'])) { $v[] = (int) $b['dnp']['l']; } return $v ? min($v) : null; })() : null,
-			'scr' => $b ? (string) ($b['scr'] ?? '') : '', 'crd' => function_exists('cp_bn_crd_link') ? cp_bn_crd_link((string) $id, '') : '',
+			'type' => (string) ((get_option('cp_bdg_type', array()) ?: array())[$id] ?? ''), 'scr' => $b ? (string) ($b['scr'] ?? '') : '', 'crd' => function_exists('cp_bn_crd_link') ? cp_bn_crd_link((string) $id, '') : '',
 			'last' => (int) $wpdb->get_var($wpdb->prepare('SELECT MAX(at) FROM ' . cp_bdg_t() . ' WHERE dev = %s', $id)),
 			/* 2026-12-04: a Beosztásban erre a dealre véglegesített kezelő(k) – így látszik, ki van a gépnél */
 			'ops' => $b && !empty($b['deal']) ? cp_bdg_ops((int) $b['deal']) : array());
 	}
 	/* 2026-12-02: a legújabb kiadott program (minden [booth-release]-nél frissítendő) – vagy amit bármelyik gép már futtat */
 	$shell_new = CP_BOOTH_SHELL_LATEST; foreach ($devs as $dv) { $sv = cp_bdg_shell($dv['ver']); if ($sv !== '' && version_compare($sv, $shell_new, '>')) { $shell_new = $sv; } }
-	wp_send_json_success(array('shell_new' => $shell_new, 'ui_new' => cp_bdg_builds()['stable'], 'rows' => $rows, 'devs' => $devs, 'anon' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_bdg_t() . " WHERE dev = ''"), 'now' => time()));
+	$ph = get_option('cp_booth_ph', array()); $ph = is_array($ph) ? $ph : array(); $td = $ph[wp_date('Y-m-d')] ?? array(); $yd = $ph[wp_date('Y-m-d', time() - DAY_IN_SECONDS)] ?? array();
+	$pday = array('h' => array_map('intval', array_replace(array_fill(0, 24, 0), (array) ($td['h'] ?? array()))), 'dev' => (array) ($td['d'] ?? array()), 'y' => array_sum((array) ($yd['h'] ?? array())), 'yh' => array_sum(array_slice(array_replace(array_fill(0, 24, 0), (array) ($yd['h'] ?? array())), 0, (int) wp_date('G') + 1)), 'hn' => (int) wp_date('G'));
+	wp_send_json_success(array('pday' => $pday, 'shell_new' => $shell_new, 'ui_new' => cp_bdg_builds()['stable'], 'rows' => $rows, 'devs' => $devs, 'anon' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_bdg_t() . " WHERE dev = ''"), 'now' => time()));
 }
 function cp_bdg_ajax_log() {
 	cp_bdg_guard();
@@ -204,8 +206,11 @@ function cp_bdg_ajax_cmd() {
 	if (!isset($devs[$id]) || $id === 'panel') { cp_el_err('Nincs ilyen gép.', 404); }
 	$cmd = sanitize_key(wp_unslash($_POST['cmd'] ?? ''));
 	$L = array('evup' => 'expozíció +⅓', 'evdn' => 'expozíció −⅓', 'uinow' => 'felület frissítése most', 'uiback' => 'vissza az előző felületre', 'shot' => 'képernyőkép kérése', 'canary_on' => 'próbagép bekapcsolva', 'canary_off' => 'próbagép kikapcsolva');
+	$L += array('type_tripod' => 'gép típusa: állványos', 'type_pole' => 'gép típusa: oszlopos', 'type_mirror' => 'gép típusa: tükrös', 'type_auto' => 'gép típusa: a névből');
 	if (!isset($L[$cmd])) { cp_el_err('Ismeretlen parancs.'); }
-	if ($cmd === 'canary_on' || $cmd === 'canary_off') {
+	if (strpos($cmd, 'type_') === 0) {
+		$t = get_option('cp_bdg_type', array()); if (!is_array($t)) { $t = array(); } if ($cmd === 'type_auto') { unset($t[$id]); } else { $t[$id] = substr($cmd, 5); } update_option('cp_bdg_type', $t, false);
+	} elseif ($cmd === 'canary_on' || $cmd === 'canary_off') {
 		$c = cp_bdg_canary_all(); if ($cmd === 'canary_on') { $c[$id] = 1; } else { unset($c[$id]); } update_option('cp_bdg_canary', $c, false);
 	} elseif ($cmd === 'evup' || $cmd === 'evdn') {
 		$a = cp_bdg_cmd_all(); $cur = is_array($a[$id] ?? null) ? $a[$id] : array(); $cur['ev'] = max(-9, min(9, (int) ($cur['ev'] ?? 0) + ($cmd === 'evup' ? 1 : -1))); if (!$cur['ev']) { unset($cur['ev']); }
