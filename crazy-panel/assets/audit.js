@@ -422,7 +422,7 @@
 		const k = gKind(d), f = gFresh(d, r), ck = gChecks(d);
 		const tm = d.on ? (d.sys && d.sys.up ? 'fut ' + gDur(d.sys.up) : (r.now - d.beat) + ' mp-e jelzett') : d.lastAt ? esc(ago(d.lastAt)) : 'még nem jelentkezett';
 		return '<button type="button" class="gx-c k-' + k + (G.sel === d.id ? ' sel' : '') + '" data-gsel="' + esc(d.id) + '" aria-pressed="' + (G.sel === d.id) + '"><span class="gx-art">' + gArt(gType(d), k) + '</span><span class="gx-cb">' +
-			'<span class="gx-ct"><span class="gx-pill k-' + k + '">' + (k === 'idle' ? ic('pause') : k === 'warn' ? ic('warn') : k === 'down' || k === 'off' ? ic('x') : '<i></i>') + GKS[k] + '</span>' + (f.ver ? '<span class="gx-ver' + (f.shOk ? '' : ' new') + '">v' + esc(f.ver) + '</span>' : '') + '</span>' +
+			'<span class="gx-ct"><span class="gx-pill k-' + k + '">' + (k === 'idle' ? ic('pause') : k === 'warn' ? ic('warn') : k === 'down' || k === 'off' ? ic('x') : '<i></i>') + GKS[k] + '</span>' + (f.ver ? '<span class="gx-ver' + (f.shOk && f.uiOk ? '' : ' new') + '" title="' + (f.shOk ? '' : 'Új program: ' + esc(r.shell_new) + ' · ') + (f.uiOk ? 'Felület friss' : 'Új felület vár') + '">v' + esc(f.ver) + (f.uiOk ? '' : ' · régi felület') + '</span>' : '') + '</span>' +
 			'<b class="gx-nm">' + esc(d.name) + (d.em && !d.em.ack ? ' <span class="gx-emc" title="Vészjelzés kint – a kezelő még nem nyugtázta">' + ic('warn') + '</span>' : '') + '</b>' +
 			'<span class="gx-ln">' + ic('cal') + '<span>' + (d.on && d.title ? esc(d.title) : 'Nincs aktív rendezvény') + '</span></span>' +
 			'<span class="gx-ln">' + ic('pin') + '<span>' + (d.on && d.loc ? esc(d.loc) : 'Raktár') + '</span></span>' +
@@ -503,6 +503,8 @@
 		if (!c || c.at !== d.shot) { try { const r = await post('cp_bdg_shot', { dev: d.id }); if (r && r.at) c = G.shots[d.id] = { at: r.at, img: r.img }; } catch (e) { return; } }
 		if (c && box.isConnected) { const im = box.querySelector('img'); im.src = c.img; im.hidden = false; box.classList.add('has'); box.querySelector('.gx-shph').hidden = true; im.onclick = () => gShotView(c); }
 	}
+	/* 12-14: build (yyyymmddHHMMSS) olvashatóan: 12.14. 08:59 */
+	const bld = b => { b = String(b || ''); return /^\d{12}/.test(b) ? b.slice(4, 6) + '.' + b.slice(6, 8) + '. ' + b.slice(8, 10) + ':' + b.slice(10, 12) : (b || '–'); };
 	function gDetail(d, r) {
 		const k = gKind(d), f = gFresh(d, r), tab = G.tab || 'ov', pend = c => (d.cmd || []).indexOf(c) >= 0, v20 = gCmp(f.ver || '0', '0.20.20') >= 0, ck = gChecks(d);
 		const up = d.upd && !d.upd.done, upBad = d.upd && d.upd.done === 2, upNew = d.upd && d.upd.done === 1 && r.now - d.upd.at < 86400;
@@ -528,13 +530,14 @@
 		}
 		/* Áttekintés */
 		h += '<div class="gx-shot" data-gshotbox><img alt="A gép képernyője" hidden><div class="gx-shph">' + (d.shot ? 'Képernyőkép betöltése…' : 'Még nincs képernyőkép') + '</div>' + (d.shot ? '<span class="gx-shb">Képernyőkép · ' + esc(ago(d.shot)) + '</span>' : '') + (d.v20 && d.on ? '<button type="button" class="gx-shr" data-gcmd="' + esc(d.id) + '|shot"' + (pend('shot') ? ' disabled' : '') + '>' + ic('restart') + (pend('shot') ? 'Kérve…' : 'Friss kép') + '</button>' : '') + '</div>';
-		const row = (i, t, v, st) => '<li><span class="gx-ri">' + ic(i) + '</span><span>' + t + '</span><b>' + v + '</b><span class="gx-si ' + st + '">' + ic(st === 'ok' ? 'ok' : st === 'bad' ? 'x' : 'info') + '</span></li>';
+		const row = (i, t, v, st) => '<li><span class="gx-ri">' + ic(i) + '</span><span>' + t + '</span><b>' + v + '</b><span class="gx-si ' + st + '">' + ic(st === 'ok' ? 'ok' : st === 'bad' ? 'x' : st === 'warn' ? 'warn' : 'info') + '</span></li>';
 		const S2 = { ok: 'Működik', bad: 'Hiba', na: 'Nincs adat' }, sy = d.sys || {};
 		h += '<ul class="gx-rows">' + row('prn', 'Nyomtató', S2[ck[0][2]] + (d.paper != null ? ' · ' + d.paper + ' lap' : '') + (d.title ? ' · ' + (d.prints || 0) + ' nyomat' : ''), d.paper != null && d.paper <= 30 ? 'bad' : ck[0][2]) +
 			row('cam', 'Kamera', ck[1][2] === 'ok' ? 'Elérhető' : S2[ck[1][2]], ck[1][2]) +
 			(d.on && d.disk ? row('disk', 'Tárhely', d.disk + '% foglalt', d.disk >= 85 ? 'bad' : 'ok') : '') +
 			(d.on && (sy.cpu != null || sy.ram != null) ? row('chip', 'CPU / RAM', (sy.cpu != null ? sy.cpu + '%' : '–') + ' / ' + (sy.ram != null ? sy.ram + '%' : '–'), sy.cpu > 90 ? 'bad' : 'ok') : '') + /* a RAM-ot nem minősítjük: a Mac / Windows a szabad memóriát gyorsítótárnak használja */
 			(d.on && sy.temp != null ? row('temp', 'Hőmérséklet', sy.temp + ' °C', sy.temp > 85 ? 'bad' : 'ok') : '') +
+			row('upd', 'Felület (build)', !d.build ? 'Nincs adat' : bld(d.build) + (f.uiOk ? ' · friss' : ' · új vár (' + bld(d.build_new) + ')'), !d.build ? 'na' : f.uiOk ? 'ok' : 'warn') +
 			row('net', 'Hálózat', !d.on ? 'Offline' : ck[2][2] === 'bad' ? 'Nincs internet' : 'Online' + (d.queue ? ' · ' + d.queue + ' kép vár' : ''), ck[2][2]) + '</ul>';
 		if (d.off) return h;
 		/* 12-13: vészjelzés a kezelőnek – állapot (ha van) a műveletek fölött; a gomb a műveletek között */
@@ -545,7 +548,7 @@
 			cmd('restart', 'Program újraindítása', 'restart', 'pri', need20) + (d.on && !emOn ? '<button type="button" class="gx-act gx-emb" data-gem="' + esc(d.id) + '">' + ic('warn') + '<span>Vészjelzés a kezelőnek</span></button>' : '<button type="button" class="gx-act gx-emb" disabled title="' + (emOn ? 'Már kint van egy vészjelzés' : 'A gép nem fut') + '">' + ic('warn') + '<span>Vészjelzés a kezelőnek</span></button>') +
 			cmd('tprint', 'Tesztnyomtatás', 'prn', '', need20) + cmd('clearq', 'Nyomtatási sor törlése', 'clearq', '', need20) +
 			(d.v20 ? cmd('shot', 'Képernyőkép', 'shot') : '') + (d.crd ? '<a class="gx-act" href="' + esc(d.crd) + '" target="_blank" rel="noopener">' + ic('remote') + '<span>Távoli asztal</span></a>' : '') +
-			'<button type="button" class="gx-act" data-gupd="' + esc(d.id) + '"' + (f.shOk || up ? ' disabled' : '') + '>' + ic('upd') + '<span>' + (up ? 'Frissítés folyamatban' : f.shOk ? 'Naprakész' : 'Frissítés telepítése') + '</span></button>' +
+			(f.shOk && !f.uiOk && d.v20 && !up ? cmd('uinow', 'Új felület betöltése', 'upd') : '<button type="button" class="gx-act" data-gupd="' + esc(d.id) + '"' + (f.shOk || up ? ' disabled' : '') + '>' + ic('upd') + '<span>' + (up ? 'Frissítés folyamatban' : f.shOk ? 'Naprakész' : 'Frissítés telepítése') + '</span></button>') +
 			'<button type="button" class="gx-act" data-gask="' + esc(d.id) + '"' + (d.req ? ' disabled' : '') + '>' + ic('log') + '<span>' + (d.req ? 'Napló bekérve' : 'Napló bekérése') + '</span></button></div>';
 		return h;
 	}
