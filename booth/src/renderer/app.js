@@ -1327,7 +1327,7 @@
   const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto'], UI_SEL = ['camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['questions', 'consentText', 'lanSsid'];
   const UI_PRN = ['printScale', 'printDx', 'printDy'];
   const verGe = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
-  const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.tpl && (S.tpl.strip || dupHalves(S.tpl))) }; };   /* 12-14: két egyforma csík a lapon = 2×6" csík – a gépen szerkesztett sablonnál is (a 2 inch-es vágás kell) */
+  const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.cutOnce || (S.tpl && (S.tpl.strip || dupHalves(S.tpl)))) }; };   /* 12-14: két egyforma csík a lapon = 2×6" csík – a gépen szerkesztett sablonnál is (a 2 inch-es vágás kell) */
   const UI_DEF = { expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
@@ -1589,11 +1589,20 @@
       await sleep(r.remote ? 3500 : 2500); show('start'); warnings();
     } catch (e) { show('review'); err(e.message); idle(); }
   }
+  /* 12-14: a galériába 12-03 óta csak a fél csík kerül (1:3) – újranyomtatáskor (és a nyomtatóállomáson) a lapra kétszer, egymás mellé kerül, mint az eredeti nyomatnál */
+  function sheetFrom(img) {
+    const w = img.naturalWidth, h = img.naturalHeight, c = document.createElement('canvas'), r = h / w;
+    const strip = r > 2.7 && r < 3.3 ? 'p' : (w / h > 2.7 && w / h < 3.3 ? 'l' : '');
+    c.width = strip === 'p' ? w * 2 : w; c.height = strip === 'l' ? h * 2 : h; const g = c.getContext('2d');
+    g.drawImage(img, 0, 0); if (strip === 'p') g.drawImage(img, w, 0); if (strip === 'l') g.drawImage(img, 0, h);
+    c.cbStrip = !!strip; return c;
+  }
   async function reprint() {
-    const img = await loadImg(S.photoSrc), c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
+    const img = await loadImg(S.photoSrc), c = sheetFrom(img);
     show('busy'); $('[data-busyt]').textContent = 'Nyomtatás…';
-    try { const r = await doPrint(c, S.phCopies || 1, S.lastPhoto); $('[data-busyt]').textContent = r.remote ? 'Elküldve a nyomtatóra!' : 'Kész!'; await sleep(1800); show('photo'); }
+    S.cutOnce = c.cbStrip; try { const r = await doPrint(c, S.phCopies || 1, S.lastPhoto); $('[data-busyt]').textContent = r.remote ? 'Elküldve a nyomtatóra!' : 'Kész!'; await sleep(1800); show('photo'); }
     catch (e) { show('photo'); err(e.message); }
+    finally { S.cutOnce = false; }
   }
   /* matrica-ív: a vendég fotói (csíknál váltakozva) egy íven, a matricanyomtatóra; nyomatnak számít (korlát, papír) */
   async function stickerOut(imgs) {
@@ -1640,8 +1649,8 @@
         const j = r.job; st.textContent = 'Nyomtatás: ' + j.copies + ' példány (' + (j.src || 'fotógép') + ')'; st.className = 'st-state';
         $('[data-stlast]').src = j.img;
         try {
-          const img = await loadImg(j.img), c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
-          const name = await printLocal(prepPrint(c, colorAdj()), j.copies);
+          const img = await loadImg(j.img), c = sheetFrom(img);
+          S.cutOnce = c.cbStrip; let name; try { name = await printLocal(prepPrint(c, colorAdj()), j.copies); } finally { S.cutOnce = false; }
           await call(B.printq, 'POST', '/print/' + j.id, { status: 'done', msg: pName(name) });
           S.stDone = (S.stDone || 0) + j.copies; $('[data-stdone]').textContent = S.stDone;
           st.textContent = 'Kinyomtatva – várom a következőt'; st.className = 'st-state ok';
