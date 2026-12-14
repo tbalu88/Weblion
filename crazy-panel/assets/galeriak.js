@@ -97,10 +97,11 @@
 		sum.textContent = L.length + ' galéria' + (L.length !== all.length ? ' (összesen ' + all.length + ')' : '') + ' · ' + tot.toLocaleString('hu-HU') + ' kép' + (ai ? ' · ebből ' + ai.toLocaleString('hu-HU') + ' AI-kép' : '');
 		if (!L.length) { box.innerHTML = '<div class="cpx-empty">' + (all.length ? 'Nincs a szűrésnek megfelelő galéria.' : 'Még nincs galéria. Amint egy szelfigép vagy a mobil app feltölti az első képet, itt megjelenik.') + '</div>'; return; }
 		box.innerHTML = L.map(card).join('');
+		box.querySelectorAll('[data-th]').forEach(sp => { const im = new Image(); im.onload = () => { const r = im.naturalHeight / Math.max(1, im.naturalWidth); if (r > 2.2 || r < 0.45) sp.classList.add('tall'); }; im.src = sp.dataset.th; });
 	}
 	function card(x) {
 		const th = (x.thumbs || []).slice(0, 4);
-		const pics = th.length ? th.map(u => '<span style="background-image:url(\'' + esc(u) + '\')"></span>').join('') : '<em>Még nincs kép</em>';
+		const pics = th.length ? th.map(u => '<span data-th="' + esc(u) + '" style="background-image:url(\'' + esc(u) + '\')"></span>').join('') : '<em>Még nincs kép</em>';
 		const meta = [x.date ? huD(x.date) : (x.deal ? '' : 'rendezvény nélkül'), (x.n || 0).toLocaleString('hu-HU') + ' kép', x.ai ? x.ai + ' AI' : '', x.video ? x.video + ' videó' : '', x.hidden ? x.hidden + ' elrejtve' : '', x.last ? 'utoljára ' + ago(x.last) : ''].filter(Boolean).join(' · ');
 		return '<article class="glr-c" data-ev="' + esc(x.ev) + '">' +
 			'<a class="glr-th n' + th.length + '" href="' + esc(x.url) + '" target="_blank" rel="noopener" title="Galéria megnyitása új lapon" aria-label="' + esc(name(x)) + ' – galéria megnyitása új lapon">' + pics + '</a>' +
@@ -223,7 +224,7 @@
 			'.glr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}' +
 			'.glr-c{display:flex;flex-direction:column;background:#fff;border:1px solid var(--li);border-radius:14px;overflow:hidden;min-width:0}' +
 			'.glr-th{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;height:120px;background:#F0ECE6;text-decoration:none}' +
-			'.glr-th span{background:#E7E2DA center/contain no-repeat;min-width:0}' + /* 12-14: egészben (a 2×6-os csík se nagyítódjon fel) */
+			'.glr-th span{background:#E7E2DA center/cover no-repeat;min-width:0}.glr-th span.tall{background-size:contain}' + /* 12-14: a keskeny 2×6-os csík egészben, a többi kitölti a helyét */
 			'.glr-th.n1{grid-template-columns:1fr}.glr-th.n2{grid-template-columns:1fr 1fr}.glr-th.n3{grid-template-columns:repeat(3,1fr)}' +
 			'.glr-th.n0{display:flex;align-items:center;justify-content:center}.glr-th em{font-style:normal;font-size:13px;color:var(--mu)}' +
 			'.glr-b{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;min-width:0}' +
