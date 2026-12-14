@@ -1195,10 +1195,13 @@
       try { const pr = ((await B.printers()).v) || []; printList().forEach(name => { const p = name ? pr.find(x => x.name === name) : (pr.find(x => x.def || x.isDefault) || pr[0]); if (!p) { if (name) L.push(['Nyomtató nem található: ' + name, '']); return; } const st = prState(p); if (st[0] === 'bad') L.push(['Nyomtató (' + pName(p.name) + '): ' + st[1], '']); }); } catch (e) { /* */ }
     }
     if (B.picInfo) { try { const pi = await call(B.picInfo); if (pi.bad) L.push(['A választott mentési hely nem elérhető (' + pi.set + ') – a képek az alap mappába mennek', 'mid']); } catch (e) { /* */ } }
-    if (S.expoWarn) L.push([S.expoWarn, '']); if (S.wbWarn) L.push([S.wbWarn, '']);
+    /* 12-14: az expozíció- / színfigyelmeztetés bezárható – utána erre a rendezvényre nem jön elő (és a panelbe sem megy) */
+    const xwOff = (() => { try { return localStorage.getItem('cb_xwoff') === evKey(); } catch (e) { return false; } })();
+    if (!xwOff) { if (S.expoWarn) L.push([S.expoWarn, '', 'x']); if (S.wbWarn) L.push([S.wbWarn, '', 'x']); }
     S.warnL = L.map(x => x[0]);
     diagProblems('kezdőképernyő', L.filter(x => !x[1]).map(x => x[0]));
-    const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ w.innerHTML = L.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + '</span>').join(''); w.hidden = !L.length;
+    const w = $('[data-warn]'); L = L.filter(x => !x[1]); /* 2026-12-01: a főképernyőn csak a vendéget érintő hiba (papír, kamera, nyomtató); a net / feltöltés csak a kezelőnek (Diagnosztika, Áttekintés) */ w.innerHTML = L.map(x => '<span class="' + x[1] + '">⚠ ' + esc(x[0]) + (x[2] ? '<button type="button" class="warn-x" data-xwoff aria-label="Bezárás">×</button>' : '') + '</span>').join(''); w.hidden = !L.length;
+    const xb = w.querySelector('[data-xwoff]'); if (xb) xb.onclick = e => { e.stopPropagation(); try { localStorage.setItem('cb_xwoff', evKey()); } catch (x) { /* */ } B.log('kezelő: expozíció-figyelmeztetés bezárva erre a rendezvényre'); warnings(); };
   }
   setInterval(() => { if (S.scr === 'start') warnings(); }, 20000);
   window.addEventListener('online', warnings); window.addEventListener('offline', warnings);
