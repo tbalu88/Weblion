@@ -320,6 +320,8 @@ function cg_page($kind, $ev, $data) {
 		echo '<a class="btn ghost" href="' . esc_url(home_url('/galeria/' . $ev . '/zip')) . '" style="margin-bottom:14px">Összes letöltése (ZIP)</a><div class="grid">';
 		foreach ($data as $r) { $vid = preg_match('/\.(mp4|webm)$/', $r->file); echo '<a href="' . esc_url(home_url('/galeria/' . $ev . '/' . $r->photo)) . '"' . ($vid ? '' : ' data-full="' . esc_url($u . $r->file) . '"') . ' style="background-image:url(' . esc_url($u . $r->photo . '_t.jpg') . ')" aria-label="' . ($vid ? 'Videó' : 'Fotó') . '">' . ($vid ? '<i class="pl">▶</i>' : '') . '</a>'; }
 		echo '</div>';
+		/* 12-14: a csempe a saját képének arányát veszi fel (a fekvő kép ne vágódjon álló csempébe) */
+		echo '<script>(function(){[].forEach.call(document.querySelectorAll(".grid a"),function(a){var m=/url\\(["\']?([^"\')]+)/.exec(a.style.backgroundImage||"");if(!m)return;var i=new Image();i.onload=function(){if(i.naturalWidth&&i.naturalHeight)a.style.aspectRatio=i.naturalWidth+"/"+i.naturalHeight};i.src=m[1]})})();</script>';
 		/* 12-14: kattintásra nagy nézet léptetéssel (nyilak, ← →, húzás, Esc); a videó a saját oldalán nyílik */
 		echo '<div class="lb gl" id="glb" hidden><button type="button" class="lbx" data-c aria-label="Bezárás">×</button><button type="button" class="lbn p" data-p aria-label="Előző">‹</button><img alt="Fotó"><button type="button" class="lbn n" data-n aria-label="Következő">›</button><div class="lbf"><span data-i></span><a data-dl download>Letöltés</a></div></div>'
 			. '<script>(function(){var A=[].slice.call(document.querySelectorAll(".grid a[data-full]")),b=document.getElementById("glb");if(!A.length||!b)return;var im=b.querySelector("img"),ix=0,dl=b.querySelector("[data-dl]"),ct=b.querySelector("[data-i]");'
