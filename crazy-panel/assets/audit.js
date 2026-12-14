@@ -361,7 +361,7 @@
 		const has = re => d.prs.some(t => re.test(t)), st = (bad, unk) => !d.on ? 'na' : bad ? 'bad' : unk ? 'na' : 'ok';
 		return [
 			['prn', 'Nyomtató', st(has(/nyomtat/i), false)],
-			['cam', 'Kamera', st(d.cam === false || has(/kamera|fényképez/i), d.cam == null)],
+			['cam', 'Kamera', st(d.cam === false || has(/^kamera:|kamera kapcsolata|nincs (csatlakoztatott )?fényképez|fényképez\S* nem (csatlakozik|válaszol)/i), d.cam == null)], /* 12-14: a „Kamera panel” említése (expozíció-tipp) nem kamerahiba */
 			['net', 'Internet', st(d.bnet === false || has(/internet/i), d.bnet == null)]
 		];
 	}
