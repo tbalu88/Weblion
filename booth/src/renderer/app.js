@@ -772,6 +772,7 @@
     else if (act === 'keyclear') { try { const u = Object.assign({}, U()); delete u.startKey; S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: u })); keyInfo(); $('[data-stmsg]').textContent = 'Indítógomb: alapértelmezés (szóköz / Enter).'; } catch (x) { $('[data-stmsg]').textContent = x.message; } }
     else if (act === 'pjopen') { window.open(a.dataset.url, '_blank'); }
     else if (act === 'email') { emailFlow(); }
+    else if (act === 'phemail') { clearTimeout(S.idleT); const d = await guestForm('send'); if (!d) { show('photo'); return; } show('busy'); $('[data-busyt]').textContent = 'Küldés…'; try { await submitGuest(d, S.lastPhoto, true); $('[data-busyt]').textContent = navigator.onLine ? 'Elküldtük! Pár percen belül megérkezik (nézd meg a Promóciók mappát is).' : 'Rögzítettük! Amint lesz internet, elküldjük.'; await sleep(2500); } catch (e) { err(e.message); } show('photo'); }
     else if (act === 'airdrop') { airdrop(); }
     else if (act === 'gfsend') { if (GF) gfSend(); }
     else if (act === 'gfcancel') { gfDone(null); }
@@ -1043,7 +1044,7 @@
     S.phCopies = 1; $('[data-pcpn]').textContent = 1; $('[data-phcopies]').hidden = !!vid;   /* 2026-12-01: példányszám a galériából nyomtatáshoz is */
     if (vid) { vv.src = encodeURI('file://' + file.replace(/\\/g, '/')); vv.play().catch(() => {}); S.photoSrc = ''; }
     else { const src = await call(B.readImage, file); im.src = src; S.photoSrc = src; }
-    S.lastPhoto = photo; $('[data-phdel]').hidden = !B.galDel;
+    S.lastPhoto = photo; $('[data-phdel]').hidden = !B.galDel; $('[data-phemail]').hidden = !canEmail();   /* 12-14: e-mail a Galériából is */
     $('[data-phqrbox]').hidden = true;
     show('photo');
     if (S.cfg.boothKey && qrOn()) showQr($('[data-phqrbox]'), $('[data-phqr]'), S.cfg.event.ev, photo);
