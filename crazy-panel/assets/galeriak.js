@@ -223,7 +223,7 @@
 			'.glr-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}' +
 			'.glr-c{display:flex;flex-direction:column;background:#fff;border:1px solid var(--li);border-radius:14px;overflow:hidden;min-width:0}' +
 			'.glr-th{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;height:120px;background:#F0ECE6;text-decoration:none}' +
-			'.glr-th span{background:#E7E2DA center/cover no-repeat;min-width:0}' +
+			'.glr-th span{background:#E7E2DA center/contain no-repeat;min-width:0}' + /* 12-14: egészben (a 2×6-os csík se nagyítódjon fel) */
 			'.glr-th.n1{grid-template-columns:1fr}.glr-th.n2{grid-template-columns:1fr 1fr}.glr-th.n3{grid-template-columns:repeat(3,1fr)}' +
 			'.glr-th.n0{display:flex;align-items:center;justify-content:center}.glr-th em{font-style:normal;font-size:13px;color:var(--mu)}' +
 			'.glr-b{display:flex;flex-direction:column;gap:6px;padding:12px 14px 14px;min-width:0}' +
