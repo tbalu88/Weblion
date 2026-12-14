@@ -183,12 +183,15 @@ function cp_slot_day($day) {
 		$bp = cp_slot_bp($e['loc'] ?? '');
 		$stage = (string) ($e['stage'] ?? '');
 		$contract = ($e['state'] ?? '') === 'booked' || preg_match('/szerz/iu', $stage);
-		foreach (cp_slot_units($e) as $un) {
+		/* 12-14: telepítő / bontó – dealenként bekapcsolható külön hely (Beosztás → ＋ Telepítő / ＋ Bontó) */
+		$uu = cp_slot_units($e); $tbo = cp_slot_tb_all()[$deal . '|' . $day] ?? array();
+		foreach (array('tel' => 'Telepítő', 'bon' => 'Bontó') as $tk => $tl) { if (!empty($tbo[$tk])) { $uu[] = array($tk, 'tb', 1, 1, $tl, ''); } }
+		foreach ($uu as $un) {
 			list($skey, $k, $mn, $mof) = $un;
 			$need = $k === 'spin' || $bp === false ? 'kezelo' : 'host';
 			$nk = $deal . '|' . $day . '|' . $skey;
 			if (isset($need_o[$nk])) { $need = $need_o[$nk] === 'kezelo' ? 'kezelo' : 'host'; }
-			$slots[] = array('deal' => $deal, 'skey' => $skey, 'kind' => $k, 'lbl' => (string) ($un[4] ?? ''), 'skill' => $k === 'svc' ? (string) ($un[5] ?? '') : cp_slot_skill($k, $k === 'spin' ? ($e['spin'] ?? '') : ($e['selfie'] ?? '')),
+			$slots[] = array('deal' => $deal, 'skey' => $skey, 'kind' => $k, 'lbl' => (string) ($un[4] ?? ''), 'skill' => $k === 'svc' || $k === 'tb' ? (string) ($un[5] ?? '') : cp_slot_skill($k, $k === 'spin' ? ($e['spin'] ?? '') : ($e['selfie'] ?? '')),
 				'need' => $need, 'need_set' => isset($need_o[$nk]) ? 1 : 0, 'cnt' => cp_slot_cnt($deal, $day, $skey), 'bp' => $bp === null ? -1 : ($bp ? 1 : 0),
 				'title' => (string) ($e['title'] ?? ''), 'stage' => $stage, 'booked' => ($e['state'] ?? '') === 'booked' ? 1 : 0,
 				'time' => (string) ($e['time'] ?? '') !== '' && is_array($e['win'] ?? null) && isset($e['win'][1]) ? (string) $e['time'] . '–' . sprintf('%02d:%02d', intdiv((int) $e['win'][1], 60) % 24, (int) $e['win'][1] % 60) : (string) ($e['time'] ?? ''), 'loc' => (string) ($e['loc'] ?? ''), 'svc' => (string) ($k === 'spin' ? ($e['spin'] ?? '') : ($e['selfie'] ?? '')),
@@ -503,6 +506,15 @@ function cp_slot_ajax_act() {
 		if (!$v) { unset($no[$k]); } else { $no[$k] = $v; }
 		update_option('cp_slot_dev', $no, false);
 		$log = 'gép: ' . ($v ? implode(', ', $v) : '–');
+	} elseif ($op === 'tb') {
+		/* 12-14: telepítő / bontó hely be / ki a dealnél */
+		if (!in_array($skey, array('tel', 'bon'), true) || $deal <= 0) { cp_el_err('Hibás kérés.'); }
+		$on = !empty($_POST['on']);
+		if (!$on && $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM $T WHERE deal_id = %d AND day = %s AND skey = %s AND status NOT IN ('declined','dropped')", $deal, $day, $skey))) { cp_el_err('Ehhez a helyhez már van meghívott vagy kiosztott ember – előbb vedd le.'); }
+		$no = cp_slot_tb_all(); $k = $deal . '|' . $day;
+		if ($on) { $no[$k][$skey] = 1; } else { unset($no[$k][$skey]); if (empty($no[$k])) { unset($no[$k]); } }
+		update_option('cp_slot_tb', $no, false);
+		$log = cp_slot_lbl($skey) . ($on ? ' hozzáadva' : ' eltávolítva');
 	} elseif ($op === 'need') {
 		$v = ($_POST['v'] ?? '') === 'kezelo' ? 'kezelo' : (($_POST['v'] ?? '') === 'host' ? 'host' : '');
 		$no = get_option('cp_slot_need', array()); if (!is_array($no)) { $no = array(); }
@@ -737,7 +749,9 @@ add_action('init', function () {
 }, 1);
 
 /* ------------------------------------------------------------ v2.9.117: a beosztás a dealen és a kezelő adatlapján */
+function cp_slot_tb_all() { $o = get_option('cp_slot_tb', array()); return is_array($o) ? $o : array(); }
 function cp_slot_lbl($skey) {
+	if ($skey === 'tel') { return 'Telepítő'; } if ($skey === 'bon') { return 'Bontó'; }
 	if ($skey !== '' && $skey[0] === 'x') { foreach (cp_slot_svc_map() as $x) { if ($x[0] === $skey) { return $x[2]; } } }
 	return $skey !== '' && $skey[0] === 'p' ? '360 Spinner' : 'Szelfigép';
 }

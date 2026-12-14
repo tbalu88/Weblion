@@ -852,7 +852,7 @@
     '.sl-a{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}.sl-a li{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;border-radius:8px;padding:4px 6px;background:#FAF8F5}.sl-a li > span:first-child{min-width:0;overflow-wrap:anywhere}' +
     '.sl-st{font:700 10.5px Inter,sans-serif;font-style:normal;border-radius:999px;padding:1px 7px;background:#EEF0F3;color:#3A3F4B}.sl-a li.acc .sl-st{background:#E3F4E9;color:#17663A}.sl-a li.dec .sl-st{background:#FDECEA;color:#B42318}.sl-a li.fin{background:#E3F4E9}.sl-a li.fin .sl-st{background:#17663A;color:#fff}.sl-a li.dec{opacity:.7}' +
     '.sl-acts{display:inline-flex;gap:4px;flex-shrink:0;align-items:center}.sl-acts button{border:1px solid #E6E2DC;background:#fff;border-radius:6px;font:600 11.5px Inter,sans-serif;padding:2px 7px;cursor:pointer}.sl-acts button.fin{background:#141C33;color:#fff;border-color:#141C33}.sl-acts button.x{border:0;background:none;font-size:16px;color:#6B6F78;padding:0 4px}.sl-acts a{text-decoration:none}' +
-    '.sl-inv{margin-top:8px;border:1.5px dashed #C9C4BB;background:none;border-radius:8px;font:600 12.5px Inter,sans-serif;padding:5px 10px;cursor:pointer;color:#141C33}.sl-wait,.sl-note{font-size:12px;color:#6B6F78;margin:6px 0 0}' +
+    '.sl-inv{margin-top:8px;border:1.5px dashed #C9C4BB;background:none;border-radius:8px;font:600 12.5px Inter,sans-serif;padding:5px 10px;cursor:pointer;color:#141C33}.sl-tbr{display:flex;gap:6px;flex-wrap:wrap;padding:6px 12px 10px}.sl-tbb{border:1.5px dashed #9DB0E6;background:#F4F7FE;border-radius:8px;font:600 12.5px Inter,sans-serif;padding:5px 10px;cursor:pointer;color:#2F5BD8}.sl-tbb.off{border-color:#E6C2BE;background:#FDF3F2;color:#B42318}.sl-wait,.sl-note{font-size:12px;color:#6B6F78;margin:6px 0 0}' +
     '.sl-pick{margin-top:8px;border-top:1px solid #EEE9E2;padding-top:6px}.sl-c{display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13px;cursor:pointer}.sl-c > span{flex:1;min-width:0}.sl-c small{display:block;color:#B42318;font-size:11.5px}.sl-c.bad{opacity:.75}.sl-k{font:700 10.5px Inter,sans-serif;font-style:normal;border-radius:999px;padding:0 6px;background:#EEF0F3}.sl-k.kezelo{background:#141C33;color:#fff}.sl-ph{text-decoration:none}' +
     '.sl-ms{font:600 11px Inter,sans-serif;color:#8A5300;margin-left:4px}.sl-ms.ok{color:#17663A}.sl-ms.no{color:#B42318}.sl-send{margin:8px 0 0 6px;border:1.5px solid #141C33;background:#141C33;color:#fff;border-radius:8px;font:600 12.5px Inter,sans-serif;padding:5px 10px;cursor:pointer}.sl-send.all{margin:0 0 0 auto}' +
     '.sl-pick details summary{font-size:12px;color:#6B6F78;cursor:pointer;margin:4px 0}.sl-pb{display:flex;gap:8px;margin-top:8px}' +
@@ -1143,12 +1143,19 @@
     if (!x.slots.length) { box.innerHTML = head + poolH + '<p class="cpx-muted">Erre a napra nincs rendezvény.</p>'; bind(); return; }
     /* 12-10: Gép – a szolgáltatáshoz kimenő gép(ek); a kiosztott kezelő adatlapján előtölti a „Szolgáltatás” mezőt */
     const devH = (s, i) => {
+      if (s.kind === 'tb') return ''; /* 12-14: telepítő / bontó helyhez nincs gép */
       const cur = s.dev || [], L = x.devs || [];
       if (!L.length) return '';
       if (!x.can_final) return cur.length ? '<p class="sl-dev"><span>Gép:</span> <b>' + esc(cur.join(', ')) + '</b></p>' : '';
       return '<details class="sl-dev sl-devd" data-devd="' + i + '"><summary><span>Gép:</span> <b>' + (cur.length ? esc(cur.join(', ')) : '– válassz gépet –') + '</b></summary><div class="sl-devl">' +
         L.map(d => '<label><input type="checkbox" value="' + esc(d) + '"' + (cur.indexOf(d) >= 0 ? ' checked' : '') + '><span>' + esc(d) + '</span></label>').join('') +
         '<button type="button" class="cpx-btn sm" data-devok="' + i + '">Kész</button></div></details>';
+    };
+    /* 12-14: telepítő / bontó hely a dealnél (az elszámolásban fix 1 óra, nem a deal óraszáma) */
+    const tbBar = s => {
+      const L = [['tel', 'Telepítő'], ['bon', 'Bontó']].map(t => { const sl = x.slots.find(q => q.deal === s.deal && q.skey === t[0]); const busy = sl && sl.asg.some(a => a.st !== 'declined' && a.st !== 'dropped');
+        return !sl ? '<button type="button" class="sl-tbb" data-tb="' + s.deal + '|' + t[0] + '|1">＋ ' + t[1] + '</button>' : busy ? '' : '<button type="button" class="sl-tbb off" data-tb="' + s.deal + '|' + t[0] + '|0" title="A még üres ' + t[1].toLowerCase() + '-hely eltávolítása">− ' + t[1] + '</button>'; }).join('');
+      return L ? '<div class="sl-tbr">' + L + '</div>' : '';
     };
     const slotsH = '<div class="sl-ph2 sl-ph3"><b><i class="sl-n" aria-hidden="true">2</i>Rendezvények<span class="sl-cn">' + new Set(x.slots.map(q => q.deal)).size + ' rendezvény</span></b><small>' + (x.can_final ? 'Válaszd ki, ki menjen – a kör ráérő tagjai vannak elöl.' : 'A rendezvényekhez Ákos rendeli az embereket.') + '</small></div>' + x.slots.map((s, i) => {
       const fins = s.asg.filter(a => a.st === 'final'), nfin = fins.length, cnt = s.cnt || 1, fin = nfin >= cnt;
@@ -1187,7 +1194,7 @@
           (() => { const onSlot = new Set(s.asg.filter(a => a.st !== 'dropped' && a.st !== 'declined').map(a => a.kz)); const L = x.cands.filter(c => !onSlot.has(c.id)); const g = L.filter(c => !fit(s, c).length), bd = L.filter(c => fit(s, c).length);
             const r = c => { const w = fit(s, c); return '<label class="sl-c' + (w.length ? ' bad' : '') + '"><input type="checkbox" value="' + c.id + '"><span><b>' + esc(c.n) + '</b> ' + kindI(c.kind) + (isVan(c.id) ? ' 🚐 furgon' : c.car ? ' 🚗' : '') + (w.length ? '<small>' + esc(w.join(' · ')) + '</small>' : '') + '</span>' + tel(c.ph) + '</label>'; };
             return (g.length ? g.map(r).join('') : '<p class="cpx-muted">Nincs a feltételeknek megfelelő ember.</p>') + (bd.length ? '<details><summary>Nem javasolt (' + bd.length + ')</summary>' + bd.map(r).join('') + '</details>' : ''); })() +
-          '<div class="sl-pb"><button type="button" class="cpx-btn" data-ego="' + i + '"' + (s.can_inv ? '' : ' disabled') + '>Meghívás a rendezvényre</button><button type="button" class="cpx-btn ghost" data-ecancel="' + i + '">Mégse</button></div></div>' : '') + '</div>' + (last ? '</section>' : '');
+          '<div class="sl-pb"><button type="button" class="cpx-btn" data-ego="' + i + '"' + (s.can_inv ? '' : ' disabled') + '>Meghívás a rendezvényre</button><button type="button" class="cpx-btn ghost" data-ecancel="' + i + '">Mégse</button></div></div>' : '') + '</div>' + (!multi || last ? tbBar(s) : '') + (last ? '</section>' : '');
     }).join('');
     box.innerHTML = head + poolH + slotsH;
     bind();
@@ -1202,6 +1209,7 @@
           alert(e.message); if (b) b.disabled = false;
         }
       };
+      box.querySelectorAll('[data-tb]').forEach(b => b.addEventListener('click', () => { const [deal, skey, on] = b.dataset.tb.split('|'); act({ op: 'tb', deal, skey, on }, b); }));
       const S_ = i => x.slots[Number(i)];
       const q = sel => box.querySelector(sel);
       const setOpen = v => { box._open = Object.assign({}, box._open, { pool: v ? 1 : 0 }); slotDraw(box, date, x); };
@@ -2153,22 +2161,30 @@ function elLines(m) {
 		const calH = useCal ? (elHas(cal.h) ? String(cal.h) : (cw && !cw.est ? String(Math.round((cw.e - cw.s) / 30) / 2) : '')) : '';
 		const r0p = (elHas(r0.h) && String(r0.hsm == null ? '' : r0.hsm) === smh) ? String(r0.h) : '';
 		const r0h = useCal && elHas(r0.hc) ? String(r0.hc) : (r0p ? r0p : (calH ? calH : smh));
+		const hasTb = rows.some(r => r.tb); /* 12-14: telepítő / bontó van a dealen → a kezelők minimumdíja nem jár */
+		const TB = Object.assign({ tel: 4500, bon: 4500, bp: 5000, km: 130, sup: 2500 }, ELC.tb || {});
 		rows.forEach((row, idx) => {
 			const kk = row.i === 'r0' ? elR0Kez(d, row, useCal ? cal : null) : { id: row.k || '', unk: '', src: row.ca ? 'naptár' : '' };
 			const kz = kezById(kk.id);
 			const R = Object.assign({}, roleDef(kz ? kz.role : 'kezelo'), kz || {});
-			const h = row.i === 'r0' ? r0h : (elHas(row.h) ? String(row.h) : r0h);
+			const tbT = row.tb === 'tb' ? 2 : row.tb ? 1 : 0;
+			const h = tbT ? String(tbT) : row.i === 'r0' ? r0h : (elHas(row.h) ? String(row.h) : r0h);
 			const hOver = row.i === 'r0' ? (r0h !== smh) : elHas(row.h);
 			const rhx = elHas(row.rhx) ? String(row.rhx) : hx;
 			const hN = elNum(h), hxN = elNum(rhx);
-			const pack = elHas(row.p) ? elNum(row.p) : elNum(R.pack);
+			const pack = tbT ? 0 : elHas(row.p) ? elNum(row.p) : elNum(R.pack);
 			let munka = 0, minA = false;
-			if (hN > 0) {
+			if (tbT) { munka = (row.tb !== 'bon' ? elNum(TB.tel) : 0) + (row.tb !== 'tel' ? elNum(TB.bon) : 0); }
+			else if (hN > 0) {
 				munka = hN * elNum(R.rate) + pack + hxN * elNum(R.hxr);
-				if (elNum(R.min) > 0 && munka < elNum(R.min)) { munka = elNum(R.min); minA = true; }
+				if (!hasTb && elNum(R.min) > 0 && munka < elNum(R.min)) { munka = elNum(R.min); minA = true; }
 			}
 			let kisz = 0, kiszTxt = '', kiszMiss = false, kiszTip = '';
 			if (elHas(row.kx)) { kisz = elNum(row.kx); kiszTxt = 'kézi összeg'; kiszTip = 'Kézzel megadott kiszállási díj (csak ennél a kezelőnél)'; }
+			/* 12-14: telepítő / bontó – Ákos céges autóval megy (nincs kiszállás); Budapest fix, vidéken km × 2 × díj + raktárba jutás; telepítés + bontás: egy kiszállás */
+			else if (tbT && kz && /ákos/i.test(kz.name || '')) { kisz = 0; kiszTxt = 'céges autó'; kiszTip = 'Ákos céges autóval megy – nincs kiszállási díj'; }
+			else if (tbT && geo && geo.b) { kisz = elNum(TB.bp); kiszTxt = geo.manual ? geo.n : 'Budapest'; kiszTip = 'Telepítő / bontó budapesti díja: ' + ft(elNum(TB.bp)); }
+			else if (tbT && geo && geo.km > 0) { kisz = geo.km * 2 * elNum(TB.km) + elNum(TB.sup); kiszTxt = geo.n + ' · ' + geo.km + ' km'; kiszTip = geo.km + ' km × 2 × ' + ft(elNum(TB.km)) + ' + ' + ft(elNum(TB.sup)) + ' raktárba jutás'; }
 			else if (geo && geo.b) { kisz = elNum(R.bp); kiszTxt = geo.manual ? geo.n : 'Budapest'; kiszTip = 'Budapesti fix díj: ' + ft(elNum(R.bp)); }
 			else if (geo && geo.km > 0) { kisz = geo.km * 2 * elNum(R.km) + elNum(R.sup); kiszTxt = geo.n + ' · ' + geo.km + ' km'; kiszTip = geo.km + ' km × 2 × ' + ft(elNum(R.km)) + (elNum(R.sup) ? ' + ' + ft(elNum(R.sup)) + ' raktárba jutási támogatás' : '') + ' = ' + ft(kisz); }
 			else { kiszMiss = true; kiszTxt = !geo ? 'km számolás…' : geo.none ? 'nincs helyszín' : 'nem található – add meg a km-t'; }
@@ -2178,13 +2194,13 @@ function elLines(m) {
 			const miss = [];
 			if (!kk.id && !kk.unk) miss.push('kezelő');
 			if (kk.unk) miss.push('kezelő nincs a listában');
-			if (!hN) miss.push('óraszám');
+			if (!hN && !tbT) miss.push('óraszám');
 			if (kiszMiss && geo && geo.none && !d.manual) miss.push('helyszín');
 			else if (kiszMiss && geo && !geo.none) miss.push('km');
-			if (past && !row.fu) miss.push('kezelői adatok');
+			if (past && !row.fu && !tbT) miss.push('kezelői adatok');
 			const locWarn = !d.manual && !elHas(st.km) && !elHas(row.kx) && !!geo && !!geo.b && d.kd != null && elNum(d.kd) > (elNum(ELC.kdBp) || 10000);
 			if (locWarn) miss.push('helyszín?');
-			out.push({ d, st, row, idx, n: rows.length, kid: kk.id, unk: kk.unk, kz, R, h, hOver, smh, hN, hx: rhx, dhx: hx, hxN, pack, munka, minA, geo, kisz, kiszTxt, kiszMiss, pk, jt, corr, tot, past, miss, paid: !!row.pd, ok: row.ok === '1' || row.ok === 1, kiszTip, locWarn, cal, useCal, calH, kSrc: kk.src || '', win: elWin(d, cal, hN + hxN), locShow: useCal && (cal.loc || cal.hl) ? (cal.loc || cal.hl) : d.loc, days: Math.round((parseYmd(d.date) - parseYmd(tdy)) / 864e5), tar: kz ? kz.name + ' tarifája' : 'Alap kezelői tarifa (nincs kezelő kiválasztva)' });
+			out.push({ tbL: tbT ? (row.tb === 'tel' ? 'Telepítő' : row.tb === 'bon' ? 'Bontó' : 'Telepítő + bontó') : '', d, st, row, idx, n: rows.length, kid: kk.id, unk: kk.unk, kz, R, h, hOver, smh, hN, hx: rhx, dhx: hx, hxN, pack, munka, minA, geo, kisz, kiszTxt, kiszMiss, pk, jt, corr, tot, past, miss, paid: !!row.pd, ok: row.ok === '1' || row.ok === 1, kiszTip, locWarn, cal, useCal, calH, kSrc: kk.src || '', win: elWin(d, cal, hN + hxN), locShow: useCal && (cal.loc || cal.hl) ? (cal.loc || cal.hl) : d.loc, days: Math.round((parseYmd(d.date) - parseYmd(tdy)) / 864e5), tar: kz ? kz.name + ' tarifája' : 'Alap kezelői tarifa (nincs kezelő kiválasztva)' });
 		});
 	});
 	return out;
@@ -2422,7 +2438,7 @@ function elRowHtml(L, g, locked) {
 	// hosszabbítás (dealszintű)
 	const hxSel = (first ? '<select class="tsel hx ' + (L.dhx ? 'set' : '') + '" data-ef="hx" aria-label="Hosszabbítás"' + dis + '>' + (C.hxSm && C.hxInt ? HX8.filter(o => !/\./.test(o[0])) : HX8).map(o => '<option value="' + o[0] + '"' + (String(L.dhx) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' : (elHas(row.rhx) ? '' : '<span class="mu">' + (L.hxN ? '+' + String(L.hx).replace('.', ',') + ' ó' : '') + '</span>')) + (elHas(row.rhx) ? '<small class="mu" title="A kezelő adatlapja szerint">kezelő: ' + (L.hxN ? '+' + String(L.hx).replace('.', ',') + ' ó' : 'nem volt') + '</small>' : '');
 	// képletek a tooltipben, a kezelő saját tarifájával
-	const munkaTip = (L.hN ? (String(L.h).replace('.', ',') + ' ó × ' + ft(elNum(L.R.rate)) + ' + pakolás ' + ft(L.pack) + (L.hxN ? ' + hossz. ' + String(L.hx).replace('.', ',') + ' ó × ' + ft(elNum(L.R.hxr)) : '') + (L.minA ? ' → minimum ' + ft(elNum(L.R.min)) : '')) + ' = ' + ft(L.munka) : 'Hiányzik az óraszám') + '\n' + L.tar;
+	const munkaTip = L.tbL ? L.tbL + ' – fix díj (telepítés ' + ft(elNum((ELC.tb || {}).tel || 4500)) + ', bontás ' + ft(elNum((ELC.tb || {}).bon || 4500)) + '), nem a deal óraszáma szerint' : (L.hN ? (String(L.h).replace('.', ',') + ' ó × ' + ft(elNum(L.R.rate)) + ' + pakolás ' + ft(L.pack) + (L.hxN ? ' + hossz. ' + String(L.hx).replace('.', ',') + ' ó × ' + ft(elNum(L.R.hxr)) : '') + (L.minA ? ' → minimum ' + ft(elNum(L.R.min)) : '')) + ' = ' + ft(L.munka) : 'Hiányzik az óraszám') + '\n' + L.tar;
 	const locTip = L.locWarn ? '⚠ A Salesmate kiszállási díja ' + ft(elNum(d.kd)) + ' – ez vidéki helyszínre utal, de a helyszín mező: „' + (d.loc || '') + '”. Javítsd a „Rendezvény helyszíne” mezőt a Salesmate-ben, vagy add meg a km-t (✎ → Km egy irányba).\n\n' : '';
 	const kiszTip = locTip + (L.kiszMiss ? L.kiszTxt : L.kiszTxt + '\n' + L.kiszTip + '\n' + L.tar + ' (beállítás: Kezelők → ✎)');
 	// adatlap: parkolás/jatt, papír, elégedettség, gép, megjegyzés, korrekció, fotók – egy oszlopban
@@ -2472,7 +2488,7 @@ function elRowHtml(L, g, locked) {
 		'<td data-l="Kezelő">' + kSel + (L.kz ? '<small class="mu">' + esc(ROLE_L[L.kz.role] || '') + (L.kSrc === 'naptár' ? ' · 📅 naptár' : L.kSrc === 'kézi' ? ' · kézi' : '') + '</small>' : '') + soonTxt + busyTxt + unkG + (row.sv ? '<small class="el-sv">' + esc(row.sv) + '</small>' : '') + '</td>' +
 		'<td data-l="Óra">' + hIn + '</td>' +
 		'<td data-l="Hossz.">' + hxSel + '</td>' +
-		'<td class="r el-click el-money" data-l="Munkadíj" title="' + esc(munkaTip) + '">' + (L.hN ? ft(L.munka) : '<span class="bad">óra?</span>') + (L.minA ? '<small class="mu">minimum</small>' : '') + '</td>' +
+		'<td class="r el-click el-money" data-l="Munkadíj" title="' + esc(munkaTip) + '">' + (L.hN ? ft(L.munka) : '<span class="bad">óra?</span>') + (L.minA ? '<small class="mu">minimum</small>' : '') + (L.tbL ? '<small class="mu">' + esc(L.tbL) + '</small>' : '') + '</td>' +
 		'<td class="r el-click el-money" data-l="Kiszállás" title="' + esc(kiszTip) + '">' + (L.kiszMiss ? '<span class="' + (L.geo ? 'bad' : 'mu') + '">' + (L.geo ? 'km?' : '…') + '</span>' : ft(L.kisz)) + '<small class="mu">' + esc(L.kiszTxt.length > 26 ? L.kiszTxt.slice(0, 24) + '…' : L.kiszTxt) + '</small>' + (L.locWarn ? '<small class="el-locw">⚠ helyszín?</small>' : '') + '</td>' +
 		'<td class="el-click el-ad" data-l="Adatlap"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + adat + '</td>' +
 		'<td class="r el-tot el-click el-money" data-l="Összesen" title="' + esc(totTip) + '"><b>' + ft(L.tot) + '</b>' + (L.past ? '' : '<small class="el-est">becsült</small>') + (L.miss.length && L.past ? '<small class="bad">hiányzik: ' + esc(L.miss.join(', ')) + '</small>' : '') + (pdiff ? '<small class="el-pdiff" title="A kifizetés óta megváltozott a számított összeg">kifizetve: ' + ft(elNum(row.pv)) + '</small>' : '') + '</td>' +
@@ -2670,7 +2686,7 @@ function elDetail(L) {
 		'<div class="el-phs"><b>Nyomtatási statisztika</b><div class="el-ths" id="ed-thss">' + thumbs(row.phs, 's') + '</div><label class="cpx-btn ghost sm el-upl">+ Fotó feltöltése<input type="file" id="ed-files" accept="image/*" multiple hidden></label> <small id="ed-upmsgs" class="cpx-muted"></small></div>' +
 		'<div class="el-phs"><b>Parkolás fotó(k)</b><div class="el-ths" id="ed-ths">' + thumbs(row.ph, '') + '</div><label class="cpx-btn ghost sm el-upl">+ Fotó feltöltése<input type="file" id="ed-file" accept="image/*" multiple hidden></label> <small id="ed-upmsg" class="cpx-muted"></small></div>' +
 		'<h4>Számítás</h4><table class="cpx-price">' +
-		'<tr><td>Munkadíj' + (L.hN ? ' (' + String(L.h).replace('.', ',') + ' ó × ' + ft(elNum(R.rate)) + ' + pakolás ' + ft(L.pack) + (L.hxN ? ' + hosszabbítás ' + String(L.hx).replace('.', ',') + ' ó × ' + ft(elNum(R.hxr)) : '') + ')' : '') + (L.minA ? ' – minimum' : '') + '</td><td>' + ft(L.munka) + '</td></tr>' +
+		'<tr><td>Munkadíj' + (L.tbL ? ' (' + esc(L.tbL) + ' – fix díj)' : L.hN ? ' (' + String(L.h).replace('.', ',') + ' ó × ' + ft(elNum(R.rate)) + ' + pakolás ' + ft(L.pack) + (L.hxN ? ' + hosszabbítás ' + String(L.hx).replace('.', ',') + ' ó × ' + ft(elNum(R.hxr)) : '') + ')' : '') + (L.minA ? ' – minimum' : '') + '</td><td>' + ft(L.munka) + '</td></tr>' +
 		'<tr><td>Kiszállás (' + esc(L.kiszTxt) + ')</td><td>' + ft(L.kisz) + '</td></tr>' +
 		'<tr><td>Parkolás + jatt</td><td>' + ft(L.pk + L.jt) + '</td></tr>' +
 		(L.corr ? '<tr><td>Korrekció' + (row.cn ? ' – ' + esc(row.cn) : '') + '</td><td>' + elFt(L.corr) + '</td></tr>' : '') +

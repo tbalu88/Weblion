@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.517');
+define('CP_PANEL_VER', '2.9.518');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -1558,6 +1558,7 @@ function cp_el_defaults() {
 		'f_start' => 'dateTimeCustomField1',
 		'f_kd' => 'intCustomField2',
 		'kd_bp' => 10000,
+		'tb_tel' => 4500, 'tb_bon' => 4500, 'tb_bp' => 5000, 'tb_km' => 130, 'tb_sup' => 2500, /* 12-14: telepítő / bontó díjai */
 		'gk_write' => 1,
 		'h_write' => 1,
 		'skip_stages' => "Érdeklődő / Megrendelő\nAjánlat kiküldve",
@@ -1705,9 +1706,12 @@ function cp_el_slot_sync($deals, &$store) {
 	if (!$byBase) { return; }
 	$ids = implode(',', array_map('intval', array_keys($byBase)));
 	$fin = array();
-	foreach ((array) $wpdb->get_results('SELECT s.deal_id, s.day, k.el_id, k.id kid FROM ' . cp_slot_t() . ' s JOIN ' . cp_kz_t() . " k ON k.id = s.kz_id WHERE s.status = 'final' AND s.deal_id IN ($ids) ORDER BY s.id", ARRAY_A) as $r) {
+	$tbw = array(); /* 12-14: telepítő / bontó: deal|nap => [kezelő-azonosító => 'tel' | 'bon' | 'tb'] */
+	foreach ((array) $wpdb->get_results('SELECT s.deal_id, s.day, s.skey, k.el_id, k.id kid FROM ' . cp_slot_t() . ' s JOIN ' . cp_kz_t() . " k ON k.id = s.kz_id WHERE s.status = 'final' AND s.deal_id IN ($ids) ORDER BY s.id", ARRAY_A) as $r) {
 		$eid = (string) $r['el_id'] !== '' ? (string) $r['el_id'] : 'kz' . (int) $r['kid'];
-		if (cp_el_kez_find($eid)) { $fin[$r['deal_id'] . '|' . $r['day']][] = $eid; }
+		if (!cp_el_kez_find($eid)) { continue; }
+		if ($r['skey'] === 'tel' || $r['skey'] === 'bon') { $g = $r['deal_id'] . '|' . $r['day']; $c = $tbw[$g][$eid] ?? ''; $tbw[$g][$eid] = $c === '' || $c === $r['skey'] ? $r['skey'] : 'tb'; continue; }
+		$fin[$r['deal_id'] . '|' . $r['day']][] = $eid;
 	}
 	foreach ($byBase as $base => $list) {
 		foreach ($list as $d) {
@@ -1716,7 +1720,7 @@ function cp_el_slot_sync($deals, &$store) {
 			$st = isset($store[$id]) ? (array) $store[$id] : array();
 			$rows = isset($st['r']) && is_array($st['r']) ? array_values($st['r']) : array();
 			$has = array(); $r0k = '';
-			foreach ($rows as $rw) { if (!empty($rw['k'])) { $has[(string) $rw['k']] = 1; } if (($rw['i'] ?? '') === 'r0') { $r0k = (string) ($rw['k'] ?? ''); } }
+			foreach ($rows as $rw) { if (!empty($rw['k']) && empty($rw['tb'])) { $has[(string) $rw['k']] = 1; } if (($rw['i'] ?? '') === 'r0') { $r0k = (string) ($rw['k'] ?? ''); } }
 			$gk = isset($d['gk']) ? (string) $d['gk'] : '';
 			$gkK = $gk !== '' ? cp_el_kez_by_label($gk) : null;
 			if ($gkK) { $has[(string) $gkK['id']] = 1; }
@@ -1733,10 +1737,15 @@ function cp_el_slot_sync($deals, &$store) {
 				}
 				$has[$eid] = 1; $ch = true;
 			}
+			/* 12-14: telepítő / bontó sorok – külön sor (tb), a szerepkör frissül, ha közben változott */
+			$tw = $tbw[$base . '|' . $d['date']] ?? array();
+			foreach ($rows as $j => $rw) { if (!empty($rw['tb']) && isset($tw[(string) ($rw['k'] ?? '')])) { $nv = $tw[(string) $rw['k']]; if ($rw['tb'] !== $nv) { $rows[$j]['tb'] = $nv; $ch = true; } unset($tw[(string) $rw['k']]); } }
+			foreach ($tw as $eid => $tv) { if (count($rows) >= 12) { break; } $rows[] = array('i' => 'r' . strtolower(wp_generate_password(6, false, false)), 'x' => 1, 'k' => (string) $eid, 'sl' => 1, 'tb' => $tv); $ch = true; }
+			$twAll = $tbw[$base . '|' . $d['date']] ?? array();
 			/* a beosztásból levett kezelő automatikusan felvett, még üres sora kikerül (a fő sorban csak a kezelő törlődik) */
 			foreach ($rows as $j => $rw) {
-				if (empty($rw['sl']) || in_array((string) ($rw['k'] ?? ''), $want, true)) { continue; }
-				$busy = array_diff(array_keys($rw), array('i', 'x', 'k', 'sl'));
+				if (empty($rw['sl']) || (empty($rw['tb']) ? in_array((string) ($rw['k'] ?? ''), $want, true) : isset($twAll[(string) ($rw['k'] ?? '')]))) { continue; }
+				$busy = array_diff(array_keys($rw), array('i', 'x', 'k', 'sl', 'tb'));
 				if ($busy) { continue; }
 				if (($rw['i'] ?? '') === 'r0') { $rows[$j] = array('i' => 'r0'); } else { unset($rows[$j]); }
 				$ch = true;
@@ -3129,6 +3138,7 @@ function cp_el_cfg() {
 		'gmOpts' => cp_panel_lines($o['gm_opts']),
 		'pumble' => trim((string) $o['pumble_url']) !== '' && !empty($o['pumble_setup']),
 		'kdBp' => (int) $o['kd_bp'],
+		'tb' => array('tel' => (int) $o['tb_tel'], 'bon' => (int) $o['tb_bon'], 'bp' => (int) $o['tb_bp'], 'km' => (int) $o['tb_km'], 'sup' => (int) $o['tb_sup']),
 	);
 }
 
