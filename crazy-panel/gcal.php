@@ -562,6 +562,8 @@ function cp_gcal_snap($e, $why = '') {
 	update_option($k, array_slice($l, 0, 5), false);
 	if (function_exists('cp_gv_add')) { cp_gv_add($e, 'kézi módosítás', 'Google Naptár'); } /* v2.9.384: a felülírás előtti állapot a változatok közé is */
 }
+/* 12-14: PATCH-nél az egész napos ↔ időpontos váltáskor a régi mezőt törölni kell, különben a Google „Invalid start time” hibát ad */
+function cp_gcal_patch_fix($b) { foreach (array('start', 'end') as $k) { if (isset($b[$k]['dateTime'])) { $b[$k]['date'] = null; } elseif (isset($b[$k]['date'])) { $b[$k]['dateTime'] = null; $b[$k]['timeZone'] = null; } } return $b; }
 function cp_gcal_body($p) {
 	$tz = wp_timezone();
 	$b = array('summary' => $p['title'], 'location' => $p['loc'], 'description' => $p['desc']);
@@ -681,7 +683,7 @@ function cp_gcal_pen_sync($dry = false) {
 			$b = cp_gcal_body($p); $b['summary'] = $e['t'];  /* a cím (ceruzás jelöléssel) marad – azt a fenti rész kezeli */
 			$b['description'] = cp_gcal_keep_manual($e['raw'], $p['desc']); /* v2.9.342: a kézzel beírt sorok megmaradnak */
 			/* 12-14: egész napos (kézzel felvett) bejegyzés időpontosra váltásakor (és fordítva) a régi mezőt törölni kell, különben „Invalid start time” */
-			foreach (array('start', 'end') as $k) { if (isset($b[$k]['dateTime'])) { $b[$k]['date'] = null; } elseif (isset($b[$k]['date'])) { $b[$k]['dateTime'] = null; $b[$k]['timeZone'] = null; } }
+			$b = cp_gcal_patch_fix($b);
 			$r = cp_gcal_req('PATCH', '/events/' . rawurlencode($eid), array(), $b);
 			if (is_wp_error($r)) { $out['err'][] = $r->get_error_message(); break; }
 			cp_gcal_wts_set($eid, $r);
