@@ -292,6 +292,7 @@ function cg_page($kind, $ev, $data) {
 		. '.rp{width:100%;cursor:pointer;font:inherit;font-weight:800}.rp[hidden]{display:none}'
 		. '.back{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:8px 14px;border-radius:999px;background:#fff;border:1.5px solid #E7E2DA;color:#1A1F2B;font-weight:700;font-size:15px;text-decoration:none}.back:hover{border-color:#E8894A}'
 		. '.big.zoom{cursor:zoom-in}.lb{position:fixed;inset:0;z-index:99;background:rgba(14,18,32,.92);display:flex;align-items:center;justify-content:center;padding:2vh 2vw;cursor:zoom-out}.lb[hidden]{display:none}.lb img{max-width:96vw;max-height:96vh;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.5);background:#fff}'
+		. '.lbx{position:absolute;top:12px;right:16px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:28px;line-height:1;cursor:pointer}.lbn{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:72px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:44px;line-height:1;cursor:pointer}.lbn.p{left:12px}.lbn.n{right:12px}.lbx:hover,.lbn:hover{background:rgba(255,255,255,.26)}.lb.gl{cursor:default}.lb.gl img{max-height:86vh;cursor:pointer}.lbf{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:16px;color:#E9EAF0;font-size:14px}.lbf a{color:#141C33;background:var(--g);border-radius:999px;padding:7px 18px;font-weight:800;text-decoration:none}@media (max-width:640px){.lbn{width:40px;height:56px;font-size:34px}}'
 		. 'footer{text-align:center;color:#5B6275;font-size:13px;padding:20px}';
 	$refresh = $kind === 'wait' ? '<meta http-equiv="refresh" content="15">' : '';
 	echo '<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">' . $refresh . '<title>EventCrazy fotók</title><style>' . $css . '</style></head><body><header>Event<span>Crazy</span></header><main>';
@@ -317,8 +318,18 @@ function cg_page($kind, $ev, $data) {
 	} elseif ($kind === 'event') {
 		echo '<h1>' . ($title !== '' ? 'Fotók' : 'A rendezvény fotói') . ' <small class="mu">(' . count($data) . ')</small></h1>';
 		echo '<a class="btn ghost" href="' . esc_url(home_url('/galeria/' . $ev . '/zip')) . '" style="margin-bottom:14px">Összes letöltése (ZIP)</a><div class="grid">';
-		foreach ($data as $r) { $vid = preg_match('/\.(mp4|webm)$/', $r->file); echo '<a href="' . esc_url(home_url('/galeria/' . $ev . '/' . $r->photo)) . '" style="background-image:url(' . esc_url($u . $r->photo . '_t.jpg') . ')" aria-label="' . ($vid ? 'Videó' : 'Fotó') . '">' . ($vid ? '<i class="pl">▶</i>' : '') . '</a>'; }
+		foreach ($data as $r) { $vid = preg_match('/\.(mp4|webm)$/', $r->file); echo '<a href="' . esc_url(home_url('/galeria/' . $ev . '/' . $r->photo)) . '"' . ($vid ? '' : ' data-full="' . esc_url($u . $r->file) . '"') . ' style="background-image:url(' . esc_url($u . $r->photo . '_t.jpg') . ')" aria-label="' . ($vid ? 'Videó' : 'Fotó') . '">' . ($vid ? '<i class="pl">▶</i>' : '') . '</a>'; }
 		echo '</div>';
+		/* 12-14: kattintásra nagy nézet léptetéssel (nyilak, ← →, húzás, Esc); a videó a saját oldalán nyílik */
+		echo '<div class="lb gl" id="glb" hidden><button type="button" class="lbx" data-c aria-label="Bezárás">×</button><button type="button" class="lbn p" data-p aria-label="Előző">‹</button><img alt="Fotó"><button type="button" class="lbn n" data-n aria-label="Következő">›</button><div class="lbf"><span data-i></span><a data-dl download>Letöltés</a></div></div>'
+			. '<script>(function(){var A=[].slice.call(document.querySelectorAll(".grid a[data-full]")),b=document.getElementById("glb");if(!A.length||!b)return;var im=b.querySelector("img"),ix=0,dl=b.querySelector("[data-dl]"),ct=b.querySelector("[data-i]");'
+			. 'function go(i){ix=(i+A.length)%A.length;var a=A[ix];im.src=a.getAttribute("data-full");dl.href=a.getAttribute("href")+"?dl=1";ct.textContent=(ix+1)+" / "+A.length;var nx=A[(ix+1)%A.length];(new Image()).src=nx.getAttribute("data-full")}'
+			. 'function cl(){b.hidden=true;document.body.style.overflow=""}'
+			. 'A.forEach(function(a,i){a.addEventListener("click",function(e){if(e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();go(i);b.hidden=false;document.body.style.overflow="hidden"})});'
+			. 'b.querySelector("[data-p]").onclick=function(e){e.stopPropagation();go(ix-1)};b.querySelector("[data-n]").onclick=function(e){e.stopPropagation();go(ix+1)};b.querySelector("[data-c]").onclick=cl;'
+			. 'b.addEventListener("click",function(e){if(e.target===b)cl()});im.addEventListener("click",function(e){e.stopPropagation();go(ix+1)});'
+			. 'document.addEventListener("keydown",function(e){if(b.hidden)return;if(e.key==="Escape")cl();if(e.key==="ArrowRight")go(ix+1);if(e.key==="ArrowLeft")go(ix-1)});'
+			. 'var sx=null;b.addEventListener("touchstart",function(e){sx=e.touches[0].clientX},{passive:true});b.addEventListener("touchend",function(e){if(sx===null)return;var d=e.changedTouches[0].clientX-sx;if(Math.abs(d)>50)go(ix+(d<0?1:-1));sx=null})})();</script>';
 	} else {
 		status_header(404);
 		echo '<h1>Még nincs itt fotó</h1><p class="mu">Ha most fotóztatok, nézz vissza pár perc múlva.</p>';
