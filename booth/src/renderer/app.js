@@ -830,7 +830,7 @@
     else if (act === 'musicclear') { await kvSet('music', null); musicInfo(); $('[data-stmsg]').textContent = 'Zene törölve.'; }
     else if (act === 'defaults') { if (!window.confirm('Visszaállítod a fotózási, nyomtatási és mód-beállításokat az alapértékekre? (A gépkulcs, a PIN, a rendezvény és a kamera marad.)')) return; try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { countdown: 3, shots: 1, copies: 1, autoPrint: false, reviewSec: 25, mirror: true, ui: {} })); await fillForm(); $('[data-stmsg]').textContent = 'Alapértékek visszaállítva.'; } catch (x) { $('[data-stmsg]').textContent = x.message; } }
     else if (act === 'done') { clearTimeout(S.idleT); show('start'); }
-    else if (act === 'close') { show('start'); if (!S.stream) initCam(); if (S.fsWas) { S.fsWas = false; B.fullscreen(true).then(() => setTimeout(fsSync, 300)).catch(() => {}); } }   /* 12-04: a Menü előtti teljes képernyő visszaáll (álló tükrön a tálca ott maradt) */
+    else if (act === 'close') { if (S.cfgDirty) { const sb = $('[data-act=save]'); if (sb) { B.log('kezelő: a nem mentett beállítások mentése (Fotózás indítása)'); sb.click(); } } show('start'); if (!S.stream) initCam(); if (S.fsWas) { S.fsWas = false; B.fullscreen(true).then(() => setTimeout(fsSync, 300)).catch(() => {}); } }   /* 12-04: a Menü előtti teljes képernyő visszaáll (álló tükrön a tálca ott maradt) */
     else if (act === 'quit') { quitAsk(); } /* a panel tudja: szándékos kilépés, nem kiesés */
     else if (act === 'cancel') { cancelRun(); }
     else if (act === 'scsave') { const sc = (await kvGet('screen')) || {}; sc.t1 = $('#sc-t1').value.trim(); sc.t2 = $('#sc-t2').value.trim(); sc.brand = $('#sc-brand').value.trim(); sc.logo = $('#sc-logo').checked; sc.xmas = $('#sc-xmas').checked; sc.color = $('#sc-color').value; await kvSet('screen', sc); await screenForm(); $('[data-stmsg]').textContent = 'Kezdőképernyő mentve.'; }
@@ -870,6 +870,7 @@
     else if (act === 'fsgo') { e.stopPropagation(); await B.fullscreen(true); fsSync(); }
     else if (act === 'menu') { e.stopPropagation(); try { const r = await B.isFullscreen(); S.fsWas = !!(r && r.ok && r.v); } catch (x) { S.fsWas = false; } B.fullscreen(false).then(() => setTimeout(fsSync, 300)).catch(() => {}); openSettings(); } /* a Menü mindig ablakos nézetbe vált (a felhasználó kérése) */ /* 2026-11-27: a sarokgomb a Kezelő menüt nyitja (PIN-nel) */
     else if (act === 'save') {
+      S.cfgDirty = false;
       const f = $('[data-form]'), o = {};
       ['camera', 'dccUrl', 'camId', 'camRes'].forEach(k => { o[k] = f.elements[k].value; });
       o.mirror = f.elements.mirror.checked;
@@ -1849,6 +1850,8 @@
     try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); if (r && 'em' in r) emApply(r.em); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   /* 12-11: percenként; ha a panelen épp nézik a Szelfigépek oldalt (válaszban fast=1), 8 mp-enként – így a távparancs 10 mp alatt átmegy */
+  /* 12-14: a Kezelőben átírt, de nem mentett beállítás a „Fotózás indítása” gombbal is mentődik (eddig elveszett, pl. a visszaszámlálás) */
+  { const fm = $('[data-form]'); if (fm) ['input', 'change'].forEach(t => fm.addEventListener(t, () => { S.cfgDirty = true; })); }
   (function beatLoop() { setTimeout(async () => { try { await beat(); } catch (e) { /* */ } beatLoop(); }, S.beatFast && Date.now() < S.beatFast ? 8000 : 60000); })();
   setTimeout(beat, 6000);
   /* a panelből (deal adatlap → Szelfigép → Beállítások a gépekre) mentett beállítások: csak a kezdőképernyőn, fotózás közben soha */
