@@ -331,11 +331,12 @@
     const vg = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.35)'); g.fillStyle = vg; g.fillRect(0, 0, w, h);
     return loadImg(c.toDataURL('image/jpeg', 0.93));
   }
-  async function countdown(sec, prep) {
+  async function countdown(sec, prep, noFlash) {
     for (let k = sec; k > 0; k--) { $('[data-cd]').textContent = k; if (prep && k === 1) { await wait(650); preShot(); await wait(350); } else await wait(1000); }
     $('[data-cd]').textContent = ''; chk();
-    const f = $('[data-flash]'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    if (!noFlash) flashNow();
   }
+  const flashNow = () => { const f = $('[data-flash]'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); };
   const pose = t => { const p = $('[data-pose]'); if (U().getReady === false) t = ''; p.textContent = t || ''; p.hidden = !t; };
   const cdNext = () => Number(U().cdNext) || Number(S.cfg.countdown) || 3;
   const cdSec = mode => { const b = Number(S.cfg.countdown) || 3; return mode === 'group' ? Math.max(b, Number(U().groupCd) || 6) : mode === 'spin' ? Math.max(b, Number(U().spinCd) || 5) : b; };
@@ -542,8 +543,9 @@
       for (let i = 0; i < take; i++) {
         $('[data-shotno]').textContent = take > 1 ? (i + 1) + ' / ' + take : '';
         pose(i === 0 ? (take > 1 ? 'Készülj: ' + take + ' fotó jön!' : mode === 'group' ? 'Mindenki beférjen a képbe!' : mode === 'glam' ? 'Glam fotó – nézz a kamerába!' : 'Mosolyt!') : POSES[i === take - 1 ? 2 : (i - 1) % 2]);
-        await countdown(i ? cdNext() : cdSec(mode), true); pose('');
-        pool.push(await shoot(mode));
+        /* 12-14: a 3-2-1 után „Mosolyogj!”, amíg a gép exponál (DSLR-en 1–3 mp); a villanás akkor jön, amikor a kép tényleg elkészült */
+        await countdown(i ? cdNext() : cdSec(mode), true, true); pose('Mosolyogj!');
+        pool.push(await shoot(mode)); flashNow(); pose('');
         if (i < take - 1) { await lvAltOn().catch(() => {}); if (!WEB()) { const im2 = $('[data-lvimg]'); await B.liveStop().catch(() => {}); await call(B.liveStart).catch(() => {}); im2.classList.add('lv-wait');   /* 12-03: exponáláskor a kamera leállítja az élőképet, de a program „futónak” hitte → a 2. képnél befagyott; ezért leállít + újraindít */ lvAttach(im2, () => S.scr === 'live'); await lvReady(); im2.classList.remove('lv-wait'); } lvUnfreeze(); }   /* 2026-11-30: a következő képhez újra az élőkép-beállítás */
       }
       await liveOff();
