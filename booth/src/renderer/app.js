@@ -258,14 +258,18 @@
     await lvAltOff();   /* ha egy korábbi (pl. frissítés miatt félbemaradt) élőkép-beállítás maradt a gépen, előbb az álljon vissza */
     try {
       const P = await call(B.camProps) || {}, sv = {}, todo = [];
-      for (const k of LV_KEYS) { const x = P[k] || {}, L = x.list || []; if (!c[k] || !x.cur) continue; const v = lvResolve(k, c[k], L); if (!v || !L.includes(v) || v === x.cur) continue; sv[k] = x.cur; todo.push([k, v]); }
-      if (!todo.length) return;
+      /* 12-14: a fotó értéke a kezelő beállítása (camProps), nem a kamera pillanatnyi állapota – egy elbukott visszaállítás után a kamerán
+         még az élőkép értéke (pl. ISO 100) volt, és a program azt jegyezte meg fotó-értéknek: onnantól minden kép sötét lett */
+      const CP = U().camProps || {};
+      for (const k of LV_KEYS) { const x = P[k] || {}, L = x.list || []; if (!c[k] || !x.cur) continue; const v = lvResolve(k, c[k], L); if (!v || !L.includes(v)) continue; const ph = CP[k] && L.includes(String(CP[k])) ? String(CP[k]) : x.cur; if (v === ph) continue; sv[k] = ph; if (v !== x.cur) todo.push([k, v]); }
+      if (!Object.keys(sv).length) return;
       S.lvSaved = sv; lsSet('cb_lvsaved', sv); S.lvAltOn = true;
       for (const [k, v] of todo) await call(B.camSet, k, v);
     } catch (e) { B.log('élőkép-beállítás: ' + e.message); }
   }
   async function lvAltOff() {
-    const sv = S.lvSaved || lsGet('cb_lvsaved', null); S.lvAltOn = false; if (!sv || !Object.keys(sv).length) return;
+    const sv0 = S.lvSaved || lsGet('cb_lvsaved', null); S.lvAltOn = false; if (!sv0 || !Object.keys(sv0).length) return;
+    const CPx = U().camProps || {}, sv = Object.assign({}, sv0); Object.keys(sv).forEach(k => { if (CPx[k]) sv[k] = String(CPx[k]); });   /* 12-14: a kezelő beállítása az irányadó (a régi, hibásan mentett érték nem) */
     /* 12-14: a visszaállítás elbukhat (a kamera USB-n nem válaszol) – ilyenkor az élőkép ISO-jával (pl. 100) sötét kép készült.
        Kulcsonként legfeljebb 3 próba, utána visszaolvassuk a kamerából, és ha még mindig nem a fotó értéke, újra beállítjuk. */
     const setK = async k => { for (let a = 1; a <= 3; a++) { try { await call(B.camSet, k, sv[k]); return true; } catch (e) { B.log('fotó-beállítás vissza (' + k + ', ' + a + '. próba): ' + e.message); await sleep(300); } } return false; };
@@ -446,7 +450,7 @@
   }
   /* 12-11: a FOTÓ ISO-ja – ha épp az élőkép-beállítás van a gépen (visszaszámlálás, ☀ panel Élőkép fül), a félretett fotóérték számít;
      állításkor azt írjuk át (exponálás előtt az áll vissza), az élőkép-beállításhoz nem nyúlunk. Mentés: U().camProps.iso */
-  function photoIsoCur(P) { return S.lvAltOn && S.lvSaved && S.lvSaved.iso ? String(S.lvSaved.iso) : String((P && P.iso && P.iso.cur) || ''); }
+  function photoIsoCur(P) { const ci = (U().camProps || {}).iso; return S.lvAltOn && (ci || (S.lvSaved && S.lvSaved.iso)) ? String(ci || S.lvSaved.iso) : String((P && P.iso && P.iso.cur) || ''); }
   async function photoIsoSet(v) {
     if (S.lvAltOn && S.lvSaved && S.lvSaved.iso) { S.lvSaved.iso = v; lsSet('cb_lvsaved', S.lvSaved); }
     else await call(B.camSet, 'iso', v);
