@@ -156,6 +156,7 @@ function cp_gv_restore_one($vid, $why) {
 		cp_gv_add($c, 'visszaállítás előtt', cp_gv_who());
 		/* a [Ceruzás] jelölés a mostani állapot szerint marad (azt a deal szakasza vezérli) */
 		$b['summary'] = cp_gcal_pen($c['t']) ? CP_GCAL_PEN . cp_gcal_unpen($v['t']) : cp_gcal_unpen($v['t']);
+		if (function_exists('cp_gcal_patch_fix')) { $b = cp_gcal_patch_fix($b); } /* 12-14: egész napos ↔ időpontos visszaállítás */
 		$r = cp_gcal_req('PATCH', '/events/' . rawurlencode($eid), array(), $b);
 	} else {
 		/* törölt bejegyzés: újra létrehozzuk (új azonosítóval), a panel saját nyilvántartása az újra mutat */
