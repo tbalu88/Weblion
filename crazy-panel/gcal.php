@@ -680,6 +680,8 @@ function cp_gcal_pen_sync($dry = false) {
 			cp_gcal_snap($e, 'deal változott');
 			$b = cp_gcal_body($p); $b['summary'] = $e['t'];  /* a cím (ceruzás jelöléssel) marad – azt a fenti rész kezeli */
 			$b['description'] = cp_gcal_keep_manual($e['raw'], $p['desc']); /* v2.9.342: a kézzel beírt sorok megmaradnak */
+			/* 12-14: egész napos (kézzel felvett) bejegyzés időpontosra váltásakor (és fordítva) a régi mezőt törölni kell, különben „Invalid start time” */
+			foreach (array('start', 'end') as $k) { if (isset($b[$k]['dateTime'])) { $b[$k]['date'] = null; } elseif (isset($b[$k]['date'])) { $b[$k]['dateTime'] = null; $b[$k]['timeZone'] = null; } }
 			$r = cp_gcal_req('PATCH', '/events/' . rawurlencode($eid), array(), $b);
 			if (is_wp_error($r)) { $out['err'][] = $r->get_error_message(); break; }
 			cp_gcal_wts_set($eid, $r);
