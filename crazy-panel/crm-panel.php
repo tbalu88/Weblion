@@ -289,7 +289,7 @@ function cp_crm_ajax_deal() {
 	$x = cp_crm_deal_data(isset($_REQUEST['id']) ? (int) $_REQUEST['id'] : 0);
 	if (!$x) { cp_el_err('Nincs ilyen deal a panel adatai között.', 404); }
 	/* 12-13: a rendezvény galériája (ha a szelfigép már használta) – az Összképben, lezajlott rendezvénynél gomb */
-	if (function_exists('cp_booth_gal_has')) { $gid = (int) ($x['deal']['id'] ?? 0); $gb = function_exists('cp_mday_base') ? (int) cp_mday_base($gid) : $gid; foreach (array_unique(array($gid, $gb)) as $g) { if ($g && cp_booth_gal_has($g)) { $x['gal'] = cp_booth_gal_url($g); break; } } }
+	if (function_exists('cp_booth_gal_has')) { $gid = (int) ($x['deal']['id'] ?? 0); $gb = function_exists('cp_mday_base') ? (int) cp_mday_base($gid) : $gid; foreach (array_unique(array($gid, $gb)) as $g) { if ($g && cp_booth_gal_has($g)) { $x['gal_url'] = cp_booth_gal_url($g); break; } } }
 	wp_send_json_success($x);
 }
 
