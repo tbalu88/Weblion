@@ -266,7 +266,18 @@
   }
   async function lvAltOff() {
     const sv = S.lvSaved || lsGet('cb_lvsaved', null); S.lvAltOn = false; if (!sv || !Object.keys(sv).length) return;
-    try { for (const k of LV_KEYS.slice().reverse()) if (sv[k]) await call(B.camSet, k, sv[k]); } catch (e) { B.log('élőkép-beállítás visszaállítása: ' + e.message); }
+    /* 12-14: a visszaállítás elbukhat (a kamera USB-n nem válaszol) – ilyenkor az élőkép ISO-jával (pl. 100) sötét kép készült.
+       Kulcsonként legfeljebb 3 próba, utána visszaolvassuk a kamerából, és ha még mindig nem a fotó értéke, újra beállítjuk. */
+    const setK = async k => { for (let a = 1; a <= 3; a++) { try { await call(B.camSet, k, sv[k]); return true; } catch (e) { B.log('fotó-beállítás vissza (' + k + ', ' + a + '. próba): ' + e.message); await sleep(300); } } return false; };
+    for (const k of LV_KEYS.slice().reverse()) if (sv[k]) await setK(k);
+    if (B.camProps) {
+      for (let a = 1; a <= 2; a++) {
+        const P = await call(B.camProps).catch(() => null) || {}, bad = LV_KEYS.filter(k => sv[k] && P[k] && P[k].cur && String(P[k].cur) !== String(sv[k]));
+        if (!bad.length) break;
+        B.log('fotó-beállítás ellenőrzés: ' + bad.map(k => k + ' ' + P[k].cur + ' ≠ ' + sv[k]).join(', ') + ' – újra');
+        for (const k of bad) await setK(k);
+      }
+    }
     S.lvSaved = null; lsSet('cb_lvsaved', null);
     await new Promise(r => setTimeout(r, 600));   /* 2026-11-28: a Canon a beállítás után még dolgozik – ne rögtön exponáljunk */
   }
