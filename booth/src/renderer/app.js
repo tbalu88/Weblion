@@ -323,12 +323,14 @@
     if (!S.sbs || S.sbs.list.length < 2) return true;
     const it = await Promise.all(S.sbs.list.map(async n => ({ n, loc: await kvGet(sbKey(n)).catch(() => null) })));
     const box = $('[data-tpls]');
-    box.innerHTML = it.map(x => '<button type="button" class="mt tp' + (x.n === S.sbAct ? ' on' : '') + '" data-tpn="' + x.n + '">' + ((x.loc && x.loc.png) || (x.n === S.sbAct && S.tpl && S.tpl.img) ? '<img alt="" src="' + ((x.loc && x.loc.png) || S.tpl.img.src) + '">' : '<i>alap keret</i>') + '<b>' + x.n + '. keret</b></button>').join('');
-    box.style.setProperty('--n', Math.min(4, it.length));
+    const pc = S.ptc && S.cfg.event && S.ptc.deal === S.cfg.event.deal ? S.ptc : null, pp = n => pc ? (n === 1 ? pc.t && pc.t.png : (pc.more[n - 2] || {}).png) : '';
+    const it2 = it.filter(x => x.n === 1 || (x.loc && x.loc.png) || pp(x.n)); if (it2.length < 2) return true; /* a panelből törölt sablon helye ne maradjon „alap keret” csempeként */
+    box.innerHTML = it2.map(x => { const src = (x.loc && x.loc.png) || pp(x.n) || (x.n === S.sbAct && S.tpl && S.tpl.img ? S.tpl.img.src : ''); return '<button type="button" class="mt tp' + (x.n === S.sbAct ? ' on' : '') + '" data-tpn="' + x.n + '">' + (src ? '<img alt="" src="' + src + '">' : '<i>alap keret</i>') + '<b>' + x.n + '. keret</b></button>'; }).join('');
+    box.style.setProperty('--n', Math.min(4, it2.length));
     show('tpls'); clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (S.scr === 'tpls') show('start'); }, 25000);
     const n = await new Promise(res => { box.onclick = e => { const b = e.target.closest('[data-tpn]'); if (b) res(Number(b.dataset.tpn)); }; });
     box.onclick = null; clearTimeout(S.idleT);
-    if (n !== S.sbAct) { S.sbs.act = n; await kvSet('sbset:' + evKey(), S.sbs); await loadTemplate(); modeInfo(); }
+    if (n !== S.sbAct) { S.sbs.act = n; await kvSet('sbset:' + evKey(), S.sbs); await loadTemplate(true); modeInfo(); }
     return true;
   }
   async function startTap() {
@@ -980,15 +982,30 @@
     throw x0;
   }
   /* 2026-11-27: a sablon betöltésének eredménye a naplóba is (a panel Szelfigépek nézetében látszik) */
-  async function loadTemplate() {
-    await loadTemplate0();
+  async function loadTemplate(quick) {
+    await loadTemplate0(quick);
     try { B.log('sablon: ' + (S.tpl ? S.tplName + ' (' + S.tpl.shots + ' fotó)' : 'nincs – alap keret') + ' · rendezvény: ' + ((S.cfg.event && S.cfg.event.title) || '–')); } catch (e) { /* */ }
   }
-  async function loadTemplate0() {
+  /* 12-15: a panelből több sablon is jöhet (a vendég választ) – a további sablonokat a felület maga tölti le (a régi gépprogram csak az elsőt adja át) */
+  async function tplMore(deal) {
+    const ck = 'tplmore_' + deal, key = String((S.cfg || {}).boothKey || '');
+    if (key && navigator.onLine) {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 90000);
+      try {
+        const r = await fetch('https://eventcrazy.hu/wp-json/crazy/v1/booth/template?only=more&deal=' + encodeURIComponent(deal), { headers: { 'X-Booth-Key': key }, signal: ctl.signal });
+        const j = await r.json();
+        if (r.ok && j && j.ok === true && Array.isArray(j.more)) { await kvSet(ck, j.more).catch(() => {}); return j.more; }
+      } catch (x) { B.log('további sablonok: ' + x.message); } finally { clearTimeout(tm); }
+    }
+    const c = await kvGet(ck).catch(() => null); return Array.isArray(c) ? c : [];
+  }
+  const sbGrow = n => { for (let i = 1; i <= n; i++) if (!S.sbs.list.includes(i)) S.sbs.list.push(i); S.sbs.list.sort((a, b) => a - b); };
+  async function loadTemplate0(quick) {
     S.tpl = null;
     const e = S.cfg.event;
     /* v0.11: a gépen (internet nélkül is) szerkesztett sablon elsőbbséget kap ennél a rendezvénynél */
     await sbSet();
+    if (e && S.ptc && S.ptc.deal === e.deal) sbGrow(1 + S.ptc.more.length);
     const loc = e && e.ev ? await kvGet(sbKey()).catch(() => null) : null;
     if (loc && loc.png) {
       try { const img = await loadImg(loc.png), h = docHoles(img, loc.doc) || BoothCompose.holes(img); if (h.holes.length) { S.tpl = Object.assign({ img, strip: !!(loc.doc && loc.doc.strip) }, h); S.tplName = 'a gépen szerkesztett' + (S.tpl.strip ? ' (2×6" csík)' : ''); return; } } catch (x) { B.log('a gépen mentett sablon nem tölthető be: ' + x.message); }
@@ -1000,7 +1017,10 @@
     const show0 = setTimeout(() => { if (!P) return; P.classList.remove('ok'); P.hidden = false; prog(); tick = setInterval(prog, 500); }, 700);
     const done = (msg) => { clearTimeout(show0); clearInterval(tick); if (!P) return; if (P.hidden && !msg) return; if (!msg) { P.hidden = true; return; } P.classList.add('ok'); PT.textContent = msg; P.hidden = false; clearTimeout(S.tplpT); S.tplpT = setTimeout(() => { P.hidden = true; }, 3500); };
     try {
-      let t; try { t = await call(B.template, e.deal); } catch (x) { t = await tplSlow(e.deal, x); }
+      let t, more;
+      if (quick && S.ptc && S.ptc.deal === e.deal) { t = S.ptc.t; more = S.ptc.more; }
+      else { try { t = await call(B.template, e.deal); } catch (x) { t = await tplSlow(e.deal, x); } more = t ? await tplMore(e.deal) : []; S.ptc = { deal: e.deal, t, more }; sbGrow(1 + more.length); }
+      const sl = S.sbAct || 1; if (t && sl > 1 && more[sl - 2] && more[sl - 2].png) t = Object.assign({}, t, { png: more[sl - 2].png, name: more[sl - 2].name || sl + '. sablon' });
       if (!t) { done(Date.now() - t0 > 700 ? 'Ehhez a rendezvényhez nincs sablon – alap keret' : ''); return; }
       done(Date.now() - t0 > 700 ? 'Sablon betöltve ✓' : '');
       S.tplName = (t.src === 'panel' ? 'panelből mentett' : 'ügyfélportálon mentett') + (t.name ? ': ' + t.name : '') + (t.cached ? ' (offline másolat)' : '');

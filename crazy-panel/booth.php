@@ -59,6 +59,8 @@ add_action('rest_api_init', function () {
 	/* a deal sablonja: a portálon mentett nyomtatható PNG (átlátszó fotóablakokkal), base64 */
 	register_rest_route('crazy/v1', '/booth/template', array('methods' => 'GET', 'permission_callback' => $need, 'callback' => function (WP_REST_Request $r) {
 		$deal = (int) $r->get_param('deal');
+		/* 12-15: további sablonok (a vendég választ) – a felület külön kéri, hogy a régi gépprogramnak ne kelljen változnia */
+		if ($r->get_param('only') === 'more') { $bt = cp_booth_tpl_get($deal); $o = array(); foreach (($bt['more'] ?? array()) as $x) { $f = cp_sb_dir() . '/' . basename((string) ($x['f'] ?? '')); if (is_file($f)) { $o[] = array('name' => (string) $x['name'], 'at' => (int) $x['at'], 'png' => 'data:image/png;base64,' . base64_encode((string) file_get_contents($f))); } } return array('ok' => true, 'more' => $o); }
 		$p = $deal && function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null;
 		$a = $p ? cp_portal_answers($p->id) : array();
 		$t = isset($a['photo_template']) && is_array($a['photo_template']) ? $a['photo_template'] : null;
@@ -91,7 +93,8 @@ function cp_booth_ajax_tpl_info() {
 	$deal = (int) ($_POST['deal'] ?? 0); if (!$deal) { cp_el_err('Hibás kérés.'); }
 	$u = wp_upload_dir(null, false); $toUrl = function ($path) use ($u) { $b = wp_normalize_path($u['basedir']); $p = wp_normalize_path($path); return strpos($p, $b) === 0 ? $u['baseurl'] . substr($p, strlen($b)) : ''; };
 	$bt = cp_booth_tpl_get($deal);
-	if ($bt) { wp_send_json_success(array('url' => $toUrl($bt['path']) . '?v=' . (int) $bt['at'], 'name' => (string) $bt['name'], 'at' => wp_date('Y.m.d. H:i', (int) $bt['at']), 'by' => (string) ($bt['by'] ?? ''), 'src' => 'panel')); }
+	if ($bt) { wp_send_json_success(array('url' => $toUrl($bt['path']) . '?v=' . (int) $bt['at'], 'name' => (string) $bt['name'], 'at' => wp_date('Y.m.d. H:i', (int) $bt['at']), 'by' => (string) ($bt['by'] ?? ''), 'src' => 'panel',
+		'more' => array_map(function ($x) use ($toUrl) { return array('url' => $toUrl(cp_sb_dir() . '/' . basename((string) $x['f'])) . '?v=' . (int) $x['at'], 'name' => (string) $x['name'], 'at' => wp_date('Y.m.d. H:i', (int) $x['at']), 'by' => (string) ($x['by'] ?? '')); }, array_values($bt['more'] ?? array())))); }
 	$p = function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null;
 	$a = $p ? cp_portal_answers($p->id) : array(); $t = isset($a['photo_template']) && is_array($a['photo_template']) ? $a['photo_template'] : null;
 	if ($t && !empty($t['png']) && function_exists('cp_portal_sb_dir') && is_file(cp_portal_sb_dir() . '/' . $t['png'])) { wp_send_json_success(array('url' => $toUrl(cp_portal_sb_dir() . '/' . $t['png']), 'name' => (string) ($t['name'] ?? 'Ügyfélportálon mentett sablon'), 'at' => !empty($t['at']) ? wp_date('Y.m.d. H:i', (int) $t['at']) : '', 'by' => '', 'src' => 'portal')); }
@@ -105,8 +108,15 @@ function cp_booth_ajax_tpl_save() {
 	/* 2026-11-28: törlés a Szelfigép-beállításokból */
 	if (!empty($_POST['del']) && $deal) {
 		$m = get_option('cp_booth_tpl', array()); if (!is_array($m)) { $m = array(); }
-		if (!empty($m[(string) $deal]['f'])) { @unlink(cp_sb_dir() . '/' . basename($m[(string) $deal]['f'])); }
-		unset($m[(string) $deal]); update_option('cp_booth_tpl', $m, false);
+		$k = (string) $deal; $sl = (int) ($_POST['slot'] ?? 0); $mo = isset($m[$k]['more']) && is_array($m[$k]['more']) ? array_values($m[$k]['more']) : array();
+		if ($sl > 0) { /* 12-15: egy további sablon törlése */
+			if (empty($mo[$sl - 1])) { cp_el_err('Nincs ilyen sablon.'); }
+			@unlink(cp_sb_dir() . '/' . basename((string) $mo[$sl - 1]['f'])); array_splice($mo, $sl - 1, 1); $m[$k]['more'] = $mo; $m[$k]['at'] = time();
+		} else {
+			if (!empty($m[$k]['f'])) { @unlink(cp_sb_dir() . '/' . basename($m[$k]['f'])); }
+			if ($mo) { $nx = array_shift($mo); $m[$k] = array('f' => $nx['f'], 'at' => time(), 'name' => (string) $nx['name'], 'by' => (string) ($nx['by'] ?? ''), 'more' => $mo); } else { unset($m[$k]); } /* a következő lép elő */
+		}
+		update_option('cp_booth_tpl', $m, false);
 		if (function_exists('cp_audit_add')) { cp_audit_add('deal', 'booth_tpl', 'Szelfigép-sablon törölve', 'deal:' . $deal, ''); }
 		wp_send_json_success(array('ok' => true));
 	}
@@ -118,8 +128,16 @@ function cp_booth_ajax_tpl_save() {
 	$old = $m[(string) $deal] ?? null;
 	$f = 'booth-' . $deal . '-' . strtolower(wp_generate_password(10, false, false)) . '.png';
 	if (@file_put_contents(cp_sb_dir() . '/' . $f, $bin) === false) { cp_el_err('A sablont nem sikerült menteni.', 500); }
+	$nm = mb_substr(sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? ''))), 0, 80); $by = function_exists('cp_panel_who') ? cp_panel_who() : '';
+	if (!empty($_POST['add'])) { /* 12-15: további sablon (legfeljebb 4 összesen) – a gépen a vendég választ */
+		if (!$old || empty($old['f'])) { @unlink(cp_sb_dir() . '/' . $f); cp_el_err('Előbb az első sablont töltsd fel.'); }
+		$mo = isset($old['more']) && is_array($old['more']) ? array_values($old['more']) : array();
+		if (count($mo) >= 3) { @unlink(cp_sb_dir() . '/' . $f); cp_el_err('Legfeljebb 4 sablon lehet egy rendezvényen.'); }
+		$mo[] = array('f' => $f, 'at' => time(), 'name' => $nm, 'by' => $by); $old['more'] = $mo; $old['at'] = time(); $m[(string) $deal] = $old;
+	} else {
 	if ($old && !empty($old['f'])) { @unlink(cp_sb_dir() . '/' . basename($old['f'])); }
-	$m[(string) $deal] = array('f' => $f, 'at' => time(), 'name' => mb_substr(sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? ''))), 0, 80), 'by' => function_exists('cp_panel_who') ? cp_panel_who() : '');
+	$m[(string) $deal] = array('f' => $f, 'at' => time(), 'name' => $nm, 'by' => $by, 'more' => $old['more'] ?? array());
+	}
 	update_option('cp_booth_tpl', $m, false);
 	if (function_exists('cp_audit_add')) { cp_audit_add('deal', 'booth_tpl', 'Sablon mentve a szelfigéphez', 'deal:' . $deal, $m[(string) $deal]['name']); }
 	wp_send_json_success(array('ok' => true));
@@ -552,7 +570,7 @@ add_action('rest_api_init', function () {
 		}
 		$xr = get_option('cp_booth_xref', null);
 		/* 12-11: a panelben / portálon mentett sablon ideje – ha újabb a gépen szerkesztettnél, a gép átáll rá */
-		$tat = 0; if ($deal) { $bt0 = function_exists('cp_booth_tpl_get') ? cp_booth_tpl_get($deal) : null; if ($bt0) { $tat = (int) $bt0['at']; } $p0 = function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null; $a0 = $p0 ? cp_portal_answers($p0->id) : array(); if (!empty($a0['photo_template']['png'])) { $tat = max($tat, (int) ($a0['photo_template']['at'] ?? 0)); } }
+		$tat = 0; if ($deal) { $bt0 = function_exists('cp_booth_tpl_get') ? cp_booth_tpl_get($deal) : null; if ($bt0) { $tat = (int) $bt0['at']; foreach (($bt0['more'] ?? array()) as $x0) { $tat = max($tat, (int) ($x0['at'] ?? 0)); } } $p0 = function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null; $a0 = $p0 ? cp_portal_answers($p0->id) : array(); if (!empty($a0['photo_template']['png'])) { $tat = max($tat, (int) ($a0['photo_template']['at'] ?? 0)); } }
 		return $cmds + array('em' => $emOut, 'tat' => $tat, 'fast' => get_transient('cp_bdg_hot') ? 1 : 0, 'aip' => $aipOut, 'xref' => is_array($xr) ? array('y' => (int) $xr['y'], 'rg' => (float) $xr['rg'], 'bg' => (float) $xr['bg'], 'at' => (int) $xr['at']) : null, 'ok' => true, 'cfg' => $c ? $c['cfg'] : null, 'at' => $c ? (int) $c['at'] : 0, 'diag' => isset(cp_bdg_req_all()[(string) $d['id']]) ? 1 : 0, 'upd' => function_exists('cp_bdg_upd_beat') && cp_bdg_upd_beat((string) $d['id'], $b['ver'], mb_substr(sanitize_text_field((string) ($j['upd_res'] ?? '')), 0, 160)) ? 1 : 0); /* v2.9.402 */ /* v2.9.388: a panel kérte a naplót */
 	}));
 });
