@@ -1358,6 +1358,7 @@
     UI_NUM.forEach(k => { $('#u-' + k).value = u[k]; });
     UI_CHK.forEach(k => { $('#u-' + k).checked = !!u[k]; });
     UI_SEL.concat(UI_LIM, UI_TXT, UI_PRN).forEach(k => { $('#u-' + k).value = u[k]; });
+    if (!u.limEv || u.limEv !== ((S.cfg.event && S.cfg.event.ev) || '')) { $('#u-limitPhoto').value = 0; $('#u-limitEvent').value = 0; }
     $('[data-prpinfo]').textContent = verGe(S.cfg.version, '0.14.0') ? 'A papírméretet a nyomtató-meghajtóban is állítsd ugyanerre. Próbanyomattal ellenőrizd az illesztést.' : 'A papírméret és az illesztés a program 0.14.0-s változatától működik (most: ' + (S.cfg.version || '?') + ').';
     if (!$('#u-consentText').value) $('#u-consentText').value = CONSENT_DEF;
     document.querySelectorAll('[data-maconly]').forEach(x => { x.hidden = !S.cfg.mac; });
@@ -1393,7 +1394,7 @@
     UI_CHK.forEach(k => { u[k] = $('#u-' + k).checked; });
     UI_SEL.forEach(k => { u[k] = $('#u-' + k).value; });
     UI_TXT.forEach(k => { u[k] = $('#u-' + k).value.trim(); }); if (u.consentText === CONSENT_DEF) u.consentText = '';
-    UI_LIM.forEach(k => { u[k] = Math.max(0, Number($('#u-' + k).value) || 0); });
+    UI_LIM.forEach(k => { u[k] = Math.max(0, Number($('#u-' + k).value) || 0); }); u.limEv = (S.cfg.event && S.cfg.event.ev) || '';
     /* v0.14: papír-illesztés – a nagyítás 90–110 %, az eltolás ±5 mm */
     u.printScale = Math.min(110, Math.max(90, Number($('#u-printScale').value) || 100)); ['printDx', 'printDy'].forEach(k => { u[k] = Math.min(5, Math.max(-5, Number($('#u-' + k).value) || 0)); });
     u.stickerBleed = Math.min(5, u.stickerBleed);
@@ -1552,7 +1553,9 @@
   const counts = () => lsGet('cb_prints', {});
   function allowed(photo, want) {
     const ev = (S.cfg.event && S.cfg.event.ev) || '-', c = counts()[ev] || { total: 0, ph: {} };
-    let n = want; const lp = Number(U().limitPhoto) || 0, le = Number(U().limitEvent) || 0;
+    /* 12-15: a keret csak arra a rendezvényre él, amelyikhez beállították (különben egy régi deal kerete a gépen ragadt) */
+    const on = !!U().limEv && U().limEv === ev;
+    let n = want; const lp = on ? Number(U().limitPhoto) || 0 : 0, le = on ? Number(U().limitEvent) || 0 : 0;
     if (lp && photo) n = Math.min(n, lp - (c.ph[photo] || 0));
     if (le) n = Math.min(n, le - c.total);
     return { n: Math.max(0, n), why: le && c.total >= le ? 'Elértük a rendezvény nyomtatási keretét – a képet QR-ral letöltheted.' : 'Ebből a képből már nem nyomtatható több – QR-ral letöltheted.' };
@@ -1865,7 +1868,7 @@
     const pp = {}; if (!remote() || isStation()) printList().forEach(n => { pp[n || 'alapértelmezett'] = paperLeft(n); });
     dnpPoll().catch(() => {});
     let sys = null; if (B.sysStats) { try { sys = await call(B.sysStats); } catch (e) { sys = null; } }
-    const body = { em_s: S.emShown || '', em_a: S.emAck || '', sys, disk: S.disk || 0, deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
+    const body = { em_s: S.emShown || '', em_a: S.emAck || '', sys, disk: S.disk || 0, deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, lim: (() => { const a = allowed('', 1e6); return a.n < 1e6 ? a.n : null; })(), dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
     try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); if (r && 'em' in r) emApply(r.em); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
@@ -1881,7 +1884,7 @@
     if (S.busy || (S.scr !== 'start' && S.scr !== 'station')) { S.remotePending = r; return; }
     const c = r.cfg, o = {};
     ['shots', 'countdown', 'copies', 'reviewSec', 'autoPrint'].forEach(k => { if (c[k] !== undefined) o[k] = c[k]; });
-    o.ui = Object.assign({}, U(), c.ui || {}, { remoteAt: r.at });
+    o.ui = Object.assign({}, U(), c.ui || {}, { remoteAt: r.at, limEv: (S.cfg.event && S.cfg.event.ev) || '' });
     try {
       S.cfg = Object.assign(S.cfg, await call(B.saveConfig, o));
       if (c.screen) {

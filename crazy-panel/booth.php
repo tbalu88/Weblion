@@ -513,7 +513,7 @@ add_action('rest_api_init', function () {
 		if (isset($j['paper']) && is_array($j['paper'])) { foreach (array_slice($j['paper'], 0, 4, true) as $k => $v) { $paper[mb_substr(sanitize_text_field((string) $k), 0, 60)] = $v === null ? null : max(0, (int) $v); } }
 		$b = array('t' => time(), 'name' => (string) $d['name'], 'deal' => $deal, 'title' => mb_substr(sanitize_text_field((string) ($j['title'] ?? '')), 0, 120),
 			'ver' => mb_substr(sanitize_text_field((string) ($j['ver'] ?? '')), 0, 40), 'scr' => mb_substr(sanitize_key((string) ($j['scr'] ?? '')), 0, 12),
-			'paper' => $paper, 'queue' => max(0, (int) ($j['queue'] ?? 0)), 'guests' => max(0, (int) ($j['guests'] ?? 0)), 'prints' => max(0, (int) ($j['prints'] ?? 0)),
+			'paper' => $paper, 'queue' => max(0, (int) ($j['queue'] ?? 0)), 'guests' => max(0, (int) ($j['guests'] ?? 0)), 'prints' => max(0, (int) ($j['prints'] ?? 0)), 'lim' => isset($j['lim']) ? max(0, (int) $j['lim']) : null, /* 12-15: hátralévő rendezvénykeret (null = nincs keret) */
 			'err' => mb_substr(sanitize_text_field((string) ($j['err'] ?? '')), 0, 160), 'err_at' => max(0, (int) ($j['err_at'] ?? 0)), 'cam' => array_key_exists('cam', $j) && $j['cam'] !== null ? (bool) $j['cam'] : null, 'net' => !empty($j['net']), 'station' => !empty($j['station']),
 			/* 2026-11-28: a panel csempéjéhez – a rendezvény galéria-azonosítója és a gép Áttekintésének aktuális hibái */
 			'ev' => preg_match('/^[a-z0-9]{6,32}$/', (string) ($j['ev'] ?? '')) ? (string) $j['ev'] : '',
