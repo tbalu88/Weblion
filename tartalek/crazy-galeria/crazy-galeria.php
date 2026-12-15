@@ -26,6 +26,9 @@ add_action('init', function () {
 		wp_redirect(CG_PUBLIC . $u, 301); exit;
 	}
 }, 0);
+/* 12-15: többnapos rendezvény – a kép „napja” budapesti idő szerint, hajnali 6-ig az előző naphoz tartozik (éjszakába nyúló buli ne szakadjon ketté) */
+function cg_day($created) { return wp_date('Y-m-d', strtotime($created . ' UTC') - 6 * HOUR_IN_SECONDS); }
+function cg_nap() { $n = (string) ($_GET['nap'] ?? ''); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $n) ? $n : ''; }
 function cg_tok_ok($s) { return is_string($s) && preg_match('/^[a-z0-9]{6,32}$/', $s); }
 /* v0.8.1: ideiglenes fájl – a WP saját tempnam-függvénye csak az admin-oldalon töltődik be, REST- és galéria-kérésben végzetes hiba lenne */
 function cg_tmp($ext) {
@@ -253,14 +256,15 @@ add_action('init', function () {
 	/* összes kép ZIP-ben */
 	if ($ph === 'zip') {
 		if (!cg_unlocked($ev)) { cg_page('pw', $ev, array()); exit; }
-		$rows = $wpdb->get_results($wpdb->prepare('SELECT photo, file FROM ' . cg_t() . ' WHERE ev = %s AND hidden = 0 ORDER BY id', $ev));
+		$rows = $wpdb->get_results($wpdb->prepare('SELECT photo, file, created_at FROM ' . cg_t() . ' WHERE ev = %s AND hidden = 0 ORDER BY id', $ev));
+		if (($nap = cg_nap()) !== '') { $rows = array_values(array_filter($rows, function ($r) use ($nap) { return cg_day($r->created_at) === $nap; })); }
 		if (!$rows || !class_exists('ZipArchive')) { cg_page('empty', $ev, null); exit; }
 		@set_time_limit(120);
 		$tmp = cg_tmp('zip'); $z = new ZipArchive();
 		if ($z->open($tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) { status_header(500); exit; }
 		$i = 0; foreach ($rows as $r) { $f = cg_dir() . '/' . $ev . '/' . $r->file; if (is_file($f)) { $z->addFile($f, sprintf('eventcrazy-%03d.', ++$i) . strtolower(pathinfo($r->file, PATHINFO_EXTENSION))); } }
 		$z->close();
-		header('Content-Type: application/zip'); header('Content-Length: ' . filesize($tmp)); header('Content-Disposition: attachment; filename="eventcrazy-fotok.zip"');
+		header('Content-Type: application/zip'); header('Content-Length: ' . filesize($tmp)); header('Content-Disposition: attachment; filename="eventcrazy-fotok' . (cg_nap() !== '' ? '-' . cg_nap() : '') . '.zip"');
 		readfile($tmp); @unlink($tmp); exit;
 	}
 	if ($ph !== '') {
@@ -293,6 +297,7 @@ function cg_page($kind, $ev, $data) {
 		. '.back{display:inline-flex;align-items:center;gap:6px;margin:0 0 12px;padding:8px 14px;border-radius:999px;background:#fff;border:1.5px solid #E7E2DA;color:#1A1F2B;font-weight:700;font-size:15px;text-decoration:none}.back:hover{border-color:#E8894A}'
 		. '.big.zoom{cursor:zoom-in}.lb{position:fixed;inset:0;z-index:99;background:rgba(14,18,32,.92);display:flex;align-items:center;justify-content:center;padding:2vh 2vw;cursor:zoom-out}.lb[hidden]{display:none}.lb img{max-width:96vw;max-height:96vh;width:auto;height:auto;object-fit:contain;border-radius:6px;box-shadow:0 20px 60px rgba(0,0,0,.5);background:#fff}'
 		. '.lbx{position:absolute;top:12px;right:16px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.14);color:#fff;font-size:28px;line-height:1;cursor:pointer}.lbn{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:72px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:44px;line-height:1;cursor:pointer}.lbn.p{left:12px}.lbn.n{right:12px}.lbx:hover,.lbn:hover{background:rgba(255,255,255,.26)}.lb.gl{cursor:default}.lb.gl img{max-height:86vh;cursor:pointer}.lbf{position:absolute;bottom:12px;left:0;right:0;display:flex;justify-content:center;align-items:center;gap:16px;color:#E9EAF0;font-size:14px}.lbf a{color:#141C33;background:var(--g);border-radius:999px;padding:7px 18px;font-weight:800;text-decoration:none}@media (max-width:640px){.lbn{width:40px;height:56px;font-size:34px}}'
+		. '.days{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0 0 14px}.days a{padding:8px 16px;border-radius:999px;background:#fff;border:1.5px solid #E7E2DA;color:#1A1F2B;font-weight:700;font-size:15px;text-decoration:none}.days a.on{background:var(--n);border-color:var(--n);color:#fff}'
 		. 'footer{text-align:center;color:#5B6275;font-size:13px;padding:20px}';
 	$refresh = $kind === 'wait' ? '<meta http-equiv="refresh" content="15">' : '';
 	echo '<!doctype html><html lang="hu"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">' . $refresh . '<title>EventCrazy fotók</title><style>' . $css . '</style></head><body><header>Event<span>Crazy</span></header><main>';
@@ -316,8 +321,13 @@ function cg_page($kind, $ev, $data) {
 	} elseif ($kind === 'wait') {
 		echo '<h1>A fotód úton van…</h1><p class="mu">A kép feltöltése folyamatban – ez az oldal magától frissül. Ha a helyszínen gyenge a net, pár perc is lehet.</p>';
 	} elseif ($kind === 'event') {
-		echo '<h1>' . ($title !== '' ? 'Fotók' : 'A rendezvény fotói') . ' <small class="mu">(' . count($data) . ')</small></h1>';
-		echo '<a class="btn ghost" href="' . esc_url(home_url('/galeria/' . $ev . '/zip')) . '" style="margin-bottom:14px">Összes letöltése (ZIP)</a><div class="grid">';
+		/* 12-15: több napos rendezvénynél napok szerinti bontás – minden napnak saját linkje (?nap=ÉÉÉÉ-HH-NN) */
+		$days = array(); foreach ($data as $r) { $days[cg_day($r->created_at)] = 1; } ksort($days); $nap = cg_nap(); if (!isset($days[$nap])) { $nap = ''; }
+		if ($nap !== '') { $data = array_values(array_filter($data, function ($r) use ($nap) { return cg_day($r->created_at) === $nap; })); }
+		$hn = function ($d) { $m = array('', 'jan.', 'febr.', 'márc.', 'ápr.', 'máj.', 'jún.', 'júl.', 'aug.', 'szept.', 'okt.', 'nov.', 'dec.'); return $m[(int) substr($d, 5, 2)] . ' ' . (int) substr($d, 8, 2) . '.'; };
+		echo '<h1>' . ($title !== '' ? 'Fotók' : 'A rendezvény fotói') . ($nap !== '' ? ' – ' . esc_html($hn($nap)) : '') . ' <small class="mu">(' . count($data) . ')</small></h1>';
+		if (count($days) > 1) { echo '<nav class="days"><a href="' . esc_url(home_url('/galeria/' . $ev . '/')) . '"' . ($nap === '' ? ' class="on"' : '') . '>Mindegyik nap</a>'; foreach (array_keys($days) as $d) { echo '<a href="' . esc_url(home_url('/galeria/' . $ev . '/?nap=' . $d)) . '"' . ($nap === $d ? ' class="on"' : '') . '>' . esc_html($hn($d)) . '</a>'; } echo '</nav>'; }
+		echo '<a class="btn ghost" href="' . esc_url(home_url('/galeria/' . $ev . '/zip' . ($nap !== '' ? '?nap=' . $nap : ''))) . '" style="margin-bottom:14px">' . ($nap !== '' ? 'A nap összes fotója (ZIP)' : 'Összes letöltése (ZIP)') . '</a><div class="grid">';
 		foreach ($data as $r) { $vid = preg_match('/\.(mp4|webm)$/', $r->file); echo '<a href="' . esc_url(home_url('/galeria/' . $ev . '/' . $r->photo)) . '"' . ($vid ? '' : ' data-full="' . esc_url($u . $r->file) . '"') . ' style="background-image:url(' . esc_url($u . $r->photo . '_t.jpg') . ')" aria-label="' . ($vid ? 'Videó' : 'Fotó') . '">' . ($vid ? '<i class="pl">▶</i>' : '') . '</a>'; }
 		echo '</div>';
 		/* 12-14: a csempe a saját képének arányát veszi fel (a fekvő kép ne vágódjon álló csempébe) */
