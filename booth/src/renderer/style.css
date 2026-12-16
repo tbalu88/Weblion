@@ -84,7 +84,7 @@ button{font:inherit;cursor:pointer}
 .evp-r.off{opacity:.45}.evp-msg{margin:0;min-height:1.2em;color:var(--mu);font-size:14px}
 @media (max-width:900px){.evp-in{flex-direction:column;overflow:auto}.evp-lv{flex:none;width:100%;max-height:40vh}.evp-side{width:auto;overflow:visible}}
 .st-tplprev{display:block;max-height:180px;max-width:100%;border-radius:6px;background:repeating-conic-gradient(#3a3f52 0 25%,#2a2e3d 0 50%) 0 0/16px 16px;margin-bottom:8px}.st-tplprev[hidden]{display:none!important}
-.galbtn{position:absolute;bottom:2vh;left:2vh;z-index:3;display:flex;align-items:center;gap:8px;height:96px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:17px}
+.galbtn{position:absolute;bottom:2vh;left:2vh;z-index:3;display:flex;align-items:center;gap:8px;height:96px;padding:0 18px;border-radius:18px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:17px}
 .qr{display:flex;align-items:center;gap:14px;background:#fff;color:#141C33;border-radius:16px;padding:10px 14px}
 .qr[hidden],.gl-qr[hidden]{display:none!important}   /* a .qr display:flex különben felülírná a hidden-t */
 .qr.err{display:block!important;background:#FBE3E1;color:#8E2A22;font-size:13px;padding:10px 14px}
