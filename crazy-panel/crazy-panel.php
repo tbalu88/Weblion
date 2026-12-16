@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.521');
+define('CP_PANEL_VER', '2.9.522');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -1780,8 +1780,32 @@ function cp_el_st_get($id) {
 	return is_array($v) ? $v : array();
 }
 
+/* 12-16: a kezelői adatlap a KEZELŐHÖZ tartozik, nem a sorhoz. Ha az irodában utólag átírják, ki melyik sorban van
+ * (sorrendcsere), vagy törlik a sort, az adatlap félrekerül ($v['fs'][kezelő]), és visszakerül ahhoz a sorhoz, ahol újra ő szerepel.
+ * 'fk' = kinek az adatlapja van a sorban. */
+function cp_el_form_keys() { return array('pk', 'jt', 'pa', 'pt', 'sa', 'no', 'rhx', 'sv', 'gm', 'gmn', 'ph', 'pha', 'phs', 'fu'); }
+function cp_el_form_follow(&$v) {
+	$FF = array_flip(cp_el_form_keys()); $fs = isset($v['fs']) && is_array($v['fs']) ? $v['fs'] : array();
+	if (empty($v['r']) || !is_array($v['r'])) { $v['r'] = array(); }
+	foreach ($v['r'] as $j => $row) {
+		if (!is_array($row)) { continue; }
+		$d = array_intersect_key($row, $FF); $k = (string) ($row['k'] ?? '');
+		if (!$d) { unset($v['r'][$j]['fk']); continue; }
+		if (!isset($row['fk'])) { if ($k !== '') { $v['r'][$j]['fk'] = $k; } continue; }
+		if ((string) $row['fk'] !== $k) { $fs[(string) $row['fk']] = $d; $v['r'][$j] = array_diff_key($row, $FF); unset($v['r'][$j]['fk']); }
+	}
+	foreach (array(false, true) as $tbOk) { /* először a sima kezelő-sor kapja vissza, utána a telepítő / bontó sor */
+		foreach ($v['r'] as $j => $row) {
+			$k = (string) ($row['k'] ?? '');
+			if ($k === '' || !isset($fs[$k]) || (!empty($row['tb']) && !$tbOk) || array_intersect_key($row, $FF)) { continue; }
+			$v['r'][$j] = $row + $fs[$k]; $v['r'][$j]['fk'] = $k; unset($fs[$k]);
+		}
+	}
+	if ($fs) { $v['fs'] = $fs; } else { unset($v['fs']); }
+}
 function cp_el_st_put($id, $v) {
 	if (!is_array($v)) { $v = array(); }
+	cp_el_form_follow($v);
 	$rows = array();
 	if (!empty($v['r']) && is_array($v['r'])) {
 		foreach ($v['r'] as $row) {
@@ -2405,7 +2429,9 @@ function cp_el_ajax_row() {
 		$n = cp_el_row_idx($st, $i);
 		if ($n < 0) { cp_el_err('Ez a sor már nem létezik.', 409); }
 		if (!empty($st['r'][$n]['pd'])) { cp_el_err('Kifizetett sort nem lehet törölni – előbb vond vissza a kifizetést.'); }
-		cp_el_photos_rm($st['r'][$n]);
+		/* 12-16: kitöltött adatlap nem vész el a sorral – félrekerül a kezelő nevére, és visszajön, ha újra beosztják */
+		$fd = array_intersect_key($st['r'][$n], array_flip(cp_el_form_keys())); $fo = (string) ($st['r'][$n]['fk'] ?? ($st['r'][$n]['k'] ?? ''));
+		if ($fd && $fo !== '') { $st['fs'][$fo] = $fd; } else { cp_el_photos_rm($st['r'][$n]); }
 		cp_el_log($st, 'panel', $i, 'row', 'kezelő-sor', 'törölve');
 		array_splice($st['r'], $n, 1);
 	} else {
