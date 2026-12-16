@@ -247,7 +247,7 @@ function cp_ct_build($st) {
 	$allD = array_map(function ($x) { return $x['d']; }, $days);
 	foreach ($sel as $j => $s) { $dd = array_values(array_intersect($allD, (array) ($s['dd'] ?? array()))); $sel[$j]['dd'] = $dd && count($dd) < count($allD) ? $dd : array(); }
 	$ddAny = (bool) array_filter($sel, function ($s) { return $s['dd']; });
-	$ddTxt = function ($s) use ($allD, $lang) { $n = $s['dd'] ? count($s['dd']) : count($allD); return $n . ($lang === 'en' ? ($n > 1 ? ' days' : ' day') : ' nap') . ($s['dd'] ? ': ' . implode(', ', array_map(function ($d) use ($lang) { return rtrim(cp_ct_date_l($d, $lang), '.'); }, $s['dd'])) : ''); };
+	$ddTxt = function ($s) use ($allD, $lang) { $n = $s['dd'] ? count($s['dd']) : count($allD); return $n . ($lang === 'en' ? ($n > 1 ? ' days' : ' day') : ' nap') . ($s['dd'] ? ': ' . implode(', ', array_map(function ($d) use ($lang) { return $lang === 'en' ? rtrim(cp_ct_date_l($d, $lang), '.') : cp_ct_date_l($d, $lang); }, $s['dd'])) : ''); };
 	$lb($T['svc'], implode(', ', array_map(function ($s) use ($ddAny, $ddTxt) { return $s['line'] . ($ddAny ? ' (' . $ddTxt($s) . ')' : ''); }, $sel)));
 	if ($days) {
 		/* v2.9.71: többnapos rendezvény – a napok felsorolva; a helyszín csak akkor napi, ha valamelyik nap eltér */
@@ -586,7 +586,8 @@ function cp_ct_svc_new($nm) {
 	$S = cp_ct_seed(); $T = $S['services']['crazycatch'] ?? null;
 	if (!$T) { cp_el_err('Nincs minta-modul.'); }
 	foreach ($S['services'] as $x) { if (mb_strtolower((string) $x['name']) === mb_strtolower($nm)) { cp_el_err('Ilyen nevű szolgáltatás már van.'); } }
-	$rep = function ($v) use (&$rep, $nm) { if (is_array($v)) { return array_map($rep, $v); } return is_string($v) ? str_replace(array('CrazyCatch élmény', 'CrazyCatch experience', 'CrazyCatch', 'Catch it'), $nm, $v) : $v; };
+	$az = preg_match('/^[aáeéiíoóöőuúüű]/iu', $nm) ? 'z' : ''; /* magyar névelő: a / az */
+	$rep = function ($v) use (&$rep, $nm, $az) { if (is_array($v)) { return array_map($rep, $v); } return is_string($v) ? str_replace(array('a CrazyCatch élmény', 'A CrazyCatch élmény', 'a CrazyCatch', 'A CrazyCatch', 'CrazyCatch élmény', 'CrazyCatch experience', 'CrazyCatch', 'Catch it'), array('a' . $az . ' ' . $nm, 'A' . $az . ' ' . $nm, 'a' . $az . ' ' . $nm, 'A' . $az . ' ' . $nm, $nm, $nm, $nm, $nm), $v) : $v; };
 	$x = $rep($T); $x['name'] = $nm; $x['line'] = $nm; $x['dev'] = $nm; $x['tdev'] = $nm; $x['hours'] = 3; $x['price'] = 0; $x['review'] = array();
 	$x['en']['name'] = $nm; $x['en']['line'] = $nm; $x['en']['dev'] = $nm; $x['en']['tdev'] = $nm;
 	$k = 'u' . substr(preg_replace('/[^a-z0-9]+/', '', strtolower(remove_accents($nm))), 0, 20); $b = $k; $i = 2; while (isset($S['services'][$k])) { $k = $b . $i++; }
