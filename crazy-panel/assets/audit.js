@@ -318,7 +318,7 @@
 		const by = {}; r.rows.forEach(x => { const k = x.dev || ('anon:' + x.name); (by[k] = by[k] || []).push(x); });
 		const list = r.devs.map(d => Object.assign({}, d, { rows: by[d.id] || [] }));
 		Object.keys(by).filter(k => k.indexOf('anon:') === 0).forEach(k => list.push({ id: k, name: by[k][0].name, anon: 1, rows: by[k], beat: 0, seen: by[k][0].at }));
-		const hour = r.now - 3600, on = d => d.beat && r.now - d.beat < 100, badN = d => d.rows.filter(x => x.at > hour).reduce((n, x) => n + (x.r || []).filter(t => BAD.test(t)).length, 0);
+		const hour = r.now - 3600, on = d => d.beat && r.now - d.beat < 190, /* 12-16: 3 kimaradt jelentésig online (100 mp-nél egy hálózati akadás is offline-nak mutatta) */ badN = d => d.rows.filter(x => x.at > hour).reduce((n, x) => n + (x.r || []).filter(t => BAD.test(t)).length, 0);
 		list.forEach(d => { d.on = on(d); d.bad = badN(d); d.lastAt = Math.max(d.beat || 0, d.seen || 0, d.rows[0] ? d.rows[0].at : 0); });
 		list.sort((a, b) => (b.on - a.on) || (a.on ? String(a.name || '').localeCompare(String(b.name || ''), 'hu', { numeric: true }) : b.lastAt - a.lastAt)); /* 12-11: futó gépek név szerint – ne ugráljanak a csempék frissítéskor */
 		G.r = r; G.list = list.filter(d => !d.anon); list.forEach(d => { d.prs = gProbs(d); });
