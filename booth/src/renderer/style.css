@@ -84,7 +84,7 @@ button{font:inherit;cursor:pointer}
 .evp-r.off{opacity:.45}.evp-msg{margin:0;min-height:1.2em;color:var(--mu);font-size:14px}
 @media (max-width:900px){.evp-in{flex-direction:column;overflow:auto}.evp-lv{flex:none;width:100%;max-height:40vh}.evp-side{width:auto;overflow:visible}}
 .st-tplprev{display:block;max-height:180px;max-width:100%;border-radius:6px;background:repeating-conic-gradient(#3a3f52 0 25%,#2a2e3d 0 50%) 0 0/16px 16px;margin-bottom:8px}.st-tplprev[hidden]{display:none!important}
-.galbtn{position:absolute;bottom:2vh;left:2vh;z-index:3;display:flex;align-items:center;gap:12px;height:96px;padding:0 80px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:17px}
+.galbtn{position:absolute;bottom:2vh;left:2vh;z-index:3;display:flex;align-items:center;gap:8px;height:96px;padding:0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#fff;font-size:17px}
 .qr{display:flex;align-items:center;gap:14px;background:#fff;color:#141C33;border-radius:16px;padding:10px 14px}
 .qr[hidden],.gl-qr[hidden]{display:none!important}   /* a .qr display:flex különben felülírná a hidden-t */
 .qr.err{display:block!important;background:#FBE3E1;color:#8E2A22;font-size:13px;padding:10px 14px}
@@ -499,7 +499,7 @@ body.win .corner{display:none}
   .mode{bottom:calc(max(24px,5vw) + 72px);font-size:3.2vw;text-align:center;padding:0 6vw}
   .galbtn,[data-s=start]>.evbtn{bottom:max(24px,5vw);height:56px;padding:0 24px;font-size:18px;box-sizing:border-box}
   .galbtn{left:max(16px,4vw);right:auto;transform:none}[data-s=start]>.evbtn{left:auto;right:max(16px,4vw)}   /* mint nagy képernyőn: a két alsó sarokban */
-  .galbtn{height:112px;padding:0 96px;gap:12px}.mode{bottom:calc(max(24px,5vw) + 128px)}   /* 12-16: a Galéria gomb 2× akkora */
+  .galbtn{height:112px}.mode{bottom:calc(max(24px,5vw) + 128px)}   /* 12-16: a Galéria gomb 2× akkora */
   .fsbtn,[data-s=start]>.fsq{top:max(16px,4vw)}
   .warn{top:3vw;max-width:92vw}
   .busy{font-size:clamp(20px,4.6vw,40px);gap:5vw}.spin{width:clamp(56px,14vw,120px);height:clamp(56px,14vw,120px);border-width:clamp(6px,1.6vw,12px)}.busybar{width:60vw;height:clamp(6px,1.2vw,10px)}
