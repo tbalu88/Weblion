@@ -1986,8 +1986,13 @@
     busy('Pillanat, rajzolunk… (kb. 20–30 mp)');
     const t0 = Date.now(); clearInterval(S.aiT); S.aiT = setInterval(() => busyBar(Math.min(0.95, 1 - Math.exp(-(Date.now() - t0) / 12000))), 250);
     const ev = S.cfg.event, src = await call(B.newTok, 10), aiId = await call(B.newTok, 10);
-    const w0 = img.naturalWidth, h0 = img.naturalHeight, k = Math.min(1, 1600 / Math.max(w0, h0)), c = document.createElement('canvas');
-    c.width = Math.round(w0 * k); c.height = Math.round(h0 * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    /* 12-16: a fotót már az AI előtt a sablon fotóablakának arányára vágjuk (álló kamera + fekvő ablak esetén eddig a kész rajzból csak a közepe maradt) */
+    let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+    const hole = (U().ai || {}).out !== 'both' && S.tpl && S.tpl.shots === 1 && S.tpl.holes && S.tpl.holes[0];
+    if (hole && hole[2] > 0 && hole[3] > 0) { const r = hole[2] / hole[3]; if (sw / sh > r * 1.02) { const nw = sh * r; sx = (sw - nw) / 2; sw = nw; } else if (sw / sh < r / 1.02) { const nh = sw / r; sy = (sh - nh) * 0.3; sh = nh; } }
+    const w0 = sw, h0 = sh, k = Math.min(1, 1600 / Math.max(w0, h0)), c = document.createElement('canvas');
+    c.width = Math.round(w0 * k); c.height = Math.round(h0 * k); c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    if (sx || sy) img = await loadImg(c.toDataURL('image/jpeg', 0.92));
     const req = { ev: ev.ev, deal: ev.deal || 0, date: ev.date || '', src, photo: aiId, prompt: fillPrompt(st.prompt), jpeg: c.toDataURL('image/jpeg', 0.9) };
     /* 2026-11-27: akadozó helyszíni netnél (fetch failed) még egyszer próbáljuk, mielőtt az eredeti fotó jönne */
     let r; try { r = await call(B.ai, req); } catch (e) { if (!/fetch failed|nem érhető el|ECONN|ETIMEDOUT|socket/i.test(e.message)) throw e; B.log('AI: hálózati hiba, újrapróbálás – ' + e.message); await sleep(2500); r = await call(B.ai, req); }
