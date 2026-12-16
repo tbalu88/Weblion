@@ -9,9 +9,10 @@
 if (!defined('ABSPATH')) { exit; }
 
 /* nyomtatós-e a rendezvény: a deal szolgáltatása / kért szolgáltatásai / géptípusa alapján (VR, rendezvényfotó, spinner-videó, zene stb. nem) */
+function cp_st_print_re() { $o = cp_st_opts(); return isset($o['print_re']) && $o['print_re'] !== '' ? $o['print_re'] : 'fotóautomata|szelfi|selfie|karikatúra|ai fotó|greenbox|tükör|robot|photo ?booth'; }
+function cp_st_is_print_txt($t) { return trim((string) $t) !== '' && (bool) @preg_match('/' . str_replace('/', '\/', cp_st_print_re()) . '/iu', mb_strtolower((string) $t)); }
 function cp_st_is_print($r) {
-	$o = cp_st_opts();
-	$re = isset($o['print_re']) && $o['print_re'] !== '' ? $o['print_re'] : 'fotóautomata|szelfi|selfie|karikatúra|ai fotó|greenbox|tükör|robot|photo ?booth';
+	$re = cp_st_print_re();
 	$txt = mb_strtolower($r['svc'] . ' ' . implode(' ', (array) $r['svcs']));
 	if (in_array($r['kind'], array('selfie', 'both'), true)) { return true; }
 	return trim($txt) !== '' && (bool) @preg_match('/' . str_replace('/', '\/', $re) . '/iu', $txt);
@@ -82,7 +83,8 @@ function cp_st_ops($rows, $f, $t) {
 		}
 		if ($d < $f || $d > $t) { continue; }
 		$title = isset($titles[$bid]) ? (string) $titles[$bid]->title : ('Deal #' . $bid);
-		$svc = isset($by[$bid]) ? ($by[$bid]['svc'] !== '' ? $by[$bid]['svc'] : (!empty($by[$bid]['svcs']) ? $by[$bid]['svcs'][0] : 'nincs megadva')) : 'nincs megadva';
+		/* 12-16: a nyomatok a deal első NYOMTATÓS szolgáltatásához (eddig az elsőhöz – így került nyomat a Karaokéhoz, LED tánctérhez) */
+		$svc = 'nincs megadva'; if (isset($by[$bid])) { foreach (array_merge(array((string) $by[$bid]['svc']), (array) ($by[$bid]['svcs'] ?? array())) as $sx) { foreach (preg_split('/\s*[,|]\s*/u', (string) $sx) as $s1) { if (cp_st_is_print_txt($s1)) { $svc = trim($s1); break 2; } } } }
 		$ev_pa = 0; $ev_has = false; $ev_rated = false;
 		foreach ($st['r'] as $row) {
 			if (!is_array($row)) { continue; }
@@ -96,7 +98,9 @@ function cp_st_ops($rows, $f, $t) {
 				$o['print']['hours'] += isset($row['h']) && $row['h'] !== '' ? (float) $row['h'] : 0;
 				$pt = !empty($row['pt']) ? (string) $row['pt'] : 'nincs megadva';
 				$o['print']['printers'][$pt] = (isset($o['print']['printers'][$pt]) ? $o['print']['printers'][$pt] : 0) + $n;
-				foreach (!empty($row['sv']) ? array_map('trim', explode(',', (string) $row['sv'])) : array() as $dv) { if ($dv !== '') { $o['print']['dev'][$dv] = (isset($o['print']['dev'][$dv]) ? $o['print']['dev'][$dv] : 0) + $n; } }
+				/* 12-16: csak a nyomtatós eszközök, és a sor nyomatszáma köztük oszlik el (eddig minden felsorolt eszköz – a LED tánctér is – a teljes számot kapta) */
+				$dvs = array_values(array_filter(!empty($row['sv']) ? array_map('trim', explode(',', (string) $row['sv'])) : array(), function ($x) { return $x !== '' && (cp_st_is_print_txt($x) || preg_match('/stand|light|mini/iu', $x)); }));
+				foreach ($dvs as $dv) { $o['print']['dev'][$dv] = (isset($o['print']['dev'][$dv]) ? $o['print']['dev'][$dv] : 0) + (int) round($n / count($dvs)); }
 			}
 			if (!empty($row['sa'])) {
 				$sa = (string) $row['sa'];
