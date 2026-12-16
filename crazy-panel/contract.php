@@ -11,7 +11,11 @@
 if (!defined('ABSPATH')) { exit; }
 
 function cp_ct_over() { $o = get_option('cp_ct_over', array()); return is_array($o) ? $o : array(); }
-function cp_ct_seed() { static $S = null; if ($S === null) { $f = __DIR__ . '/contract-seed.php'; $S = is_readable($f) ? ((include $f) ?: array()) : array(); } return $S; }
+function cp_ct_seed() { static $S = null; if ($S === null) { $f = __DIR__ . '/contract-seed.php'; $S = is_readable($f) ? ((include $f) ?: array()) : array();
+	/* 12-16: a panelben felvett új szolgáltatások (Beállítások → Szerződésmodulok → Új szolgáltatás) – úgy viselkednek, mint az alapok */
+	foreach (cp_ct_custom() as $k => $v) { if (is_array($v) && !isset($S['services'][$k])) { $S['services'][$k] = $v; $S['order'][] = $k; } }
+	} return $S; }
+function cp_ct_custom() { $o = get_option('cp_ct_custom', array()); return is_array($o) ? $o : array(); }
 function cp_ct_lib() {
 	static $L = null;
 	if ($L !== null) { return $L; }
@@ -238,8 +242,13 @@ function cp_ct_build($st) {
 	$H(0);
 	$p($multi ? str_replace($T['one'], $T['many'], $G['targy_intro']) : $G['targy_intro']);
 	$lb = function ($l, $v) use (&$out) { $out[] = array('b', $l . $v, mb_strlen($l)); };
-	$lb($T['svc'], implode(', ', array_map(function ($s) { return $s['line']; }, $sel)));
 	$days = isset($st['days']) && is_array($st['days']) && count($st['days']) >= 2 ? $st['days'] : array();
+	/* 12-16: többnapos rendezvénynél szolgáltatásonként eltérő napok ('dd': a kiválasztott napok; üres = mindegyik) */
+	$allD = array_map(function ($x) { return $x['d']; }, $days);
+	foreach ($sel as $j => $s) { $dd = array_values(array_intersect($allD, (array) ($s['dd'] ?? array()))); $sel[$j]['dd'] = $dd && count($dd) < count($allD) ? $dd : array(); }
+	$ddAny = (bool) array_filter($sel, function ($s) { return $s['dd']; });
+	$ddTxt = function ($s) use ($allD, $lang) { $n = $s['dd'] ? count($s['dd']) : count($allD); return $n . ($lang === 'en' ? ($n > 1 ? ' days' : ' day') : ' nap') . ($s['dd'] ? ': ' . implode(', ', array_map(function ($d) use ($lang) { return rtrim(cp_ct_date_l($d, $lang), '.'); }, $s['dd'])) : ''); };
+	$lb($T['svc'], implode(', ', array_map(function ($s) use ($ddAny, $ddTxt) { return $s['line'] . ($ddAny ? ' (' . $ddTxt($s) . ')' : ''); }, $sel)));
 	if ($days) {
 		/* v2.9.71: többnapos rendezvény – a napok felsorolva; a helyszín csak akkor napi, ha valamelyik nap eltér */
 		$gv = trim((string) $st['venue']);
@@ -259,6 +268,7 @@ function cp_ct_build($st) {
 	$p($G['feladat_intro']);
 	foreach ($sel as $s) {
 		if ($multi) { $out[] = array('sub', $s['name']); }
+		if ($ddAny) { $b(($lang === 'en' ? 'Service days: ' : 'Szolgáltatási napok: ') . $ddTxt($s) . ($lang === 'en' ? ' (hours per day)' : ' (az óraszám naponta értendő)') . ';'); }
 		foreach ($s['tasks'] as $t) { $b(str_replace('{H}', (string) (int) $s['hours'], $t)); }
 		if ($s['hatter']) { $b($T['bg'] . (trim((string) $s['bg']) !== '' ? $s['bg'] : '............................................')); }
 	}
@@ -272,10 +282,11 @@ function cp_ct_build($st) {
 	$p($G['parking'] . ' ' . $dev('damage', array_values(array_unique(array_map(function ($s) { return $s['dev']; }, $sel)))));
 	$H(3);
 	$sum = 0; foreach ($sel as $s) { $sum += (float) $s['price']; }
+	$pkg = !empty($st['pkgon']); if ($pkg) { $sum = (float) $st['pkg']; } /* 12-16: csomagár – egy összeg a szolgáltatásonkénti díjak helyett */
 	$words = $lang === 'en' ? cp_ct_words_en($sum) . ' Hungarian forints' . ($vat === 'aam' ? '' : ' plus VAT') : cp_ct_words($sum) . ' forint' . ($vat === 'aam' ? '' : ' + ÁFA');
 	if ($multi) {
 		$p($T['feeN']);
-		$out[] = array('t', array_merge(array($T['svcH']), array_map(function ($s) use ($money) { return array($s['name'], $money($s['price'])); }, $sel), array(array($T['tot'], $money($sum)))), 'gridh');
+		$out[] = array('t', array_merge(array($T['svcH']), array_map(function ($s) use ($money, $pkg, $lang) { return array($s['name'], $pkg ? ($lang === 'en' ? 'included in the package price' : 'a csomagár része') : $money($s['price'])); }, $sel), array(array($pkg ? ($lang === 'en' ? 'Package price' : 'Csomagár') : $T['tot'], $money($sum)))), 'gridh');
 		$p(sprintf($T['feeT'], $money($sum), $words));
 	} else {
 		$p(sprintf($T['fee1'], $money($sum), $words));
@@ -451,12 +462,12 @@ function cp_ct_state_in() {
 		'client' => array('type' => ($c['type'] ?? '') === 'magan' ? 'magan' : 'ceg', 'company' => $s($c['company'] ?? ''), 'seat' => $s($c['seat'] ?? ''), 'reg' => $s($c['reg'] ?? '', 40), 'tax' => $s($c['tax'] ?? '', 40), 'signer' => $s($c['signer'] ?? ''), 'name' => $s($c['name'] ?? ''), 'address' => $s($c['address'] ?? '')),
 		'contact' => array('name' => $s($st['contact']['name'] ?? ''), 'tel' => $s($st['contact']['tel'] ?? '', 40)),
 		'venue' => $s($st['venue'] ?? ''), 'date' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($st['date'] ?? '')) ? $st['date'] : '', 'start' => $s($st['start'] ?? '', 10), 'end' => $s($st['end'] ?? '', 10),
-		'svc' => array(), 'days' => array(), 'travel_city' => $s($st['travel_city'] ?? '', 80), 'travel' => max(0, (float) ($st['travel'] ?? 0)), 'pay' => in_array($st['pay'] ?? '', array('pre', 'post', 'cash'), true) ? $st['pay'] : '', 'post_ok' => !empty($st['post_ok']) ? 1 : 0, /* v2.9.397: EV-nél is engedjük a halasztott fizetést */ /* v2.9.78: üres = a vevő jelöli */
+		'svc' => array(), 'days' => array(), 'travel_city' => $s($st['travel_city'] ?? '', 80), 'travel' => max(0, (float) ($st['travel'] ?? 0)), 'pay' => in_array($st['pay'] ?? '', array('pre', 'post', 'cash'), true) ? $st['pay'] : '', 'post_ok' => !empty($st['post_ok']) ? 1 : 0, 'pkgon' => !empty($st['pkgon']) ? 1 : 0, 'pkg' => max(0, (float) ($st['pkg'] ?? 0)), /* v2.9.397: EV-nél is engedjük a halasztott fizetést */ /* v2.9.78: üres = a vevő jelöli */
 		'cdate' => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($st['cdate'] ?? '')) ? $st['cdate'] : wp_date('Y-m-d'), 'place' => $s($st['place'] ?? 'Budapest', 60) ?: 'Budapest', 'note' => mb_substr(sanitize_textarea_field((string) ($st['note'] ?? '')), 0, 3000));
 	/* v2.9.71: többnapos rendezvény napjai */
 	foreach (array_slice((array) ($st['days'] ?? array()), 0, 62) as $x) { if (is_array($x) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($x['d'] ?? ''))) { $out['days'][] = array('d' => $x['d'], 'start' => $s($x['start'] ?? '', 10), 'end' => $s($x['end'] ?? '', 10), 'venue' => $s($x['venue'] ?? '', 255)); } }
 	usort($out['days'], function ($a, $b) { return strcmp($a['d'], $b['d']); });
-	foreach (array_slice((array) ($st['svc'] ?? array()), 0, 16) as $x) { if (isset($L['services'][$x['k'] ?? ''])) { $out['svc'][] = array('k' => $x['k'], 'hours' => max(1, min(24, (int) ($x['hours'] ?? 3))), 'price' => max(0, (float) ($x['price'] ?? 0)), 'bg' => $s($x['bg'] ?? '', 120)); } }
+	foreach (array_slice((array) ($st['svc'] ?? array()), 0, 16) as $x) { if (isset($L['services'][$x['k'] ?? ''])) { $out['svc'][] = array('k' => $x['k'], 'hours' => max(1, min(24, (int) ($x['hours'] ?? 3))), 'price' => max(0, (float) ($x['price'] ?? 0)), 'bg' => $s($x['bg'] ?? '', 120), 'dd' => array_values(array_filter(array_slice((array) ($x['dd'] ?? array()), 0, 62), function ($d) { return is_string($d) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $d); }))); } }
 	return $out;
 }
 add_action('wp_ajax_nopriv_cp_ct_get', 'cp_ct_ajax_get');
@@ -532,7 +543,8 @@ function cp_ct_ajax_lib_get() {
 	$cur = cp_ct_part_val($L, $part); $base = cp_ct_part_val($S, $part); $ov = cp_ct_over()[$part] ?? array();
 	$fields = array();
 	foreach ($f as $k) { $fields[] = array('k' => $k, 'v' => $cur[$k] ?? '', 'base' => $base[$k] ?? '', 'over' => array_key_exists($k, $ov)); }
-	wp_send_json_success(array('parts' => $parts, 'part' => $part, 'fields' => $fields, 'n_over' => array_sum(array_map('count', cp_ct_over()))));
+	$ck = strpos($part, 'svc') === 0 ? substr($part, strpos($part, ':') + 1) : '';
+	wp_send_json_success(array('parts' => $parts, 'part' => $part, 'fields' => $fields, 'n_over' => array_sum(array_map('count', cp_ct_over())), 'custom' => $ck !== '' && isset(cp_ct_custom()[$ck]) ? $ck : ''));
 }
 add_action('wp_ajax_nopriv_cp_ct_lib_set', 'cp_ct_ajax_lib_set');
 add_action('wp_ajax_cp_ct_lib_set', 'cp_ct_ajax_lib_set');
@@ -559,4 +571,36 @@ function cp_ct_ajax_lib_set() {
 	$O[$part][$fk] = $v;
 	update_option('cp_ct_over', $O, false);
 	wp_send_json_success(array('msg' => 'Mentve – a következő szerződéstől érvényes.' . $warn, 'warn' => $warn !== ''));
+}
+
+/* 12-16: új szolgáltatás a szerződésszerkesztőbe (pl. Ülőfoci, Csocsó) – a CrazyCatch-modul mintájára, a név behelyettesítve; utána minden mezője szerkeszthető */
+add_action('wp_ajax_nopriv_cp_ct_svc_add', 'cp_ct_ajax_svc_add');
+add_action('wp_ajax_cp_ct_svc_add', 'cp_ct_ajax_svc_add');
+function cp_ct_ajax_svc_add() {
+	cp_ct_ed_auth();
+	$nm = trim(mb_substr(sanitize_text_field(wp_unslash((string) ($_POST['name'] ?? ''))), 0, 80));
+	if ($nm === '') { cp_el_err('Add meg a szolgáltatás nevét.'); }
+	wp_send_json_success(cp_ct_svc_new($nm));
+}
+function cp_ct_svc_new($nm) {
+	$S = cp_ct_seed(); $T = $S['services']['crazycatch'] ?? null;
+	if (!$T) { cp_el_err('Nincs minta-modul.'); }
+	foreach ($S['services'] as $x) { if (mb_strtolower((string) $x['name']) === mb_strtolower($nm)) { cp_el_err('Ilyen nevű szolgáltatás már van.'); } }
+	$rep = function ($v) use (&$rep, $nm) { if (is_array($v)) { return array_map($rep, $v); } return is_string($v) ? str_replace(array('CrazyCatch élmény', 'CrazyCatch experience', 'CrazyCatch', 'Catch it'), $nm, $v) : $v; };
+	$x = $rep($T); $x['name'] = $nm; $x['line'] = $nm; $x['dev'] = $nm; $x['tdev'] = $nm; $x['hours'] = 3; $x['price'] = 0; $x['review'] = array();
+	$x['en']['name'] = $nm; $x['en']['line'] = $nm; $x['en']['dev'] = $nm; $x['en']['tdev'] = $nm;
+	$k = 'u' . substr(preg_replace('/[^a-z0-9]+/', '', strtolower(remove_accents($nm))), 0, 20); $b = $k; $i = 2; while (isset($S['services'][$k])) { $k = $b . $i++; }
+	$C = cp_ct_custom(); $C[$k] = $x; update_option('cp_ct_custom', $C, false);
+	if (function_exists('cp_audit_add')) { cp_audit_add('beallitas', 'ct_svc', 'Új szerződés-szolgáltatás', $k, $nm); }
+	return array('k' => $k, 'part' => 'svc:' . $k, 'msg' => '„' . $nm . '” felvéve – most nézd át a szövegét (a CrazyCatch mintájára készült).');
+}
+add_action('wp_ajax_nopriv_cp_ct_svc_del', 'cp_ct_ajax_svc_del');
+add_action('wp_ajax_cp_ct_svc_del', 'cp_ct_ajax_svc_del');
+function cp_ct_ajax_svc_del() {
+	cp_ct_ed_auth();
+	$k = sanitize_key(wp_unslash((string) ($_POST['k'] ?? ''))); $C = cp_ct_custom();
+	if (!isset($C[$k])) { cp_el_err('Csak a panelben felvett szolgáltatás törölhető.'); }
+	unset($C[$k]); update_option('cp_ct_custom', $C, false);
+	$O = cp_ct_over(); unset($O['svc:' . $k], $O['svc_en:' . $k]); update_option('cp_ct_over', $O, false);
+	wp_send_json_success(array('msg' => 'Törölve.'));
 }
