@@ -504,7 +504,7 @@ function cp_booth_dcfg_clean($in) {
 /* AI-stílusok (angol prompt – a modellek így a legpontosabbak). Helyettesítők: {nev} vendég neve, {rendezveny} a rendezvény, {datum} dátum */
 /* 2026-11-27: a felhasználó kérése – az AI-képeken soha ne legyen felirat (cím, név, dátum, logó) */
 function cp_booth_ai_presets() {
-	$keep = ' Keep every person recognizable and keep the same number of people.';
+	$keep = ' Keep every person recognizable. Show exactly the same people as in the photo – the same number of people, nobody added, duplicated or invented; do not add extra characters or figures. Leave out anyone who is only partly visible at the edge of the photo. Fill any extra space with background only.';
 	return array(
 		'karikatura' => array('Karikatúra', 'Convert this photo into a funny street-artist caricature with exaggerated faces: big heads and small bodies, humorous expressions and playful details. Coloured drawing that looks sketched by a street artist on canvas. Clean white or lightly textured paper background, no graffiti – classic caricature art seen in tourist spots and city streets.' . $keep . ' Do not add any text, letters, numbers, titles, names, dates, logos or watermarks anywhere in the image.'),
 		'magazin' => array('Magazinborító', 'Turn this photo into a glossy fashion magazine cover with professional studio lighting, elegant retouching and a stylish layout.' . $keep . ' Do not add any text, letters, numbers, titles, names, dates, logos or watermarks anywhere in the image.'),

@@ -1989,7 +1989,7 @@
     /* 12-16: a fotót már az AI előtt a sablon fotóablakának arányára vágjuk (álló kamera + fekvő ablak esetén eddig a kész rajzból csak a közepe maradt) */
     let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
     const hole = (U().ai || {}).out !== 'both' && S.tpl && S.tpl.shots === 1 && S.tpl.holes && S.tpl.holes[0];
-    if (hole && hole[2] > 0 && hole[3] > 0) { const r = hole[2] / hole[3]; if (sw / sh > r * 1.02) { const nw = sh * r; sx = (sw - nw) / 2; sw = nw; } else if (sw / sh < r / 1.02) { const nh = sw / r; sy = (sh - nh) * 0.3; sh = nh; } }
+    if (hole && hole[2] > 0 && hole[3] > 0 && (hole[2] > hole[3]) !== (sw > sh)) { const r = hole[2] / hole[3]; /* 12-16: csak eltérő tájolásnál (álló fotó, fekvő ablak) – kis aránykülönbségnél a szélesebb vászonra az AI új alakokat rajzolt */ if (sw / sh > r * 1.02) { const nw = sh * r; sx = (sw - nw) / 2; sw = nw; } else if (sw / sh < r / 1.02) { const nh = sw / r; sy = (sh - nh) * 0.3; sh = nh; } }
     const w0 = sw, h0 = sh, k = Math.min(1, 1600 / Math.max(w0, h0)), c = document.createElement('canvas');
     c.width = Math.round(w0 * k); c.height = Math.round(h0 * k); c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
     if (sx || sy) img = await loadImg(c.toDataURL('image/jpeg', 0.92));
