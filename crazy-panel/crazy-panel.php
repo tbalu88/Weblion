@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.523');
+define('CP_PANEL_VER', '2.9.524');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -1867,7 +1867,24 @@ function cp_el_auto_prints($id, $n, $prn = '') {
 	$n = (int) $n; if ($n <= 0) { return; }
 	$st = cp_el_st_get($id); $R = isset($st['r']) && is_array($st['r']) ? array_values($st['r']) : array();
 	if (!$R) { $R = array(array('i' => 'r0')); } /* a kezelő még nem nyitotta meg: az első (alap) sor */
-	if (count($R) !== 1 || !empty($R[0]['ok'])) { return; }
+	/* 12-16: a nyomtató típusa több kezelő-sornál is – ha a rendezvény összes gépe ugyanazt a típust jelenti, minden kezelő-sor megkapja
+	 * (ahol üres, vagy korábban a gép írta be; ellenőrzött és telepítő / bontó sornál nem) */
+	$pt0 = ''; foreach (cp_el_printers() as $x) { if ($prn !== '' && stripos(str_replace(array('-', ' ', '_'), '', $prn), $x) !== false) { $pt0 = $x; break; } }
+	if (count($R) > 1) {
+		if ($pt0 === '') { return; }
+		$px = isset($st['ptx']) && is_array($st['ptx']) ? $st['ptx'] : array(); $ch = !isset($px[$pt0]); $px[$pt0] = 1; $st['ptx'] = $px;
+		if (count($px) === 1) {
+			foreach ($R as $j => $rw) {
+				$c = (string) ($rw['pt'] ?? '');
+				if (!empty($rw['ok']) || !empty($rw['tb']) || $c === $pt0 || ($c !== '' && $c !== (string) ($st['ptu'] ?? ''))) { continue; }
+				cp_el_log($st, 'gép', $rw['i'], 'pt', $c, $pt0); $R[$j]['pt'] = $pt0; $ch = true;
+			}
+			$st['ptu'] = $pt0;
+		}
+		if ($ch) { $st['r'] = $R; cp_el_st_put($id, $st); }
+		return;
+	}
+	if (!empty($R[0]['ok'])) { return; }
 	$cur = isset($R[0]['pa']) && $R[0]['pa'] !== '' ? (int) $R[0]['pa'] : null;
 	$ch = false;
 	if ($cur !== $n && ($cur === null || $cur === (int) ($st['pau'] ?? -1))) {
