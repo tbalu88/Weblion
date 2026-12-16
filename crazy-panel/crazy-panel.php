@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.520');
+define('CP_PANEL_VER', '2.9.521');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -3405,8 +3405,30 @@ function cp_el_form_js() {
         b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (confirm('Törlöd ezt a fotót?')) delPhoto(p.n, cat); });
         a.appendChild(b);
       }
+      a.addEventListener('click', function (e) { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); var L = [].slice.call(box.querySelectorAll('a.cpk-th')); lb(L.map(function (x) { return x.href; }), L.indexOf(a)); });
       box.appendChild(a);
     });
+  }
+  /* 12-16: nagy nézet lapozással (nyilak, ← →, húzás, Esc) – eddig új lapon nyílt egyenként */
+  function lb(U, ix) {
+    if (!U.length) return;
+    var o = document.createElement('div');
+    o.setAttribute('style', 'position:fixed;inset:0;z-index:9999;background:rgba(14,18,32,.94);display:flex;align-items:center;justify-content:center;touch-action:pan-y');
+    var bs = 'position:absolute;border:0;color:#fff;background:rgba(255,255,255,.16);cursor:pointer;font:400 36px/1 system-ui,sans-serif;display:flex;align-items:center;justify-content:center';
+    o.innerHTML = '<img alt="Fotó" style="max-width:94vw;max-height:86vh;object-fit:contain;border-radius:6px">' +
+      '<button type="button" data-x aria-label="Bezárás" style="' + bs + ';top:12px;right:12px;width:48px;height:48px;border-radius:50%">×</button>' +
+      (U.length > 1 ? '<button type="button" data-p aria-label="Előző" style="' + bs + ';left:10px;top:50%;transform:translateY(-50%);width:52px;height:72px;border-radius:12px">‹</button><button type="button" data-n aria-label="Következő" style="' + bs + ';right:10px;top:50%;transform:translateY(-50%);width:52px;height:72px;border-radius:12px">›</button>' : '') +
+      '<span data-c style="position:absolute;bottom:14px;left:50%;transform:translateX(-50%);color:#fff;font:600 15px system-ui,sans-serif;opacity:.85"></span>';
+    var im = o.querySelector('img'), ct = o.querySelector('[data-c]');
+    function go(i) { ix = (i + U.length) % U.length; im.src = U[ix]; ct.textContent = U.length > 1 ? (ix + 1) + ' / ' + U.length : ''; }
+    function cl() { o.remove(); document.removeEventListener('keydown', ke); document.body.style.overflow = ''; }
+    function ke(e) { if (e.key === 'Escape') cl(); else if (e.key === 'ArrowRight') go(ix + 1); else if (e.key === 'ArrowLeft') go(ix - 1); }
+    o.addEventListener('click', function (e) { var t = e.target; if (t.hasAttribute('data-p')) go(ix - 1); else if (t.hasAttribute('data-n') || t === im) go(ix + 1); else cl(); });
+    var sx = null;
+    o.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+    o.addEventListener('touchend', function (e) { if (sx === null) return; var d = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(d) > 50) { e.preventDefault(); go(ix + (d < 0 ? 1 : -1)); } });
+    document.addEventListener('keydown', ke);
+    document.body.style.overflow = 'hidden'; document.body.appendChild(o); go(ix);
   }
   function post(data, file) {
     var fd = new FormData();
