@@ -88,6 +88,9 @@ function cp_ct_guess($d) {
 	if ($has('/rendezvényfot|rendezvenyfot/u')) { $out[] = 'rendezvenyfoto'; }
 	if ($has('/kaszin|casino/u')) { $out[] = 'kaszino'; }
 	if ($has('/smink|makeup|fodrász/u')) { $out[] = 'crazymakeup'; }
+	/* 12-16: a panelben felvett szolgáltatások (pl. Ülőfoci, Csocsó) a nevük alapján (ékezet nélkül is) */
+	$sa = remove_accents($s);
+	foreach (cp_ct_custom() as $k => $v) { $n = mb_strtolower(remove_accents(trim((string) ($v['name'] ?? '')))); if ($n !== '' && mb_strpos($sa, $n) !== false) { $out[] = $k; } }
 	return array_values(array_unique($out));
 }
 /* v2.9.395: a dealen (a kollégák által) kiválasztott fizetési mód: 'pre' | 'post' | 'cash' | '' */
