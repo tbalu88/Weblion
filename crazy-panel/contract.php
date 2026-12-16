@@ -73,6 +73,14 @@ function cp_ct_guess($d) {
 	$s = mb_strtolower(implode(' ', array_map(function ($k) use ($d) { return (string) ($d[$k] ?? ''); }, array('service', 'pkg_v2', 'pkg_fix', 'package', 'services_ec', 'services_cp', 'services_more', 'title'))));
 	if (function_exists('cp_svc_on') && cp_svc_on()) { $s .= ' ' . mb_strtolower(cp_deal_svc_str($d, ' ')); } /* v2.9.218: az egységes lista is (a régiek mellett) */
 	$out = array();
+	/* 12-16: a panelben felvett szolgáltatások (pl. Selfie Tükör, XXL csocsó) a nevük alapján – a hosszabb név előbb, és a talált nevet kivágjuk,
+	 * hogy a „Selfie Tükör” ne hozza a Fotóautomatát, az „XXL csocsó” a sima Csocsót */
+	$cuK = array(); $cu = cp_ct_custom(); $nl = array();
+	foreach ($cu as $k => $v) { foreach (array_merge(array((string) ($v['name'] ?? '')), (array) ($v['alias'] ?? array())) as $n) { $n = mb_strtolower(trim((string) $n)); if ($n !== '') { $nl[] = array($k, $n); } } }
+	usort($nl, function ($a, $b) { return mb_strlen($b[1]) - mb_strlen($a[1]); });
+	foreach ($nl as $x) { $na = remove_accents($x[1]); $re = '/(?<![\p{L}0-9])' . preg_quote($na, '/') . '(?![\p{L}0-9])/u';
+		if (!preg_match($re, remove_accents($s))) { continue; } $cuK[] = $x[0];
+		$s = preg_replace('/(?<![\p{L}0-9])' . preg_quote($x[1], '/') . '(?![\p{L}0-9])/iu', ' ', $s); if (preg_match($re, remove_accents($s))) { $s = preg_replace($re, ' ', remove_accents($s)); } }
 	$has = function ($re) use ($s) { return (bool) preg_match($re, $s); };
 	if ($has('/selfie\s*\+\s*360|szelfi.*360|360.*szelfi/u')) { $out[] = 'selfie_360'; }
 	elseif ($has('/szelfi|selfie|fotóautomat|photo ?box/u')) { $out[] = 'fotoautomata'; }
@@ -88,10 +96,7 @@ function cp_ct_guess($d) {
 	if ($has('/rendezvényfot|rendezvenyfot/u')) { $out[] = 'rendezvenyfoto'; }
 	if ($has('/kaszin|casino/u')) { $out[] = 'kaszino'; }
 	if ($has('/smink|makeup|fodrász/u')) { $out[] = 'crazymakeup'; }
-	/* 12-16: a panelben felvett szolgáltatások (pl. Ülőfoci, Csocsó) a nevük alapján (ékezet nélkül is) */
-	$sa = remove_accents($s);
-	foreach (cp_ct_custom() as $k => $v) { $n = mb_strtolower(remove_accents(trim((string) ($v['name'] ?? '')))); if ($n !== '' && mb_strpos($sa, $n) !== false) { $out[] = $k; } }
-	return array_values(array_unique($out));
+	return array_values(array_unique(array_merge($out, $cuK)));
 }
 /* v2.9.395: a dealen (a kollégák által) kiválasztott fizetési mód: 'pre' | 'post' | 'cash' | '' */
 function cp_ct_pay_code($pm) {
@@ -585,18 +590,30 @@ function cp_ct_ajax_svc_add() {
 	if ($nm === '') { cp_el_err('Add meg a szolgáltatás nevét.'); }
 	wp_send_json_success(cp_ct_svc_new($nm));
 }
-function cp_ct_svc_new($nm) {
-	$S = cp_ct_seed(); $T = $S['services']['crazycatch'] ?? null;
+function cp_ct_svc_new($nm, $from = 'crazycatch', $enm = '', $alias = array()) {
+	/* mintamodulonként: a szövegben a minta nevének mely alakjai cserélődnek az új névre (hu / en), és az eszköz-megnevezés is a név legyen-e */
+	$TK = array(
+		'crazycatch' => array(array('CrazyCatch élmény', 'CrazyCatch', 'Catch it'), array('CrazyCatch experience', 'CrazyCatch', 'Catch it'), true),
+		'fotoautomata' => array(array('Fotóautomata', 'fotóautomata'), array('Photo Booth', 'photo booth'), true),
+		'rendezvenyfoto' => array(array('Rendezvényfotózás', 'Fotós'), array('Event photography'), false),
+		'elozene' => array(array('Élőzene (Crazy Melange duó)', 'Crazy Melange duó zenés aktivitás', 'Crazy Melange duó', 'élőzene'), array('Live music (Crazy Melange duo)', 'Crazy Melange duo musical activity', 'Crazy Melange duo', 'live music'), false),
+	);
+	if (!isset($TK[$from])) { $from = 'crazycatch'; }
+	$S = cp_ct_seed(); $T = $S['services'][$from] ?? null; $enm = $enm !== '' ? $enm : $nm;
 	if (!$T) { cp_el_err('Nincs minta-modul.'); }
 	foreach ($S['services'] as $x) { if (mb_strtolower((string) $x['name']) === mb_strtolower($nm)) { cp_el_err('Ilyen nevű szolgáltatás már van.'); } }
-	$az = preg_match('/^[aáeéiíoóöőuúüű]/iu', $nm) ? 'z' : ''; /* magyar névelő: a / az */
-	$rep = function ($v) use (&$rep, $nm, $az) { if (is_array($v)) { return array_map($rep, $v); } return is_string($v) ? str_replace(array('a CrazyCatch élmény', 'A CrazyCatch élmény', 'a CrazyCatch', 'A CrazyCatch', 'CrazyCatch élmény', 'CrazyCatch experience', 'CrazyCatch', 'Catch it'), array('a' . $az . ' ' . $nm, 'A' . $az . ' ' . $nm, 'a' . $az . ' ' . $nm, 'A' . $az . ' ' . $nm, $nm, $nm, $nm, $nm), $v) : $v; };
-	$x = $rep($T); $x['name'] = $nm; $x['line'] = $nm; $x['dev'] = $nm; $x['tdev'] = $nm; $x['hours'] = 3; $x['price'] = 0; $x['review'] = array();
-	$x['en']['name'] = $nm; $x['en']['line'] = $nm; $x['en']['dev'] = $nm; $x['en']['tdev'] = $nm;
-	$k = 'u' . substr(preg_replace('/[^a-z0-9]+/', '', strtolower(remove_accents($nm))), 0, 20); $b = $k; $i = 2; while (isset($S['services'][$k])) { $k = $b . $i++; }
+	$az = preg_match('/^[aáeéiíoóöőuúüű]|^[FLMNRSXY][A-Z]/u', $nm) || preg_match('/^[aáeéiíoóöőuúüű]/iu', $nm) ? 'z' : ''; /* magyar névelő: a / az (betűszónál is: az XXL, az LED) */
+	$mk = function ($toks, $to, $hu) use ($az) { $f = array(); $t = array(); foreach ($toks as $w) { if ($hu) { $f[] = 'a ' . $w; $t[] = 'a' . $az . ' ' . $to; $f[] = 'A ' . $w; $t[] = 'A' . $az . ' ' . $to; } } foreach ($toks as $w) { $f[] = $w; $t[] = $to; } return array($f, $t); };
+	$walk = function ($v, $ft) use (&$walk) { if (is_array($v)) { return array_map(function ($z) use ($walk, $ft) { return $walk($z, $ft); }, $v); } return is_string($v) ? str_replace($ft[0], $ft[1], $v) : $v; };
+	$en = $T['en'] ?? array(); unset($T['en']);
+	$x = $walk($T, $mk($TK[$from][0], $nm, true)); $x['en'] = $walk($en, $mk($TK[$from][1], $enm, false));
+	$x['name'] = $nm; $x['line'] = $nm; $x['tdev'] = $nm; $x['hours'] = 3; $x['price'] = 0; $x['review'] = array(); $x['tpl'] = $from; $x['alias'] = array_values(array_filter(array_map('strval', (array) $alias)));
+	$x['en']['name'] = $enm; $x['en']['line'] = $enm; $x['en']['tdev'] = $enm;
+	if ($TK[$from][2]) { $x['dev'] = $nm; $x['en']['dev'] = $enm; }
+	$k = 'u' . substr(preg_replace('/[^a-z0-9]+/', '', strtolower(remove_accents($nm))), 0, 20); $b = $k; $i = 2; while (isset($S['services'][$k]) || isset(cp_ct_custom()[$k])) { $k = $b . $i++; }
 	$C = cp_ct_custom(); $C[$k] = $x; update_option('cp_ct_custom', $C, false);
 	if (function_exists('cp_audit_add')) { cp_audit_add('beallitas', 'ct_svc', 'Új szerződés-szolgáltatás', $k, $nm); }
-	return array('k' => $k, 'part' => 'svc:' . $k, 'msg' => '„' . $nm . '” felvéve – most nézd át a szövegét (a CrazyCatch mintájára készült).');
+	return array('k' => $k, 'part' => 'svc:' . $k, 'msg' => '„' . $nm . '” felvéve – most nézd át a szövegét (a(z) ' . $S['services'][$from]['name'] . ' mintájára készült).');
 }
 add_action('wp_ajax_nopriv_cp_ct_svc_del', 'cp_ct_ajax_svc_del');
 add_action('wp_ajax_cp_ct_svc_del', 'cp_ct_ajax_svc_del');
