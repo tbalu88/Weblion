@@ -9,8 +9,8 @@
 if (!defined('ABSPATH')) { exit; }
 define('CP_BOOTH_GAL', 'https://galeria.eventcrazy.hu/galeria/'); /* 2026-11-22: a galéria nyilvános címe (a régi tartalek-címek 301-gyel ide visznek) */
 
-/* 2026-12-17: új gépkulcs = 12 számjegy (a régi cb_… kulcsok továbbra is működnek) */
-function cp_booth_newkey() { $k = ''; for ($i = 0; $i < 12; $i++) { $k .= random_int(0, 9); } return $k; }
+/* 2026-12-17: új kulcs a régi formában; 12 számjegyű kulcsot csak kézzel kapott gép (Selfie - JoyLens) – mindkettő érvényes */
+function cp_booth_newkey() { return 'cb_' . wp_generate_password(40, false, false); }
 function cp_booth_key_ok($k) { return strlen($k) >= 20 || preg_match('/^\d{12}$/', $k); }
 function cp_booth_devs() { $d = get_option('cp_booth_devices', array()); return is_array($d) ? $d : array(); }
 function cp_booth_dev_by_hash($h) {
