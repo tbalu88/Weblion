@@ -86,7 +86,7 @@ function cg_install() {
 /* ---------- gépkulcs: az eventcrazy.hu panel ellenőrzi; a jó kulcsot 24 órára megjegyezzük (panel-kiesés esetére) */
 function cg_device() {
 	$key = isset($_SERVER['HTTP_X_BOOTH_KEY']) ? trim((string) $_SERVER['HTTP_X_BOOTH_KEY']) : '';
-	if (strlen($key) < 20 || strlen($key) > 200) { return null; }
+	if ((strlen($key) < 20 && !preg_match('/^\d{12}$/', $key)) || strlen($key) > 200) { return null; }
 	$h = hash('sha256', $key);
 	$c = get_transient('cg_dev_' . $h);
 	if (is_array($c)) { return $c['name']; }
@@ -522,7 +522,7 @@ function cg_show($ev) {
 define('CG_PANEL_API', 'https://eventcrazy.hu/wp-json/crazy/v1/booth');
 function cg_relay($method, $path, $body = null) {
 	$key = isset($_SERVER['HTTP_X_BOOTH_KEY']) ? trim((string) $_SERVER['HTTP_X_BOOTH_KEY']) : '';
-	if (strlen($key) < 20 || strlen($key) > 200 || !function_exists('curl_init')) { return new WP_REST_Response(array('ok' => false, 'message' => 'Hiányzó vagy hibás gépkulcs.'), 401); }
+	if ((strlen($key) < 20 && !preg_match('/^\d{12}$/', $key)) || strlen($key) > 200 || !function_exists('curl_init')) { return new WP_REST_Response(array('ok' => false, 'message' => 'Hiányzó vagy hibás gépkulcs.'), 401); }
 	$ch = curl_init(CG_PANEL_API . $path);
 	$h = array('X-Booth-Key: ' . $key, 'Accept: application/json');
 	$o = array(CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_SSL_VERIFYPEER => true);

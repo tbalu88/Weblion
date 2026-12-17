@@ -2549,7 +2549,7 @@
       }
       let st = {}; try { const r = await B.cloudStatus(); if (r && r.ok) st = r.v || {}; } catch (e) { st = {}; }
       const body = { inst: diagInst(), reasons, ver: String(c.version || '') + (S.uiVer ? '/' + S.uiVer : ''), os: navigator.userAgent.slice(0, 200), mac: !!c.mac,
-        key: key ? (key.length >= 20 ? 'van' : 'rövid') : 'nincs', cam: c.camera || '', camOk: !S.cfg ? null : WEB() ? !!(S.stream && S.stream.getVideoTracks().some(t => t.readyState === 'live')) : null,
+        key: key ? (key.length >= 12 ? 'van' : 'rövid') : 'nincs', cam: c.camera || '', camOk: !S.cfg ? null : WEB() ? !!(S.stream && S.stream.getVideoTracks().some(t => t.readyState === 'live')) : null,
         net: navigator.onLine, scr: S.scr, event: c.event ? { deal: c.event.deal || 0, title: c.event.title || '', date: c.event.date || '' } : null, queue: st.queued || 0, upErr: st.err || '', log, full: full || !since };
       const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 30000);
       const r = await fetch(DIAG_URL, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, key ? { 'X-Booth-Key': key } : {}), body: JSON.stringify(body), signal: ctl.signal });
