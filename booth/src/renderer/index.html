@@ -265,6 +265,16 @@
               <div class="st-aisel" data-aisel></div>
             </section>
             <section class="st-grp">
+              <h3 class="st-h"><svg><use href="#i-sticker"/></svg>AI matrica</h3>
+              <p class="st-up">A vendég fotójából az AI egy egész matricaívet rajzol (a téma szerinti pózokkal), a gép megkeresi a vágóvonalakat. A mód a „Választható módok” között kapcsolható be; a panelből mentett beállítás felülírja.</p>
+              <div class="st-row"><label>Papír <select id="u-aiStkPaper"><option value="4x7">4×7" – PixCut (nyomtat és vág)</option><option value="4x6">4×6" – sima nyomtató, vágás nélkül</option></select></label><label>Matricák száma <select id="u-aiStkN"><option value="6">6</option><option value="8">8</option><option value="9">9</option><option value="12">12</option></select></label></div>
+              <div class="st-row"><label>Téma <select id="u-aiStkTheme"></select></label></div>
+              <label>A téma leírása vagy kiegészítése (angolul a legpontosabb, pl. „ski trip, snowboard, hot tea”) <textarea id="u-aiStkCustom" rows="3" maxlength="600"></textarea></label>
+              <div class="st-row"><label>Új téma neve <input id="u-stkNm" maxlength="40" placeholder="pl. Síelés"></label></div>
+              <div class="st-b"><button type="button" class="big ghost sm" data-act="stknew">Mentés új témaként</button><button type="button" class="big ghost sm" data-act="stkdel" hidden>Téma törlése</button></div><p class="st-up" data-stkmsg aria-live="polite"></p>
+              <label class="chk"><input id="u-aiStkName" type="checkbox"> Névfelirat a matricaív tetején (a vendég beírja a nevét)</label>
+            </section>
+            <section class="st-grp">
               <h3 class="st-h"><svg><use href="#i-screen"/></svg>Kezdőképernyő</h3>
               <label>Felirat <input id="sc-t1" maxlength="60" placeholder="Érints meg!"></label>
               <label>Alcím <input id="sc-t2" maxlength="80" placeholder="és mosolyogj a kamerába"></label>
@@ -397,16 +407,6 @@
               <div class="st-row"><label>Képek egy íven <select id="u-stickerGrid"><option value="2">2</option><option value="4">4 (2×2)</option><option value="6">6 (2×3)</option><option value="8">8 (2×4)</option><option value="16">16 (4×4)</option></select></label><label>Matricanyomtató <select id="u-stickerPrinter" data-stprn></select></label></div>
               <label>Vágási ráhagyás (mm) – a matricapapír vágásához igazítsd <input id="u-stickerBleed" type="number" min="0" max="5" step="0.5"></label>
               <div class="st-b"><button type="button" class="big ghost sm" data-act="stickertest">Próba-ív nyomtatása</button></div>
-            </section>
-            <section class="st-grp">
-              <h3 class="st-h"><svg><use href="#i-sticker"/></svg>AI matrica</h3>
-              <p class="st-up">A vendég fotójából az AI egy egész matricaívet rajzol (a téma szerinti pózokkal), a gép megkeresi a vágóvonalakat. A mód a „Választható módok” között kapcsolható be; a panelből mentett beállítás felülírja.</p>
-              <div class="st-row"><label>Papír <select id="u-aiStkPaper"><option value="4x7">4×7" – PixCut (nyomtat és vág)</option><option value="4x6">4×6" – sima nyomtató, vágás nélkül</option></select></label><label>Matricák száma <select id="u-aiStkN"><option value="6">6</option><option value="8">8</option><option value="9">9</option><option value="12">12</option></select></label></div>
-              <div class="st-row"><label>Téma <select id="u-aiStkTheme"></select></label></div>
-              <label>A téma leírása vagy kiegészítése (angolul a legpontosabb, pl. „ski trip, snowboard, hot tea”) <textarea id="u-aiStkCustom" rows="3" maxlength="600"></textarea></label>
-              <div class="st-row"><label>Új téma neve <input id="u-stkNm" maxlength="40" placeholder="pl. Síelés"></label></div>
-              <div class="st-b"><button type="button" class="big ghost sm" data-act="stknew">Mentés új témaként</button><button type="button" class="big ghost sm" data-act="stkdel" hidden>Téma törlése</button></div><p class="st-up" data-stkmsg aria-live="polite"></p>
-              <label class="chk"><input id="u-aiStkName" type="checkbox"> Névfelirat a matricaív tetején (a vendég beírja a nevét)</label>
             </section>
             <section class="st-grp">
               <h3 class="st-h"><svg><use href="#i-station"/></svg>Nyomtatóállomás</h3>
