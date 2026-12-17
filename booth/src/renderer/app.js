@@ -306,11 +306,12 @@
     slow: { name: 'Lassított', sub: 'slow motion', clip: true, ico: '<circle cx="24" cy="24" r="17"/><path d="M24 14v10l7 5"/>' },
     spin: { name: '360°', sub: 'forgó platform, lassítva', clip: true, ico: '<ellipse cx="24" cy="36" rx="17" ry="5"/><path d="M24 8v20M17 15l7-7 7 7"/><path d="M38 24a14 14 0 0 1-3 8"/>' },
     ai: { name: 'AI-kép', sub: 'rajzolt, stílusos változat', ico: '<path d="M10 38l4-12 18-18 8 8-18 18z"/><path d="M28 12l8 8"/><path d="M36 30l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/>' },
+    aisticker: { name: 'AI matrica', sub: 'saját matricaív rólad', ico: '<rect x="8" y="5" width="32" height="38" rx="4"/><circle cx="18" cy="16" r="5"/><circle cx="31" cy="16" r="5"/><circle cx="18" cy="32" r="5"/><path d="M27 30l8 8M35 30l-8 8"/>' },
     aidraw: { name: 'AI-rajz', sub: 'élőben megrajzolva', ico: '<path d="M8 40c6-2 10-8 14-8s4 6 9 6 8-6 10-10"/><path d="M30 8l10 10-14 14-8 2 2-8z"/>' },
     guestbook: { name: 'Videóüzenet', sub: 'jókívánság hanggal', clip: true, ico: '<rect x="18" y="6" width="12" height="22" rx="6"/><path d="M11 22c0 7 6 12 13 12s13-5 13-12M24 34v8M17 42h14"/>' }
   };
   const U = () => (S.cfg && S.cfg.ui) || {};
-  const modeList = () => { const m = (U().modes || ['photo']).filter(k => MODES[k] && ((k !== 'ai' && k !== 'aidraw') || aiReady())); return m.length ? m : ['photo']; };
+  const modeList = () => { const m = (U().modes || ['photo']).filter(k => MODES[k] && (k === 'aisticker' ? stkReady() : (k !== 'ai' && k !== 'aidraw') || aiReady())); return m.length ? m : ['photo']; };
   const POSES = ['Mosolyt!', 'Most egy vicceset!', 'És egy utolsót – a legjobbat!', 'Még egyet!'];
   const svgIco = p => '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
   function modesScreen() {
@@ -554,6 +555,7 @@
     if (S.busy) return; S.busy = true; S.shots = []; S.cancel = false; clearTimeout(S.idleT);
     mode = MODES[mode] ? mode : modeList()[0]; S.mode = mode;
     if (mode === 'ai' || mode === 'aidraw') { S.busy = false; return runAi(mode === 'aidraw'); }
+    if (mode === 'aisticker') { S.busy = false; return runAiSticker(); }
     if (MODES[mode].clip) { S.busy = false; return runClip(mode); }
     const n = S.tpl ? S.tpl.shots : (Number(S.cfg.shots) >= 3 ? 3 : 1), take = n === 1 && U().bestOf ? 3 : n;
     try {
@@ -1368,11 +1370,11 @@
   $('[data-stq]').addEventListener('input', e => search(e.target.value));
 
   /* a felület saját beállításai (cfg.ui) */
-  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto'], UI_SEL = ['camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['questions', 'consentText', 'lanSsid'];
+  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto', 'aiStkName'], UI_SEL = ['aiStkPaper', 'aiStkN', 'aiStkTheme', 'camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['aiStkCustom', 'questions', 'consentText', 'lanSsid'];
   const UI_PRN = ['printScale', 'printDx', 'printDy'];
   const verGe = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
   const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.cutOnce || (S.tpl && (S.tpl.strip || dupHalves(S.tpl)))) }; };   /* 12-14: két egyforma csík a lapon = 2×6" csík – a gépen szerkesztett sablonnál is (a 2 inch-es vágás kell) */
-  const UI_DEF = { expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
+  const UI_DEF = { aiStkPaper: '4x7', aiStkN: '9', aiStkTheme: 'karacsony', aiStkCustom: '', aiStkName: true, expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
   function uiForm() {
@@ -1629,6 +1631,7 @@
   }
   async function print() {
     clearTimeout(S.idleT);
+    if (S.mode === 'aisticker' && S.stk) return stkPrint();
     show('busy'); $('[data-busyt]').textContent = remote() ? 'Küldés a nyomtatóra…' : 'Nyomtatás…';
     try {
       const r = await doPrint($('[data-out]'), S.copies, S.lastPhoto);
@@ -1765,9 +1768,9 @@
     return F;
   }
   function guestForm(mode) {
-    const u = U(), F = formFields(mode);
+    const u = U(), F = mode === 'name' ? [['name', 'A neved a matricára', 'text', true]] : formFields(mode);
     const osk = u.osk !== false;
-    $('[data-gfh]').textContent = mode === 'send' ? 'Küldés e-mailben' : 'Mielőtt fotózunk…';
+    $('[data-gfh]').textContent = mode === 'send' ? 'Küldés e-mailben' : mode === 'name' ? 'Mi legyen a matricaíveden?' : 'Mielőtt fotózunk…';
     $('[data-gfsend]').textContent = mode === 'send' ? 'Küldés' : 'Tovább';
     $('[data-gform]').innerHTML = F.map(f => '<label>' + esc(f[1]) + (f[3] ? ' *' : '') + '<input name="' + f[0] + '" type="' + (f[2] === 'email' ? 'email' : 'text') + '"' + (osk ? ' inputmode="none"' : '') + ' maxlength="' + (f[2] === 'email' ? 190 : 120) + '" spellcheck="false" autocapitalize="off"></label>').join('') +
       '<label class="gf-c"><input type="checkbox" name="consent"> <span>' + esc(u.consentText || CONSENT_DEF) + '</span></label>';
@@ -1786,7 +1789,7 @@
       if (x[2] === 'email' && v && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) { E.textContent = 'Ez az e-mail-cím nem tűnik helyesnek.'; f.elements[x[0]].focus(); return; }
       if (x[0][0] === 'q') { if (v) d.answers[x[1]] = v; } else d[x[0]] = v;
     }
-    if (!f.elements.consent.checked) { E.textContent = 'A küldéshez fogadd el a hozzájárulást (lent).'; f.elements.consent.closest('label').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    if (GF.mode !== 'name' && !f.elements.consent.checked) { E.textContent = 'A küldéshez fogadd el a hozzájárulást (lent).'; f.elements.consent.closest('label').scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
     gfDone(d);
   }
   async function emailFlow() {
@@ -2022,6 +2025,79 @@
     if (draw) await drawAi(img, ai); else reviewAi(img, ai);
   }
   function reviewAi(orig, ai) { aiOut(orig, ai); aiReview(false); }
+  /* ---------- AI matrica: egy AI-hívás rajzolja meg az egész matricaívet, a gép megkeresi a vágóvonalakat (stktrace.js) */
+  const STK_THEMES = {
+    karacsony: 'Christmas: Santa hat, reindeer antlers headband, cozy Christmas sweater, holding a gift box, mug of hot cocoa, candy cane, hugging a snowman, striped scarf with earmuffs, waving with a red mitten; small stars and snowflakes around',
+    emoji: 'fun expressive poses: peace sign, thumbs up, heart hands, laughing out loud, surprised face, winking, cool sunglasses, headphones, waving hello',
+    party: 'party: confetti, party hat, balloons, disco ball, singing into a microphone, dancing, toasting with a drink, sparkles',
+    sport: 'sports fan: holding a trophy, wearing a medal, winning pose, team jersey, cheering with a flag, football, high five',
+    elegans: 'elegant gala: champagne toast, evening outfit or bow tie, golden sparkles, red carpet pose, roses, elegant gestures',
+    sajat: ''
+  };
+  const stkReady = () => !!(B.ai && window.BoothStk && S.cfg && S.cfg.boothKey && S.cfg.event && S.cfg.event.ev);
+  const stkCfg = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.aiStkPaper === '4x6' ? '4x6' : '4x7', n: Math.max(4, Math.min(12, Number(u.aiStkN) || 9)), theme: STK_THEMES[u.aiStkTheme] != null ? u.aiStkTheme : 'karacsony', custom: String(u.aiStkCustom || '').trim().slice(0, 300), name: u.aiStkName !== false }; };
+  function stkPrompt(c, name) {
+    const th = c.theme === 'sajat' ? (c.custom || 'fun expressive poses') : STK_THEMES[c.theme] + (c.custom ? '; also: ' + c.custom : '');
+    return '[[STICKER]] Create a printable die-cut sticker sheet from the person or people in this photo. Draw exactly ' + c.n + ' separate stickers of the same person(s) in different poses and outfits. Theme: ' + th + '. Style: high quality semi-realistic cartoon illustration with clean bold lines and vivid colors. Keep every face clearly recognizable and show the same people as in the photo in every sticker; never add other people. Each sticker has a thick white border and a thin dark outline around it, like a real die-cut sticker. Arrange the stickers in a neat grid with generous empty space between them (at least 3% of the sheet width); stickers never touch or overlap each other and never touch the edges of the image. Plain pure white background, no shadows, textures, frames or patterns.' +
+      (name ? ' At the top add one extra sticker with the name "' + name + '" in large decorative lettering matching the theme, with the same thick white border and thin dark outline. Apart from that name, no other text, letters or numbers anywhere.' : ' No text, letters or numbers anywhere.');
+  }
+  async function runAiSticker() {
+    if (S.busy) return; S.busy = true; S.cancel = false; S.mode = 'aisticker'; S.stk = null; clearTimeout(S.idleT);
+    const c = stkCfg(); let stage = 'name';
+    try {
+      let name = '';
+      if (c.name) {
+        name = (S.guestPre && S.guestPre.name) || '';
+        if (!name) { const d = await guestForm('name'); if (!d) { show('start'); return; } name = d.name || ''; }
+        name = String(name).replace(/["\\<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
+      }
+      stage = 'photo';
+      show('live'); await liveOn();
+      pose('Mosolyt! Ebből lesznek a matricáid.'); await countdown(cdSec('ai'), true, true); pose('Mosolyogj!');
+      const img = await shoot('photo'); flashNow(); pose(''); await liveOff();
+      stage = 'ai';
+      busy('Pillanat, rajzoljuk a matricaívedet… (kb. 30–40 mp)');
+      const t0 = Date.now(); clearInterval(S.aiT); S.aiT = setInterval(() => busyBar(Math.min(0.95, 1 - Math.exp(-(Date.now() - t0) / 15000))), 250);
+      /* a fotó az ív arányú fehér vászonra (így az AI ív alakú képet rajzol: 4×7" ≈ 9:16, 4×6" = 2:3) */
+      const ar = c.paper === '4x6' ? 4 / 6 : 4 / 7, sw = img.naturalWidth, sh = img.naturalHeight;
+      let W = sw, H = sh; if (sw / sh > ar) H = sw / ar; else W = sh * ar;
+      const k = Math.min(1, 1600 / Math.max(W, H)), cv = document.createElement('canvas'); cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+      const g0 = cv.getContext('2d'); g0.fillStyle = '#fff'; g0.fillRect(0, 0, cv.width, cv.height); const fk = Math.min(cv.width / sw, cv.height / sh); g0.drawImage(img, (cv.width - sw * fk) / 2, (cv.height - sh * fk) / 2, sw * fk, sh * fk);
+      const ev = S.cfg.event, src = await call(B.newTok, 10), aiId = await call(B.newTok, 10);
+      const req = { ev: ev.ev, deal: ev.deal || 0, date: ev.date || '', src, photo: aiId, prompt: stkPrompt(c, name), jpeg: cv.toDataURL('image/jpeg', 0.9) };
+      let r; try { r = await call(B.ai, req); } catch (e) { if (!/fetch failed|nem érhető el|ECONN|ETIMEDOUT|socket/i.test(e.message)) throw e; B.log('AI matrica: hálózati hiba, újrapróbálás – ' + e.message); await sleep(2500); r = await call(B.ai, req); }
+      clearInterval(S.aiT); busyBar(1);
+      const ai = await loadImg(r.img); S.lastPhoto = r.photo || aiId; S.aiInfo = { left: r.left, style: 'AI matrica' };
+      call(B.keep, ev.ev, ev.deal || 0, ev.date || '', S.lastPhoto, r.img, { kind: 'ai' }).catch(() => {});
+      /* ív: 300 dpi, 3 mm margó, az AI-kép beleférve; vágóvonal 1 mm-rel a matricák körül */
+      const SW = 1200, SH = c.paper === '4x6' ? 1800 : 2100, m = Math.round(3 / 25.4 * 300), aw = ai.naturalWidth, ah = ai.naturalHeight, kk = Math.min((SW - 2 * m) / aw, (SH - 2 * m) / ah), dw = aw * kk, dh = ah * kk, dx = (SW - dw) / 2, dy = (SH - dh) / 2;
+      const t = BoothStk.trace(ai, { offsetFrac: (1 / 25.4 * 300) / dh });
+      if (!t.polys.length) throw new Error('Az AI-képen nem találtam matricát – próbáld újra.');
+      const sheet = document.createElement('canvas'); sheet.width = SW; sheet.height = SH; const gs = sheet.getContext('2d'); gs.fillStyle = '#fff'; gs.fillRect(0, 0, SW, SH); gs.drawImage(ai, dx, dy, dw, dh);
+      const polys = t.polys.map(p => p.map(([x, y]) => [dx + x * dw, dy + y * dh]));
+      S.stk = { sheet, polys, paper: c.paper };
+      B.log('AI matrica: ' + polys.length + ' matrica (kért: ' + c.n + (name ? ' + név' : '') + '), papír ' + c.paper);
+      /* előnézet: az ív a vágóvonalakkal (piros szaggatott – ez nem nyomtatódik) */
+      const out = $('[data-out]'), vo = $('[data-outv]'); vo.hidden = true; vo.removeAttribute('src'); out.hidden = false; out.width = SW; out.height = SH;
+      const g = out.getContext('2d'); g.drawImage(sheet, 0, 0); g.strokeStyle = 'rgba(225,40,40,.9)'; g.lineWidth = 5; g.setLineDash([16, 10]);
+      polys.forEach(p => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke(); }); g.setLineDash([]);
+      S.shots = [ai]; S.pool = null; S.pick = false; S.pending = null; S.copies = 1; $('[data-cpn]').textContent = 1;
+      S.busy = false; aiReview(false);
+    } catch (e) {
+      clearInterval(S.aiT); await Promise.race([liveOff().catch(() => {}), sleep(3000)]); pose(''); $('[data-cd]').textContent = '';
+      show('start'); if (!(e instanceof Cancel)) err((stage === 'ai' ? 'AI matrica: ' : '') + e.message);
+    } finally { S.busy = false; S.cancel = false; clearInterval(S.aiT); }
+  }
+  async function stkPrint() {
+    show('busy'); const say = tx => { $('[data-busyt]').textContent = tx; }; say('Matricaív nyomtatása…');
+    try {
+      const st = S.stk;
+      if (st.paper === '4x7' && window.PixCut && U().stickerPrinter === 'pixcut') { await window.PixCut.printSheet(st.sheet, st.polys, tx => { say(tx); B.log('pixcut: ' + tx); }); }
+      else { const r = await doPrint(st.sheet, S.copies || 1, S.lastPhoto); say(r.remote ? 'Elküldve a nyomtatóra!' : 'Kész! Vedd ki a matricaívet a nyomtatóból.'); }
+      counted(S.lastPhoto, 1); B.log('AI matrica: ív nyomtatva (' + st.paper + ')');
+      await sleep(2500); show('start'); warnings();
+    } catch (e) { show('review'); err(e.message); idle(); }
+  }
   function aiOut(orig, ai) {
     const cv = $('[data-out]'), vo = $('[data-outv]'); vo.hidden = true; vo.removeAttribute('src'); cv.hidden = false;
     const o = { title: (S.cfg.event && S.cfg.event.deal && S.cfg.event.title) || S.cfg.title || 'EventCrazy', date: today() };

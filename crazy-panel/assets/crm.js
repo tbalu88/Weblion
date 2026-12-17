@@ -153,7 +153,7 @@
 		try { draw(await post('cp_booth_gal', who)); } catch (e) { body.innerHTML = '<header class="gmp-top"><button type="button" class="gmp-back" data-gmx aria-label="Vissza">←</button><div class="gmp-t"><h2>Fotógaléria</h2></div></header><p class="cpx-empty err">' + esc(e.message) + '</p>'; body.querySelector('[data-gmx]').addEventListener('click', () => close()); }
 	}
 	/* ---------- v2.9.246: Crazy Booth – gépállapot, statisztika, ügyfélriport, beállítások a gépekre, sorsolás */
-	const BOOTH_MODES = [['photo', 'Fotó'], ['glam', 'Glam'], ['group', 'Csoportkép'], ['gif', 'GIF'], ['boom', 'Boomerang'], ['video', 'Videó'], ['slow', 'Lassított'], ['spin', '360°'], ['guestbook', 'Videóüzenet'], ['ai', 'AI-kép'], ['aidraw', 'AI-rajz (élő)']];
+	const BOOTH_MODES = [['photo', 'Fotó'], ['glam', 'Glam'], ['group', 'Csoportkép'], ['gif', 'GIF'], ['boom', 'Boomerang'], ['video', 'Videó'], ['slow', 'Lassított'], ['spin', '360°'], ['guestbook', 'Videóüzenet'], ['ai', 'AI-kép'], ['aidraw', 'AI-rajz (élő)'], ['aisticker', 'AI matrica']];
 	const AI_STYLES = [['karikatura', 'Karikatúra'], ['magazin', 'Magazinborító'], ['plakat', 'Filmplakát'], ['kartya', 'Gyűjtőkártya'], ['portre', 'Céges portré']];
 	function boothCard(x, toEv) {
 		const b = x.booth; if (!b) return '';
@@ -199,11 +199,32 @@
 				'<div class="bt-mo">' + AI_STYLES.map(st => chk('bc-ai-' + st[0], (ai.keys || []).includes(st[0]), st[1])).join('') + '</div>' +
 				'<div class="bt-g"><label>Kimenet<select id="bc-ai-out"><option value="ai"' + (ai.out !== 'both' ? ' selected' : '') + '>Csak az AI-kép</option><option value="both"' + (ai.out === 'both' ? ' selected' : '') + '>AI-kép + eredeti egymás mellett</option></select></label>' + num('bc-ai-limit', ai.limit || 300, 'Keret (AI-kép a rendezvényen)', 1, 5000) + '<label>Saját stílus neve<input id="bc-ai-cl" maxlength="40" placeholder="pl. Rajzfilm" value="' + esc(ai.custom_label || '') + '"></label></div>' +
 				'<label>Saját stílus leírása (angolul a legjobb; {nev}, {rendezveny}, {datum} beírható – felirat a képen nem lesz)<textarea id="bc-ai-cp" rows="3" maxlength="1500">' + esc(ai.custom || '') + '</textarea></label>') +
+			/* 12-17: AI matrica – egy AI-kép = egész matricaív (a gép keresi meg a vágóvonalakat) */
+			sec('AI matrica', 'Akkor fut, ha fent az AI matrica mód be van jelölve. Az AI a vendég fotójából egy egész matricaívet rajzol a téma szerinti pózokkal (kb. 0,06 $ / ív, ugyanabból a keretből, mint az AI-kép). A 4×7"-os ívet a PixCut ki is vágja.',
+				'<div class="bt-stk"><div class="bt-g"><label>Papír<select id="bc-stk-paper">' + [['4x7', '4×7" – PixCut (nyomtat és vág)'], ['4x6', '4×6" – sima nyomtató, vágás nélkül']].map(o => '<option value="' + o[0] + '"' + ((u.aiStkPaper || '4x7') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
+				'<label>Matricák száma<select id="bc-stk-n">' + ['6', '8', '9', '12'].map(n => '<option' + (String(u.aiStkN || '9') === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+				'<label>Téma<select id="bc-stk-theme">' + [['karacsony', 'Karácsonyi'], ['emoji', 'Pózok / emoji'], ['party', 'Buli'], ['sport', 'Sport'], ['elegans', 'Elegáns'], ['sajat', 'Saját leírás']].map(o => '<option value="' + o[0] + '"' + ((u.aiStkTheme || 'karacsony') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>' +
+				'<label>Saját leírás vagy kiegészítés (angolul a legpontosabb, pl. „ski trip, snowboard, hot tea”)<input id="bc-stk-custom" maxlength="300" value="' + esc(u.aiStkCustom || '') + '"></label>' +
+				'<div class="bt-cks">' + chk('bc-stk-name', u.aiStkName !== false, 'Névfelirat az ív tetején (a vendég beírja a nevét)') + '</div>' +
+				'<p class="bt-stkhint" data-stkhint></p></div><figure class="bt-stkpv" aria-label="A matricaív vázlata" data-stkpv></figure>') +
 			sec('Kezdőképernyő', '', '<div class="bt-g"><label>Felirat<input id="bc-t1" maxlength="60" placeholder="Érints meg!" value="' + esc(sc.t1 || '') + '"></label><label>Alcím<input id="bc-t2" maxlength="80" placeholder="és mosolyogj a kamerába" value="' + esc(sc.t2 || '') + '"></label><label>Felső felirat<input id="bc-brand" maxlength="60" placeholder="EventCrazy logó" value="' + esc(sc.brand || '') + '"></label><label>Kiemelő szín<input type="color" id="bc-color" value="' + esc(sc.color || '#E8894A') + '"></label></div>') +
 			'<div class="gm-b bt-bar"><button type="button" class="cpx-btn sm" data-bcsave>Mentés a gépekre</button>' + (cur ? '<button type="button" class="cpx-btn ghost sm" data-bcclear>Panel-beállítás törlése</button>' : '') + '</div></div>');
 		if (!box) return;
 		box.querySelector('[data-close]').addEventListener('click', hideModal);
 		const g = id => box.querySelector('#' + id);
+		/* AI matrica: élő vázlat – a papír arányában a matricák rácsa (+ névfelirat felül), és hogy mekkora lesz egy matrica */
+		const stkPv = () => {
+			const P = g('bc-stk-paper').value === '4x6' ? [4, 6] : [4, 7], n = Number(g('bc-stk-n').value) || 9, nm = g('bc-stk-name').checked;
+			const W = 120, H = W * P[1] / P[0], m = 6, top = nm ? H * 0.13 : 0, ar = 0.8; let best = null;
+			for (let c = 1; c <= 4; c++) { const r = Math.ceil(n / c), cw = (W - 2 * m - (c - 1) * 5) / c, ch = (H - 2 * m - top - (r - 1) * 5) / r, s2 = Math.min(cw, ch / (1 / ar)); if (!best || s2 > best.s) best = { c, r, cw, ch, s: s2 }; }
+			let sv = '<svg viewBox="0 0 ' + W + ' ' + H.toFixed(1) + '" width="120" role="img"><rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1).toFixed(1) + '" rx="4" fill="#fff" stroke="#D8D3CA"/>';
+			if (nm) sv += '<rect x="' + (W * 0.2) + '" y="' + (m + 1) + '" width="' + (W * 0.6) + '" height="' + (top - 6).toFixed(1) + '" rx="5" fill="#FDE7DB" stroke="#E8894A" stroke-dasharray="3 2"/><text x="' + W / 2 + '" y="' + (m + top / 2 + 1).toFixed(1) + '" font-size="8" text-anchor="middle" fill="#B85A1C" font-family="Inter,sans-serif">Név</text>';
+			for (let i = 0; i < n; i++) { const q = i % best.c, rr = Math.floor(i / best.c), x = m + q * (best.cw + 5), y = m + top + rr * (best.ch + 5); sv += '<rect x="' + (x + 1).toFixed(1) + '" y="' + (y + 1).toFixed(1) + '" width="' + (best.cw - 2).toFixed(1) + '" height="' + (best.ch - 2).toFixed(1) + '" rx="6" fill="#EEF0FB" stroke="#E8894A" stroke-dasharray="3 2"/>'; }
+			box.querySelector('[data-stkpv]').innerHTML = sv + '</svg><figcaption>' + P[0] + '×' + P[1] + '" ív</figcaption>';
+			const cm = (best.cw / (W - 2 * m) * (P[0] * 2.54 - 0.6)).toFixed(1).replace('.', ',');
+			box.querySelector('[data-stkhint]').textContent = n + ' matrica' + (nm ? ' + névfelirat' : '') + ', egy matrica kb. ' + cm + ' cm széles. ' + (n > (P[1] === 7 ? 9 : 8) ? 'Ennyi matricánál kicsik lesznek az arcok – ' + (P[1] === 7 ? '9' : '6–8') + ' az ajánlott.' : 'Az AI nem mindig pontosan ennyit rajzol; a gép azt vágja ki, ami a képen van.');
+		};
+		['bc-stk-paper', 'bc-stk-n', 'bc-stk-name'].forEach(id => g(id).addEventListener('change', stkPv)); stkPv();
 		/* Sablon: előnézet, megnyitás a Sablonkészítőben, kész PNG feltöltése, törlés */
 		const tb = box.querySelector('[data-btpl]');
 		/* a deal PNG-fájljai (levélmellékletek és feltöltések) – csak ha a deal nyitva van */
@@ -260,6 +281,7 @@
 			const modes = BOOTH_MODES.map(m => m[0]).filter(k => g('bc-m-' + k).checked);
 			const o = { modes: modes.length ? modes : ['photo'], shots: Number(g('bc-shots').value), autoPrint: g('bc-autoPrint').checked, bestOf: g('bc-bestOf').checked, retake: g('bc-retake').checked, shareEmail: g('bc-shareEmail').checked, formBefore: g('bc-formBefore').checked, askName: g('bc-askName').value, questions: g('bc-questions').value, t1: g('bc-t1').value.trim(), t2: g('bc-t2').value.trim(), brand: g('bc-brand').value.trim(), color: g('bc-color').value };
 			['countdown', 'cdNext', 'copies', 'limitPhoto', 'limitEvent'].forEach(k => { o[k] = Number(g('bc-' + k).value) || 0; });
+			o.aiStkPaper = g('bc-stk-paper').value; o.aiStkN = g('bc-stk-n').value; o.aiStkTheme = g('bc-stk-theme').value; o.aiStkCustom = g('bc-stk-custom').value.trim(); o.aiStkName = g('bc-stk-name').checked;
 			o.ai = { styles: AI_STYLES.map(st => st[0]).filter(k => g('bc-ai-' + k).checked), custom: g('bc-ai-cp').value.trim(), custom_label: g('bc-ai-cl').value.trim(), out: g('bc-ai-out').value, limit: Number(g('bc-ai-limit').value) || 300 };
 			try { const r = await post('cp_booth_dcfg', { deal, cfg: JSON.stringify(o) }); toast(r && r.warn ? r.warn : 'Mentve – a gépek egy percen belül átveszik.', !!(r && r.warn)); hideModal(); if (D3.ctx && D3.ctx.id === deal) openDeal(deal, D3.ctx.back, true); } catch (e) { toast(e.message, true); }
 		});

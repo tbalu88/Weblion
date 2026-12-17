@@ -177,9 +177,19 @@
 
   /* ---------- nyomtatás + vágás egy feladatként; onS(szöveg) a kezelő képernyőjére */
   async function print(imgs, n, bleedMm, onS) {
+    const { jpg, plt } = await sheet(imgs, n, bleedMm);
+    return job(jpg, plt, onS);
+  }
+  /* AI matricaív: kész ív (1200×2100-as logikai vászon) + vágóvonalak px-ben (ugyanazon a vásznon) */
+  async function printSheet(cv, polys, onS) {
+    if (cv.width !== LW || cv.height !== LH) throw new Error('A matricaív mérete nem 4×7" (1200×2100 px).');
+    const c = document.createElement('canvas'); c.width = PW; c.height = PH; const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, PW, PH); g.drawImage(cv, PADX, PADY);
+    return job(await jpgOf(c), enc.encode(toPlt(polys)), onS);
+  }
+  async function job(jpg, plt, onS) {
     const say = t => { try { if (onS) onS(t); } catch (e) { /* */ } };
     say('PixCut: kapcsolódás…');
-    const { jpg, plt } = await sheet(imgs, n, bleedMm);
     await open();
     try {
       for (const q of [{ id: 101, method: 'get-prop', params: ['firmware-revision', 'hardware-revision', 'model', 'sku'] }, { id: 102, method: 'get-prop', params: ['serial-number', 'mac-address', 'bt-phone-mac', 'sn-pcba', 'media-size', 'auto-off-interval'] }]) { try { await sendJson(q); } catch (e) { /* tájékoztató */ } }
@@ -222,5 +232,5 @@
     } finally { await close(); }
   }
 
-  window.PixCut = { print, sheet, _t: { frameJson, frameData, parseJson, toPlt, layout, rrect, jobIds, codes } };
+  window.PixCut = { print, printSheet, sheet, LW, LH, _t: { frameJson, frameData, parseJson, toPlt, layout, rrect, jobIds, codes } };
 })();
