@@ -2855,7 +2855,7 @@
 	}
 
 	/* mélylink: #deals:leads = a Megkeresések nézet */
-	function deep(arg) { const pm = /^(ct|co):(\d+)$/.exec(String(arg || '')); if (pm) { if (pm[1] === 'ct') openContact(Number(pm[2])); else openCompany(Number(pm[2])); return; } if (arg === 'leads') { S.mode = 'board'; save(); if (S.main && S.main.isConnected) view(S.main); } else if (Number(arg) > 0) openDeal(Number(arg)); }
+	function deep(arg) { const pm = /^(ct|co):(\d+)$/.exec(String(arg || '')); if (pm) { if (pm[1] === 'ct') openContact(Number(pm[2])); else openCompany(Number(pm[2])); return; } if (arg === 'leads') { S.mode = 'board'; save(); if (S.main && S.main.isConnected) view(S.main); } else if (/^\d+:adatlap$/.test(String(arg))) { const id = parseInt(arg, 10); openDeal(id); /* 12-17: értesítésből egyenesen az ügyfél adatlapjára */ let n = 0; const t = setInterval(() => { if (window.CPPortal && window.CPPortal.open) { clearInterval(t); window.CPPortal.open(id, 'Deal #' + id); } else if (++n > 40) clearInterval(t); }, 250); } else if (Number(arg) > 0) openDeal(Number(arg)); }
 	/* v2.9.182: Lomtár – a törölt deal-ek 30 napig visszaállíthatók (csak admin) */
 	async function openBin() {
 		const w = document.createElement('div'); w.className = 'cpx-ask crm-bin'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Lomtár');

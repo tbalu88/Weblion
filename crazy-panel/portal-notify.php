@@ -113,7 +113,7 @@ function cp_portal_pumble_head($portal) {
 function cp_portal_pumble_overdue($portal, $missing) {
 	$t = '⚠️ Hiányos adatlap a határidő után – ' . cp_portal_pumble_head($portal) . "\n";
 	$t .= 'Hiányzik: ' . implode(', ', array_values($missing)) . "\n";
-	$t .= 'Deal: ' . cp_portal_deal_url($portal->deal_id);
+	$t .= 'Adatlap: ' . cp_portal_deal_url($portal->deal_id) . ':adatlap';
 	return cp_portal_pumble($t);
 }
 
@@ -129,15 +129,16 @@ function cp_portal_pumble_late_change($portal, $logs) {
 	$m = trim((string) $o['pumble_mention']);
 	$t = '✏️ Adatlap módosítva a határidő után – ' . cp_portal_pumble_head($portal) . ($m !== '' ? ' · ' . $m : '') . "\n";
 	$t .= implode("\n", array_values(array_unique($lines))) . "\n";
-	$t .= 'Deal: ' . cp_portal_deal_url($portal->deal_id);
+	$t .= 'Adatlap: ' . cp_portal_deal_url($portal->deal_id) . ':adatlap';
 	return cp_portal_pumble($t);
 }
 
 /* a megadott létszám eltér az ajánlatkérésben (Salesmate) szereplőtől – magasabbnál felár / új ajánlat lehet */
 function cp_portal_pumble_guests($portal, $gi) {
 	$t = '👥 Létszám eltér az ajánlatkéréstől – ' . cp_portal_pumble_head($portal) . "\n";
-	$t .= 'Megadott: ' . $gi['chosen'] . ' fő · ajánlatkérésben: ' . $gi['orig'] . ' fő' . ($gi['diff'] > 0 ? ' → felár / új ajánlat?' : '') . "\n";
-	$t .= 'Deal: ' . cp_portal_deal_url($portal->deal_id);
+	if ((int) $gi['diff'] <= 0) { return true; } /* 12-17: kevesebb létszámról nem kell értesítés (csak a magasabb jelenthet felárat) */
+	$t .= 'Megadott: ' . $gi['chosen'] . ' fő · ajánlatkérésben: ' . $gi['orig'] . ' fő → felár / új ajánlat?' . "\n";
+	$t .= 'Adatlap: ' . cp_portal_deal_url($portal->deal_id) . ':adatlap';
 	$r = cp_portal_pumble($t);
 	if (is_wp_error($r)) { cp_portal_error_add($portal->deal_id, 'Pumble: létszám', $r->get_error_message()); }
 	return $r;
@@ -147,7 +148,7 @@ function cp_portal_pumble_guests($portal, $gi) {
 function cp_portal_pumble_bg_diff($portal, $deal_bg, $chosen) {
 	$t = '🖼 Az ügyfél más hátteret választott – ' . cp_portal_pumble_head($portal) . "\n";
 	$t .= 'A dealen rögzítve: ' . $deal_bg . ' · az ügyfél választása: ' . $chosen . " – a deal nem változott, egyeztessetek, és ha kell, állítsátok át.\n";
-	$t .= 'Deal: ' . cp_portal_deal_url($portal->deal_id);
+	$t .= 'Adatlap: ' . cp_portal_deal_url($portal->deal_id) . ':adatlap';
 	$r = cp_portal_pumble($t);
 	if (is_wp_error($r)) { cp_portal_error_add($portal->deal_id, 'Pumble: háttér-eltérés', $r->get_error_message()); }
 	return $r;
@@ -159,7 +160,7 @@ function cp_portal_pumble_custom_tpl($portal) {
 	$ct = isset($a['client_type']) && is_string($a['client_type']) ? $a['client_type'] : '';
 	$t = '🎨 Egyedi fotósablont kér – ' . cp_portal_pumble_head($portal) . "\n";
 	$t .= 'Díj: ' . cp_portal_custom_tpl_fee($ct) . ' · a leírás és a logó a portál adatlapján' . "\n";
-	$t .= 'Deal: ' . cp_portal_deal_url($portal->deal_id);
+	$t .= 'Adatlap: ' . cp_portal_deal_url($portal->deal_id) . ':adatlap';
 	$r = cp_portal_pumble($t);
 	if (is_wp_error($r)) { cp_portal_error_add($portal->deal_id, 'Pumble: egyedi sablon', $r->get_error_message()); }
 	return $r;
