@@ -23,9 +23,13 @@
     const W = Math.max(8, Math.round(iw * k)), H = Math.max(8, Math.round(ih * k));
     const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
-    const px = g.getImageData(0, 0, W, H).data, N = W * H, thr = 255 - (opts.white || 28);
+    const px = g.getImageData(0, 0, W, H).data, N = W * H, thr = opts.white || 28;
+    /* 12-17: a háttérszín a kép széléből (medián) – fehér és egyszínű (pl. szürke) háttérrel is működik */
+    const ch = [[], [], []]; const smp = i => { for (let c = 0; c < 3; c++) ch[c].push(px[i * 4 + c]); };
+    for (let x = 0; x < W; x += 2) { smp(x); smp((H - 1) * W + x); } for (let y = 0; y < H; y += 2) { smp(y * W); smp(y * W + W - 1); }
+    const bgc = ch.map(a => a.sort((p, q) => p - q)[a.length >> 1]);
     let m = new Uint8Array(N);
-    for (let i = 0; i < N; i++) { const r = px[i * 4], gg = px[i * 4 + 1], b = px[i * 4 + 2]; if (r < thr || gg < thr || b < thr) m[i] = 1; }
+    for (let i = 0; i < N; i++) { if (Math.max(Math.abs(px[i * 4] - bgc[0]), Math.abs(px[i * 4 + 1] - bgc[1]), Math.abs(px[i * 4 + 2] - bgc[2])) > thr) m[i] = 1; }
     const R = Math.max(1, Math.round((opts.offsetFrac || 0.004) * H));
     const q = new Int32Array(N);
     /* lyukak kitöltése (a fehér szegély a sötét körvonalon belül): a háttér az, ami a kép széléről elérhető */

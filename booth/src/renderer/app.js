@@ -785,7 +785,7 @@
     else if (act === 'sticker') { stickerPrint(); }
     else if (act === 'stknew' || act === 'stkdel') {
       const loc = lsGet('cb_stp_loc', []), msg = $('[data-stkmsg]');
-      if (act === 'stknew') { const nm = $('#u-stkNm').value.trim().slice(0, 40), pr = $('#u-aiStkCustom').value.trim().slice(0, 600); if (!nm || !pr) { msg.textContent = !nm ? 'Adj nevet a témának.' : 'Írd be a téma leírását.'; return; } const k = 'l' + Date.now().toString(36); loc.push({ k, label: nm, prompt: pr }); lsSet('cb_stp_loc', loc); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { aiStkTheme: k, aiStkCustom: '' }) })); $('#u-aiStkCustom').value = ''; $('#u-stkNm').value = ''; msg.textContent = '„' + nm + '” elmentve ezen a gépen.'; }
+      if (act === 'stknew') { const nm = $('#u-stkNm').value.trim().slice(0, 40), pr = $('#u-aiStkCustom').value.trim().slice(0, 3000); if (!nm || !pr) { msg.textContent = !nm ? 'Adj nevet a témának.' : 'Írd be a téma leírását.'; return; } const k = 'l' + Date.now().toString(36); loc.push({ k, label: nm, prompt: pr }); lsSet('cb_stp_loc', loc); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { aiStkTheme: k, aiStkCustom: '' }) })); $('#u-aiStkCustom').value = ''; $('#u-stkNm').value = ''; msg.textContent = '„' + nm + '” elmentve ezen a gépen.'; }
       else { const k = $('#u-aiStkTheme').value; lsSet('cb_stp_loc', loc.filter(x => x.k !== k)); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { aiStkTheme: 'emoji' }) })); msg.textContent = 'Törölve.'; }
       stkThemeForm();
     }
@@ -2056,7 +2056,7 @@
   const stkReady = () => !!(B.ai && window.BoothStk && S.cfg && S.cfg.boothKey && S.cfg.event && S.cfg.event.ev);
   /* 12-17: saját témák – a panel könyvtára (beat: stp) + a gépen mentettek (cb_stp_loc) */
   const stkLib = () => [...(((lsGet('cb_stp', null) || {}).list) || []), ...lsGet('cb_stp_loc', [])].filter(x => x && x.k && x.prompt);
-  const stkCfg = () => { const u = Object.assign({}, UI_DEF, U()), lib = stkLib().find(x => x.k === u.aiStkTheme); return { paper: u.aiStkPaper === '4x6' ? '4x6' : '4x7', n: Math.max(4, Math.min(12, Number(u.aiStkN) || 9)), theme: lib ? 'lib' : STK_THEMES[u.aiStkTheme] != null ? u.aiStkTheme : 'emoji', lib, custom: String(u.aiStkCustom || '').trim().slice(0, 600), name: u.aiStkName !== false }; };
+  const stkCfg = () => { const u = Object.assign({}, UI_DEF, U()), lib = stkLib().find(x => x.k === u.aiStkTheme); return { paper: u.aiStkPaper === '4x6' ? '4x6' : '4x7', n: Math.max(4, Math.min(12, Number(u.aiStkN) || 9)), theme: lib ? 'lib' : STK_THEMES[u.aiStkTheme] != null ? u.aiStkTheme : 'emoji', lib, custom: String(u.aiStkCustom || '').trim().slice(0, 3000), name: u.aiStkName !== false }; };
   function stkPrompt(c, name) {
     const th = c.lib ? c.lib.prompt + (c.custom ? '; also: ' + c.custom : '') : c.theme === 'sajat' ? (c.custom || 'fun expressive poses') : STK_THEMES[c.theme] + (c.custom ? '; also: ' + c.custom : '');
     return '[[STICKER]] Create a printable die-cut sticker sheet from the person or people in this photo. Draw exactly ' + c.n + ' separate stickers of the same person(s) in different poses and outfits. Theme: ' + th + '. Style: high quality semi-realistic cartoon illustration with clean bold lines and vivid colors. Keep every face clearly recognizable and show the same people as in the photo in every sticker; never add other people. Each sticker has a thick white border and a thin dark outline around it, like a real die-cut sticker. Arrange the stickers in a neat grid with generous empty space between them (at least 3% of the sheet width); stickers never touch or overlap each other and never touch the edges of the image. Plain pure white background, no shadows, textures, frames or patterns.' +
@@ -2096,6 +2096,8 @@
       if (!t.polys.length) throw new Error('Az AI-képen nem találtam matricát – próbáld újra.');
       const sheet = document.createElement('canvas'); sheet.width = SW; sheet.height = SH; const gs = sheet.getContext('2d'); gs.fillStyle = '#fff'; gs.fillRect(0, 0, SW, SH); gs.drawImage(ai, dx, dy, dw, dh);
       const polys = t.polys.map(p => p.map(([x, y]) => [dx + x * dw, dy + y * dh]));
+      /* a vágóvonalakon kívüli rész fehér (pl. szürke AI-háttérnél ne nyomtasson feleslegesen) */
+      gs.save(); gs.beginPath(); gs.rect(0, 0, SW, SH); polys.forEach(p => { p.forEach(([x, y], i) => i ? gs.lineTo(x, y) : gs.moveTo(x, y)); gs.closePath(); }); gs.fillStyle = '#fff'; gs.fill('evenodd'); gs.restore();
       S.stk = { sheet, polys, paper: c.paper };
       B.log('AI matrica: ' + polys.length + ' matrica (kért: ' + c.n + (name ? ' + név' : '') + '), papír ' + c.paper);
       /* előnézet: az ív a vágóvonalakkal (piros szaggatott – ez nem nyomtatódik) */

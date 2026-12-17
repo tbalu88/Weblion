@@ -205,7 +205,7 @@
 				'<label>Matricák száma<select id="bc-stk-n">' + ['6', '8', '9', '12'].map(n => '<option' + (String(u.aiStkN || '9') === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
 				'<label>Téma<select id="bc-stk-theme"><option>Betöltés…</option></select></label></div>' +
 				/* 12-17: a téma leírása szerkeszthető, és elmenthető saját témaként (közös könyvtár: minden dealnél és gépen választható) */
-				'<label><span data-stkcl>Kiegészítés a témához</span> <small>(angolul a legpontosabb, pl. „ski trip, snowboard, hot tea”)</small><textarea id="bc-stk-custom" rows="3" maxlength="600">' + esc(u.aiStkCustom || '') + '</textarea></label>' +
+				'<label><span data-stkcl>Kiegészítés a témához</span> <small>(angolul a legpontosabb, pl. „ski trip, snowboard, hot tea”)</small><textarea id="bc-stk-custom" rows="10" maxlength="3000" class="bt-stkta">' + esc(u.aiStkCustom || '') + '</textarea></label>' +
 				'<div class="bt-stkact"><input id="bc-stk-nm" maxlength="40" placeholder="Új téma neve, pl. Síelés" aria-label="Új téma neve"><button type="button" class="cpx-btn ghost sm" data-stknew>Mentés új témaként</button><button type="button" class="cpx-btn ghost sm" data-stkup hidden>Téma mentése</button><button type="button" class="cpx-btn ghost sm" data-stkdel hidden>Téma törlése</button><small data-stkmsg aria-live="polite"></small></div>' +
 				'<div class="bt-cks">' + chk('bc-stk-name', u.aiStkName !== false, 'Névfelirat az ív tetején (a vendég beírja a nevét)') + '</div>' +
 				'<p class="bt-stkhint" data-stkhint></p></div><figure class="bt-stkpv" aria-label="A matricaív vázlata" data-stkpv></figure>') +
