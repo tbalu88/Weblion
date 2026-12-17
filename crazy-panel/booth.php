@@ -490,7 +490,7 @@ function cp_booth_dcfg_clean($in) {
 	if (isset($in['aiStkPaper']) && in_array($in['aiStkPaper'], array('4x7', '4x6'), true)) { $ui['aiStkPaper'] = $in['aiStkPaper']; }
 	if (isset($in['aiStkN'])) { $ui['aiStkN'] = (string) $num($in['aiStkN'], 4, 12); }
 	if (isset($in['aiStkTheme']) && (in_array($in['aiStkTheme'], array('karacsony', 'emoji', 'party', 'sport', 'elegans', 'sajat'), true) || isset(cp_booth_stk_lib()[(string) $in['aiStkTheme']]))) { $ui['aiStkTheme'] = (string) $in['aiStkTheme']; }
-	if (isset($in['aiStkCustom'])) { $ui['aiStkCustom'] = mb_substr(sanitize_textarea_field((string) $in['aiStkCustom']), 0, 3000); }
+	if (isset($in['aiStkCustom'])) { $ui['aiStkCustom'] = mb_substr(sanitize_textarea_field((string) $in['aiStkCustom']), 0, 6000); }
 	if (isset($in['aiStkName'])) { $ui['aiStkName'] = (bool) $in['aiStkName']; }
 	if (isset($in['questions'])) { $ui['questions'] = mb_substr(implode("\n", array_slice(array_filter(array_map('trim', explode("\n", sanitize_textarea_field((string) $in['questions'])))), 0, 3)), 0, 300); }
 	foreach (array('t1' => 60, 't2' => 80, 'brand' => 60) as $k => $n) { if (isset($in[$k])) { $sc[$k] = mb_substr(sanitize_text_field((string) $in[$k]), 0, $n); } }
@@ -623,7 +623,7 @@ function cp_booth_ajax_stk_lib() {
 	$L = cp_booth_stk_lib(); $k = sanitize_key(wp_unslash((string) ($_POST['k'] ?? '')));
 	if (!empty($_POST['list'])) { wp_send_json_success(array('list' => array_values($L))); }
 	if (!empty($_POST['del'])) { if (!isset($L[$k])) { cp_el_err('Nincs ilyen téma.'); } unset($L[$k]); update_option('cp_booth_stk_lib', $L, false); wp_send_json_success(array('list' => array_values($L))); }
-	$label = trim(mb_substr(sanitize_text_field(wp_unslash((string) ($_POST['label'] ?? ''))), 0, 40)); $prompt = trim(mb_substr(sanitize_textarea_field(wp_unslash((string) ($_POST['prompt'] ?? ''))), 0, 3000));
+	$label = trim(mb_substr(sanitize_text_field(wp_unslash((string) ($_POST['label'] ?? ''))), 0, 40)); $prompt = trim(mb_substr(sanitize_textarea_field(wp_unslash((string) ($_POST['prompt'] ?? ''))), 0, 6000));
 	if ($prompt === '') { cp_el_err('Írd be a téma leírását.'); }
 	if ($k === '' || !isset($L[$k])) { if ($label === '') { cp_el_err('Adj nevet a témának.'); } if (count($L) >= 40) { cp_el_err('Legfeljebb 40 saját téma lehet.'); } $k = 'c' . strtolower(wp_generate_password(8, false, false)); }
 	$L[$k] = array('k' => $k, 'label' => $label !== '' ? $label : $L[$k]['label'], 'prompt' => $prompt, 'by' => function_exists('cp_panel_who') ? cp_panel_who() : '', 'at' => time());

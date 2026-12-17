@@ -691,7 +691,7 @@ add_action('rest_api_init', function () {
 		/* 2026-12-04: a gépenkénti AI-darabszám-korlát a felhasználó kérésére megszűnt – csak a rendezvény AI-kerete (limit) korlátoz */
 		if ($wpdb->get_var($wpdb->prepare('SELECT id FROM ' . cg_t() . ' WHERE ev = %s AND photo = %s', $ev, $ph))) { return new WP_REST_Response(array('ok' => false, 'code' => 'dup', 'message' => 'Ez a kép már elkészült.'), 409); }
 		$prompt = trim(wp_strip_all_tags((string) $req->get_param('prompt')));
-		if ($prompt === '' || mb_strlen($prompt) > (strpos($prompt, '[[STICKER]]') === 0 ? 6000 : 2000)) { return $fail('bad', 'Hiányzó vagy túl hosszú utasítás.', 400); } /* 12-17: a matricaív-prompt hosszabb lehet */
+		if ($prompt === '' || mb_strlen($prompt) > (strpos($prompt, '[[STICKER]]') === 0 ? 10000 : 2000)) { return $fail('bad', 'Hiányzó vagy túl hosszú utasítás.', 400); } /* 12-17: a matricaív-prompt hosszabb lehet */
 		/* 12-17: AI matricaív („[[STICKER]]” a prompt elején): a névfelirat-matrica szándékos, ezt nem szűrjük; minden más szöveg tilos */
 		$stk = strpos($prompt, '[[STICKER]]') === 0; if ($stk) { $prompt = trim(substr($prompt, 11)); }
 		if ($stk) { $prompt .= ' IMPORTANT: apart from the requested name sticker (if any), no logos, signatures, watermarks or other text.'; } else {
