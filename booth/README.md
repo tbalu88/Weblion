@@ -42,6 +42,7 @@ A gépre telepített program csak a „keret” (kamera, nyomtató, fájlok, fel
 - 0.20.9: DNP DS620 papírszámláló a nyomtató saját állapot-DLL-jéből (CspStat.dll, ha a gépen van) – csak tétlen nyomtatónál, külön folyamatban; kijelzés az Áttekintésen és a panelben, a kézi számlálót még nem írja felül.
 - 0.20.10: kamerakezelő – beragadt fényképezőnél is 4 mp-en belül elindul (a kapcsolódás a háttérben folytatódik, a program nem fagy le); a „foglalt” élőkép-leállítást exponálás előtt újrapróbálja (Nikon „Invalid status”).
 - 0.20.11: nyomtatás – ha a Windows nem készít oldalt, hiba (eddig sikernek látszott); a naplóba kerül, látszik-e a feladat a sorban. Fókuszhiba („Unable to focus”) után nem indul újra a kamerakezelő, egyszer újrapróbál.
+- 0.21.0 (12-17, csak Mac): Liene PixCut S1 matricanyomtató + vágó USB-n (WebUSB) – a matrica mód „Liene PixCut S1” nyomtatója egy feladatként nyomtatja és kivágja a 4×7"-os ívet; Windowson semmi nem változik (a kód csak Macen töltődik be, a kiadás csak Mac-csomagot tartalmaz).
 - 0.20.21 (12-14): DNP szegély nélküli nyomtatás – a kép a papír valódi méretére (pl. 6x4) igazodik, nem a meghajtó túlméretes lapjára (nem vágódik le 1–2 mm a szélekről).
 - 0.20.20 (12-13): távoli műveletek a panelből – program és Windows újraindítása, tesztnyomtatás, nyomtatási sor törlése (újraindítás és tesztnyomat csak tétlen kezdőképernyőn); CPU / RAM / hőmérséklet a jelentésben.
 - 0.20.19 (12-13): „Képek mappája” a CrazyBooth gyökérmappát nyitja meg (nem a mai nap mappáját).

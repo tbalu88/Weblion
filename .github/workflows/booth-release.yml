@@ -151,3 +151,41 @@ jobs:
         run: |
           gh release upload "booth-v$VER" "release/CrazyBooth-$VER-Mac-AppleSilicon.zip" --clobber
           echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/booth-v$VER/CrazyBooth-$VER-Mac-AppleSilicon.zip"
+
+  # 0.21.0: CSAK Mac-kiadás („[booth-mac-only]” a commit-üzenetben, „[booth-release]” nélkül) – pl. a Liene PixCut S1 matricanyomtató.
+  # Csak a teljes Mac-csomag kerül a kiadásba: a windowsos gépek ebben nem találnak sem Windows-csomagot, sem kis (-app) csomagot,
+  # ezért nem frissülnek rá; a saját frissítési szerver (booth-latest.json) sem változik.
+  mac-only:
+    if: contains(github.event.head_commit.message, '[booth-mac-only]') && !contains(github.event.head_commit.message, '[booth-release]')
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Csomagolás (Mac, Apple Silicon zip)
+        working-directory: booth
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npm ci
+          npx electron-builder --mac zip --arm64 --publish never || true
+          VER=$(node -p "require('./package.json').version")
+          SRC=$(ls dist/*.zip | grep -i -v win | head -1)
+          [ -n "$SRC" ] || { echo "nincs Mac zip"; exit 1; }
+          mkdir -p ../release && cp "$SRC" "../release/CrazyBooth-$VER-Mac-AppleSilicon.zip"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+      - name: Kiadás (csak Mac)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="booth-v$VER"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "release/CrazyBooth-$VER-Mac-AppleSilicon.zip" --clobber
+          else
+            gh release create "$TAG" "release/CrazyBooth-$VER-Mac-AppleSilicon.zip" --target "$GITHUB_SHA" \
+              --title "Crazy Booth $VER (csak Mac)" \
+              --notes "Csak Mac (Apple Silicon). Windowsra nincs ebben a kiadásban csomag."
+          fi
+          echo "https://github.com/${GITHUB_REPOSITORY}/releases/download/$TAG/CrazyBooth-$VER-Mac-AppleSilicon.zip"

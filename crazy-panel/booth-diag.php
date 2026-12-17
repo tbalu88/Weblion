@@ -121,13 +121,16 @@ function cp_bdg_ajax_list() {
 			'ops' => $b && !empty($b['deal']) ? cp_bdg_ops((int) $b['deal']) : array());
 	}
 	/* 2026-12-02: a legújabb kiadott program (minden [booth-release]-nél frissítendő) – vagy amit bármelyik gép már futtat */
-	$shell_new = CP_BOOTH_SHELL_LATEST; foreach ($devs as $dv) { $sv = cp_bdg_shell($dv['ver']); if ($sv !== '' && version_compare($sv, $shell_new, '>')) { $shell_new = $sv; } }
+	/* 0.21.0: a legújabb program platformonként – egy csak Macre kiadott (pl. PixCut) verzió miatt a windowsos gépek ne látszódjanak elavultnak */
+	$isMac = array(); foreach ($rows as $x) { if ($x['dev'] !== '' && !isset($isMac[$x['dev']])) { $isMac[$x['dev']] = !empty(((array) $x['m'])['mac']); } }
+	$shell_new = CP_BOOTH_SHELL_LATEST; $shell_new_mac = defined('CP_BOOTH_SHELL_LATEST_MAC') ? CP_BOOTH_SHELL_LATEST_MAC : CP_BOOTH_SHELL_LATEST;
+	foreach ($devs as $dv) { $sv = cp_bdg_shell($dv['ver']); if ($sv === '') { continue; } if (!empty($isMac[$dv['id']])) { if (version_compare($sv, $shell_new_mac, '>')) { $shell_new_mac = $sv; } } elseif (version_compare($sv, $shell_new, '>')) { $shell_new = $sv; } }
 	$ph = get_option('cp_booth_ph', array()); $ph = is_array($ph) ? $ph : array(); $td = $ph[wp_date('Y-m-d')] ?? array(); $yd = $ph[wp_date('Y-m-d', time() - DAY_IN_SECONDS)] ?? array();
 	$pday = array('h' => array_map('intval', array_replace(array_fill(0, 24, 0), (array) ($td['h'] ?? array()))), 'dev' => (array) ($td['d'] ?? array()), 'y' => array_sum((array) ($yd['h'] ?? array())), 'yh' => array_sum(array_slice(array_replace(array_fill(0, 24, 0), (array) ($yd['h'] ?? array())), 0, (int) wp_date('G') + 1)), 'hn' => (int) wp_date('G'));
 	$hm = function_exists('cp_logi_opts') ? (string) cp_logi_opts()['home'] : ''; $hll = $hm !== '' ? $geo($hm) : null;
 	$pdays = array(); foreach ($ph as $k => $v) { $pdays[$k] = array_map('intval', array_replace(array_fill(0, 24, 0), (array) ($v['h'] ?? array()))); } ksort($pdays);
 	$bn = function_exists('cp_bn_cfg') ? cp_bn_cfg() : null;
-	wp_send_json_success(array('home' => $hll ? array('ll' => $hll, 'n' => $hm) : null, 'pdays' => $pdays, 'notif' => $bn ? (int) (!empty($bn['k']['booth_down']['on']) || !empty($bn['k']['booth_help']['on'])) : null, 'pday' => $pday, 'shell_new' => $shell_new, 'ui_new' => cp_bdg_builds()['stable'], 'rows' => $rows, 'devs' => $devs, 'anon' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_bdg_t() . " WHERE dev = ''"), 'now' => time()));
+	wp_send_json_success(array('home' => $hll ? array('ll' => $hll, 'n' => $hm) : null, 'pdays' => $pdays, 'notif' => $bn ? (int) (!empty($bn['k']['booth_down']['on']) || !empty($bn['k']['booth_help']['on'])) : null, 'pday' => $pday, 'shell_new' => $shell_new, 'shell_new_mac' => $shell_new_mac, 'ui_new' => cp_bdg_builds()['stable'], 'rows' => $rows, 'devs' => $devs, 'anon' => (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_bdg_t() . " WHERE dev = ''"), 'now' => time()));
 }
 function cp_bdg_ajax_log() {
 	cp_bdg_guard();

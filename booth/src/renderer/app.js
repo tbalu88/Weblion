@@ -2,6 +2,8 @@
 (function () {
   'use strict';
   const B = window.booth;
+  /* 0.21.0: a Liene PixCut S1 (matrica nyomtatás + vágás USB-n) kezelője CSAK Macen töltődik be – Windowson semmi nem változik */
+  if (B && B.platform === 'darwin') { const ps = document.createElement('script'); ps.src = 'pixcut.js'; document.head.appendChild(ps); }
   const $ = s => document.querySelector(s);
   const S = { cfg: null, scr: 'start', busy: false, shots: [], copies: 1, lvT: 0, stream: null, idleT: 0 };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1436,7 +1438,7 @@
   async function prForm() {
     let L = []; try { L = (await call(B.printers)) || []; } catch (e) { L = []; }
     S.prSys = L; const sel = printList().filter(Boolean), box = $('[data-prlist]');
-    const sp = $('[data-stprn]'); sp.innerHTML = '<option value="">(az első nyomtató)</option>' + L.map(p => '<option' + (p.name === U().stickerPrinter ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
+    const sp = $('[data-stprn]'); sp.innerHTML = '<option value="">(az első nyomtató)</option>' + (window.PixCut ? '<option value="pixcut"' + (U().stickerPrinter === 'pixcut' ? ' selected' : '') + '>Liene PixCut S1 – nyomtat és vág (USB)</option>' : '') + L.map(p => '<option' + (p.name === U().stickerPrinter ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
     if (!L.length) { box.innerHTML = '<p class="st-up">Nincs telepített nyomtató ezen a gépen.</p>'; return; }
     box.innerHTML = L.map(p => { const on = sel.includes(p.name) || (!sel.length && p.def), left = paperLeft(p.name), st = prState(p);
       return '<div class="pr-i"><label class="chk"><input type="checkbox" data-prn="' + esc(p.name) + '"' + (on ? ' checked' : '') + '> <b>' + esc(p.name) + '</b>' + (p.def ? ' <small>(alapértelmezett)</small>' : '') + (st[1] ? ' <small class="pr-' + st[0] + '">· ' + esc(st[1]) + '</small>' : '') + '</label>' +
@@ -1651,6 +1653,12 @@
   }
   /* matrica-ív: a vendég fotói (csíknál váltakozva) egy íven, a matricanyomtatóra; nyomatnak számít (korlát, papír) */
   async function stickerOut(imgs) {
+    /* 0.21.0: Liene PixCut S1 – a matricaív nyomtatása és kivágása egy feladatként (csak Macen van window.PixCut) */
+    if (U().stickerPrinter === 'pixcut') {
+      if (!window.PixCut) throw new Error('A PixCut matricanyomtató csak a Mac-es Crazy Boothban érhető el.');
+      await window.PixCut.print(imgs, Number(U().stickerGrid) || 4, U().stickerBleed != null ? U().stickerBleed : 1.5, t => { const e = $('[data-busyt]'); if (e) e.textContent = t; B.log('pixcut: ' + t); });
+      B.log('matrica-ív: PixCut S1'); return;
+    }
     const name = U().stickerPrinter || printList()[0] || '';
     const sheet = BoothCompose.stickerSheet(imgs, Number(U().stickerGrid) || 4, U().stickerBleed != null ? U().stickerBleed : 1.5);
     await call(B.print, BoothCompose.toPrint(sheet, colorAdj()), Object.assign(prOpt(), { copies: 1, printer: name || undefined }));

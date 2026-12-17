@@ -511,6 +511,13 @@ app.whenReady().then(() => {
   if (MAC && systemPreferences.askForMediaAccess) { systemPreferences.askForMediaAccess('camera').then(ok => log('kamera-engedély: ' + ok)).catch(() => {}); }
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(perm === 'media'));
   session.defaultSession.setPermissionCheckHandler((wc, perm) => perm === 'media');
+  /* 0.21.0: Liene PixCut S1 matricanyomtató USB-n (WebUSB) – CSAK Macen; Windowson semmi nem változik */
+  if (MAC) {
+    const PIXCUT_VID = 0x302c, ds = session.defaultSession;
+    ds.setPermissionCheckHandler((wc, perm) => perm === 'media' || perm === 'usb');
+    ds.setDevicePermissionHandler(d => d.deviceType === 'usb' && !!d.device && d.device.vendorId === PIXCUT_VID);
+    ds.on('select-usb-device', (e, det, cb) => { e.preventDefault(); const d = (det.deviceList || []).find(x => x.vendorId === PIXCUT_VID); cb(d ? d.deviceId : undefined); });
+  }
   /* 0.17.2: a korábbi változatok által megjegyzett panel-belépés törlése (onnantól a panelablak mindig belépést kér) */
   try { const ses = require('electron').session.defaultSession; for (const o of ['https://eventcrazy.hu', 'https://tartalek.eventcrazy.hu']) ses.clearStorageData({ origin: o, storages: ['cookies', 'localstorage'] }).catch(() => {}); } catch (e) { /* */ }
   win = new BrowserWindow({

@@ -292,7 +292,8 @@
 	const gCmp = (a, b) => { const x = String(a).split('.').map(v => parseInt(v, 10)), y = String(b).split('.').map(v => parseInt(v, 10)); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
 	function gFresh(d, r) {
 		const ver = String(d.ver || '').split('/')[0];
-		return { ver, shOk: !ver || !r.shell_new || gCmp(ver, r.shell_new) >= 0, uiOk: !d.build_new || !d.build || d.build >= d.build_new };
+		const mac = !!(d.rows && d.rows[0] && d.rows[0].m && d.rows[0].m.mac), want = mac && r.shell_new_mac ? r.shell_new_mac : r.shell_new; /* 0.21.0: Mac külön ágon */
+		return { ver, shOk: !ver || !want || gCmp(ver, want) >= 0, uiOk: !d.build_new || !d.build || d.build >= d.build_new };
 	}
 	async function gShotWait(dev, b, t0) {
 		const end = Date.now() + 120000;

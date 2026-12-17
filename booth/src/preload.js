@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('booth', {
+  platform: process.platform, /* 0.21.0: a felület ebből tudja, hogy Macen fut (PixCut matricanyomtató csak ott) */
   config: () => ipcRenderer.invoke('cfg:get'),
   saveConfig: c => ipcRenderer.invoke('cfg:set', c),
   camInit: () => ipcRenderer.invoke('cam:init'),

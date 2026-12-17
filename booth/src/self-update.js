@@ -39,7 +39,9 @@ function make(o) {
   async function checkDist() {
     const r = await fetch(DIST + 'booth-latest.json?t=' + Date.now(), { headers: { 'User-Agent': 'CrazyBooth/' + app.getVersion() }, cache: 'no-store' });
     if (!r.ok) throw new Error('A frissítési szerver nem érhető el (' + r.status + ').');
-    const m = await r.json(), cur = app.getVersion();
+    let m = await r.json(); const cur = app.getVersion();
+    /* 0.21.0: külön Mac-ág (pl. a csak Macen futó PixCut-kiadás) – a windowsos gépek ezt a mezőt nem olvassák */
+    if (MAC && m && m.mac && typeof m.mac === 'object') m = Object.assign({}, m.mac); /* teljes csere: a windowsos kis csomag soha ne kerüljön Macre */
     if (!m || !m.v || !newer(m.v, cur)) { found = null; return { cur, avail: null, latest: (m && m.v) || cur }; }
     const dccOk = !WIN || !m.dcc || fs.existsSync(path.join(process.resourcesPath || '', 'dcc', 'CameraControl.exe'));
     found = { v: m.v, notes: String(m.note || ''), url: '', size: 0, sha: '', assets: [] };
