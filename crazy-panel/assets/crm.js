@@ -203,8 +203,10 @@
 			sec('AI matrica', 'Akkor fut, ha fent az AI matrica mód be van jelölve. Az AI a vendég fotójából egy egész matricaívet rajzol a téma szerinti pózokkal (kb. 0,06 $ / ív, ugyanabból a keretből, mint az AI-kép). A 4×7"-os ívet a PixCut ki is vágja.',
 				'<div class="bt-stk"><div class="bt-g"><label>Papír<select id="bc-stk-paper">' + [['4x7', '4×7" – PixCut (nyomtat és vág)'], ['4x6', '4×6" – sima nyomtató, vágás nélkül']].map(o => '<option value="' + o[0] + '"' + ((u.aiStkPaper || '4x7') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
 				'<label>Matricák száma<select id="bc-stk-n">' + ['6', '8', '9', '12'].map(n => '<option' + (String(u.aiStkN || '9') === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
-				'<label>Téma<select id="bc-stk-theme">' + [['karacsony', 'Karácsonyi'], ['emoji', 'Pózok / emoji'], ['party', 'Buli'], ['sport', 'Sport'], ['elegans', 'Elegáns'], ['sajat', 'Saját leírás']].map(o => '<option value="' + o[0] + '"' + ((u.aiStkTheme || 'karacsony') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label></div>' +
-				'<label>Saját leírás vagy kiegészítés (angolul a legpontosabb, pl. „ski trip, snowboard, hot tea”)<input id="bc-stk-custom" maxlength="300" value="' + esc(u.aiStkCustom || '') + '"></label>' +
+				'<label>Téma<select id="bc-stk-theme"><option>Betöltés…</option></select></label></div>' +
+				/* 12-17: a téma leírása szerkeszthető, és elmenthető saját témaként (közös könyvtár: minden dealnél és gépen választható) */
+				'<label><span data-stkcl>Kiegészítés a témához</span> <small>(angolul a legpontosabb, pl. „ski trip, snowboard, hot tea”)</small><textarea id="bc-stk-custom" rows="3" maxlength="600">' + esc(u.aiStkCustom || '') + '</textarea></label>' +
+				'<div class="bt-stkact"><input id="bc-stk-nm" maxlength="40" placeholder="Új téma neve, pl. Síelés" aria-label="Új téma neve"><button type="button" class="cpx-btn ghost sm" data-stknew>Mentés új témaként</button><button type="button" class="cpx-btn ghost sm" data-stkup hidden>Téma mentése</button><button type="button" class="cpx-btn ghost sm" data-stkdel hidden>Téma törlése</button><small data-stkmsg aria-live="polite"></small></div>' +
 				'<div class="bt-cks">' + chk('bc-stk-name', u.aiStkName !== false, 'Névfelirat az ív tetején (a vendég beírja a nevét)') + '</div>' +
 				'<p class="bt-stkhint" data-stkhint></p></div><figure class="bt-stkpv" aria-label="A matricaív vázlata" data-stkpv></figure>') +
 			sec('Kezdőképernyő', '', '<div class="bt-g"><label>Felirat<input id="bc-t1" maxlength="60" placeholder="Érints meg!" value="' + esc(sc.t1 || '') + '"></label><label>Alcím<input id="bc-t2" maxlength="80" placeholder="és mosolyogj a kamerába" value="' + esc(sc.t2 || '') + '"></label><label>Felső felirat<input id="bc-brand" maxlength="60" placeholder="EventCrazy logó" value="' + esc(sc.brand || '') + '"></label><label>Kiemelő szín<input type="color" id="bc-color" value="' + esc(sc.color || '#E8894A') + '"></label></div>') +
@@ -225,6 +227,22 @@
 			box.querySelector('[data-stkhint]').textContent = n + ' matrica' + (nm ? ' + névfelirat' : '') + ', egy matrica kb. ' + cm + ' cm széles. ' + (n > (P[1] === 7 ? 9 : 8) ? 'Ennyi matricánál kicsik lesznek az arcok – ' + (P[1] === 7 ? '9' : '6–8') + ' az ajánlott.' : 'Az AI nem mindig pontosan ennyit rajzol; a gép azt vágja ki, ami a képen van.');
 		};
 		['bc-stk-paper', 'bc-stk-n', 'bc-stk-name'].forEach(id => g(id).addEventListener('change', stkPv)); stkPv();
+		/* saját témák: beépített témák + a panel könyvtára */
+		const STB = [['emoji', 'Pózok / emoji'], ['karacsony', 'Karácsonyi'], ['party', 'Buli'], ['sport', 'Sport'], ['elegans', 'Elegáns'], ['sajat', 'Csak a saját leírás']];
+		let LIB = [], stkSel = u.aiStkTheme || 'emoji';
+		const stkMsg = (t, bad) => { const m = box.querySelector('[data-stkmsg]'); m.textContent = t || ''; m.style.color = bad ? '#B42318' : '#1E5B34'; };
+		const stkDraw = () => {
+			const sel = g('bc-stk-theme'), lib = LIB.find(x => x.k === stkSel);
+			sel.innerHTML = '<optgroup label="Beépített">' + STB.map(o => '<option value="' + o[0] + '"' + (stkSel === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</optgroup>' + (LIB.length ? '<optgroup label="Saját témák">' + LIB.map(x => '<option value="' + esc(x.k) + '"' + (stkSel === x.k ? ' selected' : '') + '>' + esc(x.label) + '</option>').join('') + '</optgroup>' : '');
+			box.querySelector('[data-stkcl]').textContent = lib ? 'A „' + lib.label + '” téma leírása' : stkSel === 'sajat' ? 'A téma leírása' : 'Kiegészítés a témához';
+			box.querySelector('[data-stkup]').hidden = !lib; box.querySelector('[data-stkdel]').hidden = !lib;
+		};
+		g('bc-stk-theme').addEventListener('change', e => { stkSel = e.target.value; const lib = LIB.find(x => x.k === stkSel); g('bc-stk-custom').value = lib ? lib.prompt : ''; stkMsg(''); stkDraw(); });
+		post('cp_booth_stk_lib', { list: 1 }).then(r => { LIB = r.list || []; if (!STB.some(o => o[0] === stkSel) && !LIB.some(x => x.k === stkSel)) stkSel = 'emoji'; const lib = LIB.find(x => x.k === stkSel); if (lib && !g('bc-stk-custom').value) g('bc-stk-custom').value = lib.prompt; stkDraw(); }).catch(e => { stkDraw(); stkMsg(e.message, true); });
+		const stkSave = async (p, ok) => { try { const r = await post('cp_booth_stk_lib', p); LIB = r.list || []; if (r.k) stkSel = r.k; stkDraw(); stkMsg(ok); } catch (e) { stkMsg(e.message, true); } };
+		box.querySelector('[data-stknew]').addEventListener('click', () => { const nm = g('bc-stk-nm').value.trim(), pr = g('bc-stk-custom').value.trim(); if (!nm) { stkMsg('Adj nevet a témának.', true); g('bc-stk-nm').focus(); return; } if (!pr) { stkMsg('Írd be a téma leírását.', true); g('bc-stk-custom').focus(); return; } stkSave({ label: nm, prompt: pr }, '✓ „' + nm + '” elmentve – minden dealnél és gépen választható.').then(() => { g('bc-stk-nm').value = ''; }); });
+		box.querySelector('[data-stkup]').addEventListener('click', () => stkSave({ k: stkSel, prompt: g('bc-stk-custom').value.trim() }, '✓ Téma mentve.'));
+		box.querySelector('[data-stkdel]').addEventListener('click', () => { const lib = LIB.find(x => x.k === stkSel); if (!lib || !window.confirm('Törlöd a(z) „' + lib.label + '” témát? A többi dealnél is eltűnik a választható témák közül.')) return; stkSave({ k: stkSel, del: 1 }, 'Törölve.').then(() => { stkSel = 'emoji'; g('bc-stk-custom').value = ''; stkDraw(); }); });
 		/* Sablon: előnézet, megnyitás a Sablonkészítőben, kész PNG feltöltése, törlés */
 		const tb = box.querySelector('[data-btpl]');
 		/* a deal PNG-fájljai (levélmellékletek és feltöltések) – csak ha a deal nyitva van */
@@ -281,7 +299,7 @@
 			const modes = BOOTH_MODES.map(m => m[0]).filter(k => g('bc-m-' + k).checked);
 			const o = { modes: modes.length ? modes : ['photo'], shots: Number(g('bc-shots').value), autoPrint: g('bc-autoPrint').checked, bestOf: g('bc-bestOf').checked, retake: g('bc-retake').checked, shareEmail: g('bc-shareEmail').checked, formBefore: g('bc-formBefore').checked, askName: g('bc-askName').value, questions: g('bc-questions').value, t1: g('bc-t1').value.trim(), t2: g('bc-t2').value.trim(), brand: g('bc-brand').value.trim(), color: g('bc-color').value };
 			['countdown', 'cdNext', 'copies', 'limitPhoto', 'limitEvent'].forEach(k => { o[k] = Number(g('bc-' + k).value) || 0; });
-			o.aiStkPaper = g('bc-stk-paper').value; o.aiStkN = g('bc-stk-n').value; o.aiStkTheme = g('bc-stk-theme').value; o.aiStkCustom = g('bc-stk-custom').value.trim(); o.aiStkName = g('bc-stk-name').checked;
+			o.aiStkPaper = g('bc-stk-paper').value; o.aiStkN = g('bc-stk-n').value; o.aiStkTheme = g('bc-stk-theme').value; o.aiStkCustom = /^c[a-z0-9]{8}$/.test(o.aiStkTheme) ? '' : g('bc-stk-custom').value.trim(); /* saját témánál a könyvtár szövege megy */ o.aiStkName = g('bc-stk-name').checked;
 			o.ai = { styles: AI_STYLES.map(st => st[0]).filter(k => g('bc-ai-' + k).checked), custom: g('bc-ai-cp').value.trim(), custom_label: g('bc-ai-cl').value.trim(), out: g('bc-ai-out').value, limit: Number(g('bc-ai-limit').value) || 300 };
 			try { const r = await post('cp_booth_dcfg', { deal, cfg: JSON.stringify(o) }); toast(r && r.warn ? r.warn : 'Mentve – a gépek egy percen belül átveszik.', !!(r && r.warn)); hideModal(); if (D3.ctx && D3.ctx.id === deal) openDeal(deal, D3.ctx.back, true); } catch (e) { toast(e.message, true); }
 		});

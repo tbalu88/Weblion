@@ -783,6 +783,12 @@
     else if (act === 'aiyes') { aiDone(true); }
     else if (act === 'aino') { aiDone(false); }
     else if (act === 'sticker') { stickerPrint(); }
+    else if (act === 'stknew' || act === 'stkdel') {
+      const loc = lsGet('cb_stp_loc', []), msg = $('[data-stkmsg]');
+      if (act === 'stknew') { const nm = $('#u-stkNm').value.trim().slice(0, 40), pr = $('#u-aiStkCustom').value.trim().slice(0, 600); if (!nm || !pr) { msg.textContent = !nm ? 'Adj nevet a témának.' : 'Írd be a téma leírását.'; return; } const k = 'l' + Date.now().toString(36); loc.push({ k, label: nm, prompt: pr }); lsSet('cb_stp_loc', loc); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { aiStkTheme: k, aiStkCustom: '' }) })); $('#u-aiStkCustom').value = ''; $('#u-stkNm').value = ''; msg.textContent = '„' + nm + '” elmentve ezen a gépen.'; }
+      else { const k = $('#u-aiStkTheme').value; lsSet('cb_stp_loc', loc.filter(x => x.k !== k)); S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { aiStkTheme: 'emoji' }) })); msg.textContent = 'Törölve.'; }
+      stkThemeForm();
+    }
     else if (act === 'stickertest') { const keep = S.cfg.ui; S.cfg.ui = uiCollect(); $('[data-stmsg]').textContent = 'Próba-ív indul…'; try { await stickerOut(S.shots && S.shots.length ? S.shots : [await loadImg(mockFrame())]); $('[data-stmsg]').textContent = 'Próba-ív elküldve.'; await prForm(); } catch (x) { $('[data-stmsg]').textContent = x.message; } finally { S.cfg.ui = keep; } }
     else if (act === 'camapply') {
       const vals = {}; document.querySelectorAll('[data-cp]').forEach(x => { if (x.value.trim()) vals[x.dataset.cp] = x.value.trim(); });
@@ -1372,11 +1378,11 @@
   $('[data-stq]').addEventListener('input', e => search(e.target.value));
 
   /* a felület saját beállításai (cfg.ui) */
-  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto', 'aiStkName'], UI_SEL = ['aiStkPaper', 'aiStkN', 'aiStkTheme', 'camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['aiStkCustom', 'questions', 'consentText', 'lanSsid'];
+  const UI_NUM = ['cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto', 'aiStkName'], UI_SEL = ['aiStkPaper', 'aiStkN', 'camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['aiStkCustom', 'questions', 'consentText', 'lanSsid'];
   const UI_PRN = ['printScale', 'printDx', 'printDy'];
   const verGe = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
   const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.cutOnce || (S.tpl && (S.tpl.strip || dupHalves(S.tpl)))) }; };   /* 12-14: két egyforma csík a lapon = 2×6" csík – a gépen szerkesztett sablonnál is (a 2 inch-es vágás kell) */
-  const UI_DEF = { aiStkPaper: '4x7', aiStkN: '9', aiStkTheme: 'karacsony', aiStkCustom: '', aiStkName: true, expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
+  const UI_DEF = { aiStkPaper: '4x7', aiStkN: '9', aiStkTheme: 'emoji', aiStkCustom: '', aiStkName: true, expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
   function uiForm() {
@@ -1400,8 +1406,18 @@
     const ev = (S.cfg.event && S.cfg.event.ev) || '-', pc = counts()[ev];
     $('[data-prcount]').textContent = 'Ezen a gépen ezen a rendezvényen eddig: ' + ((pc && pc.total) || 0) + ' nyomat.';
     const rec = !!(window.MediaRecorder && window.BoothClips);
+    stkThemeForm();
     $('[data-modecheck]').innerHTML = Object.keys(MODES).map(k => { const dis = (MODES[k].clip && !rec) || ((k === 'ai' || k === 'aidraw') && !aiReady()); return '<label class="mchk' + (dis ? ' dis' : '') + '"><input type="checkbox" data-m="' + k + '"' + (on.includes(k) || (k === 'aisticker' && (U().modes || []).includes(k)) ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + svgIco(MODES[k].ico) + '<b>' + MODES[k].name + '</b><small>' + ((k === 'ai' || k === 'aidraw') && !aiReady() ? aiWhy() : k === 'aisticker' && !stkReady() ? (S.cfg.boothKey ? 'válassz rendezvényt' : 'gépkulcs kell') : MODES[k].sub) + '</small></label>'; }).join('');
   }
+  /* AI matrica témaválasztó a Kezelőben: beépített + a panel témái + a gépen mentettek; mentés / törlés helyben */
+  function stkThemeForm() {
+    const sel = $('#u-aiStkTheme'); if (!sel) return; const cur = U().aiStkTheme || UI_DEF.aiStkTheme, pl = ((lsGet('cb_stp', null) || {}).list) || [], loc = lsGet('cb_stp_loc', []);
+    const B0 = [['emoji', 'Pózok / emoji'], ['karacsony', 'Karácsonyi'], ['party', 'Buli'], ['sport', 'Sport'], ['elegans', 'Elegáns'], ['sajat', 'Csak a saját leírás']], op = (k, l) => '<option value="' + esc(k) + '"' + (k === cur ? ' selected' : '') + '>' + esc(l) + '</option>';
+    sel.innerHTML = '<optgroup label="Beépített">' + B0.map(o => op(o[0], o[1])).join('') + '</optgroup>' + (pl.length ? '<optgroup label="A panel témái">' + pl.map(x => op(x.k, x.label)).join('') + '</optgroup>' : '') + (loc.length ? '<optgroup label="Ezen a gépen mentett">' + loc.map(x => op(x.k, x.label)).join('') + '</optgroup>' : '');
+    const lib = stkLib().find(x => x.k === sel.value), dl = $('[data-act="stkdel"]'); if (dl) dl.hidden = !loc.some(x => x.k === sel.value);
+    const ta = $('#u-aiStkCustom'); if (ta && lib && !ta.value) ta.placeholder = lib.prompt;
+  }
+  document.addEventListener('change', e => { if (e.target && e.target.id === 'u-aiStkTheme') { const dl = $('[data-act="stkdel"]'); if (dl) dl.hidden = !lsGet('cb_stp_loc', []).some(x => x.k === e.target.value); } });
   function aiSelRender() {
     const box = $('[data-aisel]'); if (!box) return; const c = aiCat(), sel = aiSelKeys(), cur = sel || aiStyles().map(x => x.k);
     const cu = aiCus() || {};
@@ -1420,7 +1436,8 @@
     UI_CHK.forEach(k => { u[k] = $('#u-' + k).checked; });
     UI_SEL.forEach(k => { u[k] = $('#u-' + k).value; });
     UI_TXT.forEach(k => { u[k] = $('#u-' + k).value.trim(); }); if (u.consentText === CONSENT_DEF) u.consentText = '';
-    UI_LIM.forEach(k => { u[k] = Math.max(0, Number($('#u-' + k).value) || 0); }); u.limEv = (S.cfg.event && S.cfg.event.ev) || '';
+    UI_LIM.forEach(k => { u[k] = Math.max(0, Number($('#u-' + k).value) || 0); });
+    if ($('#u-aiStkTheme')) u.aiStkTheme = $('#u-aiStkTheme').value; u.limEv = (S.cfg.event && S.cfg.event.ev) || '';
     /* v0.14: papír-illesztés – a nagyítás 90–110 %, az eltolás ±5 mm */
     u.printScale = Math.min(110, Math.max(90, Number($('#u-printScale').value) || 100)); ['printDx', 'printDy'].forEach(k => { u[k] = Math.min(5, Math.max(-5, Number($('#u-' + k).value) || 0)); });
     u.stickerBleed = Math.min(5, u.stickerBleed);
@@ -1903,8 +1920,8 @@
     let sys = null; if (B.sysStats) { try { sys = await Promise.race([call(B.sysStats), sleep(4000).then(() => null)]); } catch (e) { sys = null; } } /* 12-16: lassú Windows-lekérdezés ne tartsa fel a jelentést */
     const body = { em_s: S.emShown || '', em_a: S.emAck || '', sys, disk: S.disk || 0, deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, lim: (() => { const a = allowed('', 1e6); return a.n < 1e6 ? a.n : null; })(), dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
-      xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
-    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); if (r && 'em' in r) emApply(r.em); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+      xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', stpv: (lsGet('cb_stp', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
+    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r && r.stp && Array.isArray(r.stp.list)) lsSet('cb_stp', r.stp); if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); if (r && 'em' in r) emApply(r.em); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   /* 12-11: percenként; ha a panelen épp nézik a Szelfigépek oldalt (válaszban fast=1), 8 mp-enként – így a távparancs 10 mp alatt átmegy */
   /* 12-14: a Kezelőben átírt, de nem mentett beállítás a „Fotózás indítása” gombbal is mentődik (eddig elveszett, pl. a visszaszámlálás) */
@@ -2037,9 +2054,11 @@
     sajat: ''
   };
   const stkReady = () => !!(B.ai && window.BoothStk && S.cfg && S.cfg.boothKey && S.cfg.event && S.cfg.event.ev);
-  const stkCfg = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.aiStkPaper === '4x6' ? '4x6' : '4x7', n: Math.max(4, Math.min(12, Number(u.aiStkN) || 9)), theme: STK_THEMES[u.aiStkTheme] != null ? u.aiStkTheme : 'karacsony', custom: String(u.aiStkCustom || '').trim().slice(0, 300), name: u.aiStkName !== false }; };
+  /* 12-17: saját témák – a panel könyvtára (beat: stp) + a gépen mentettek (cb_stp_loc) */
+  const stkLib = () => [...(((lsGet('cb_stp', null) || {}).list) || []), ...lsGet('cb_stp_loc', [])].filter(x => x && x.k && x.prompt);
+  const stkCfg = () => { const u = Object.assign({}, UI_DEF, U()), lib = stkLib().find(x => x.k === u.aiStkTheme); return { paper: u.aiStkPaper === '4x6' ? '4x6' : '4x7', n: Math.max(4, Math.min(12, Number(u.aiStkN) || 9)), theme: lib ? 'lib' : STK_THEMES[u.aiStkTheme] != null ? u.aiStkTheme : 'emoji', lib, custom: String(u.aiStkCustom || '').trim().slice(0, 600), name: u.aiStkName !== false }; };
   function stkPrompt(c, name) {
-    const th = c.theme === 'sajat' ? (c.custom || 'fun expressive poses') : STK_THEMES[c.theme] + (c.custom ? '; also: ' + c.custom : '');
+    const th = c.lib ? c.lib.prompt + (c.custom ? '; also: ' + c.custom : '') : c.theme === 'sajat' ? (c.custom || 'fun expressive poses') : STK_THEMES[c.theme] + (c.custom ? '; also: ' + c.custom : '');
     return '[[STICKER]] Create a printable die-cut sticker sheet from the person or people in this photo. Draw exactly ' + c.n + ' separate stickers of the same person(s) in different poses and outfits. Theme: ' + th + '. Style: high quality semi-realistic cartoon illustration with clean bold lines and vivid colors. Keep every face clearly recognizable and show the same people as in the photo in every sticker; never add other people. Each sticker has a thick white border and a thin dark outline around it, like a real die-cut sticker. Arrange the stickers in a neat grid with generous empty space between them (at least 3% of the sheet width); stickers never touch or overlap each other and never touch the edges of the image. Plain pure white background, no shadows, textures, frames or patterns.' +
       (name ? ' At the top add one extra sticker with the name "' + name + '" in large decorative lettering matching the theme, with the same thick white border and thin dark outline. Apart from that name, no other text, letters or numbers anywhere.' : ' No text, letters or numbers anywhere.');
   }
