@@ -4,6 +4,8 @@
   const B = window.booth;
   /* 0.21.0: a Liene PixCut S1 (matrica nyomtatás + vágás USB-n) kezelője CSAK Macen töltődik be – Windowson semmi nem változik */
   if (B && B.platform === 'darwin') { const ps = document.createElement('script'); ps.src = 'pixcut.js'; document.head.appendChild(ps); }
+  /* 12-17: az AI matrica vágóvonal-keresője – ha a gép régi kezdőlapja még nem tölti be, a felület tölti */
+  if (!window.BoothStk) { const ts = document.createElement('script'); ts.src = 'stktrace.js'; document.head.appendChild(ts); }
   const $ = s => document.querySelector(s);
   const S = { cfg: null, scr: 'start', busy: false, shots: [], copies: 1, lvT: 0, stream: null, idleT: 0 };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1398,7 +1400,7 @@
     const ev = (S.cfg.event && S.cfg.event.ev) || '-', pc = counts()[ev];
     $('[data-prcount]').textContent = 'Ezen a gépen ezen a rendezvényen eddig: ' + ((pc && pc.total) || 0) + ' nyomat.';
     const rec = !!(window.MediaRecorder && window.BoothClips);
-    $('[data-modecheck]').innerHTML = Object.keys(MODES).map(k => { const dis = (MODES[k].clip && !rec) || ((k === 'ai' || k === 'aidraw') && !aiReady()); return '<label class="mchk' + (dis ? ' dis' : '') + '"><input type="checkbox" data-m="' + k + '"' + (on.includes(k) ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + svgIco(MODES[k].ico) + '<b>' + MODES[k].name + '</b><small>' + ((k === 'ai' || k === 'aidraw') && !aiReady() ? aiWhy() : MODES[k].sub) + '</small></label>'; }).join('');
+    $('[data-modecheck]').innerHTML = Object.keys(MODES).map(k => { const dis = (MODES[k].clip && !rec) || ((k === 'ai' || k === 'aidraw') && !aiReady()); return '<label class="mchk' + (dis ? ' dis' : '') + '"><input type="checkbox" data-m="' + k + '"' + (on.includes(k) || (k === 'aisticker' && (U().modes || []).includes(k)) ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + svgIco(MODES[k].ico) + '<b>' + MODES[k].name + '</b><small>' + ((k === 'ai' || k === 'aidraw') && !aiReady() ? aiWhy() : k === 'aisticker' && !stkReady() ? (S.cfg.boothKey ? 'válassz rendezvényt' : 'gépkulcs kell') : MODES[k].sub) + '</small></label>'; }).join('');
   }
   function aiSelRender() {
     const box = $('[data-aisel]'); if (!box) return; const c = aiCat(), sel = aiSelKeys(), cur = sel || aiStyles().map(x => x.k);
