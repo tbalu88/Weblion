@@ -264,7 +264,14 @@
 			tb.querySelectorAll('[data-btz], .bt-tprev').forEach(z => z.addEventListener('click', () => { const im = z.querySelector('img'); if (!im) return; const o = document.createElement('div'); o.className = 'bt-zoom'; o.innerHTML = '<img alt="Sablon nagyítva">'; o.firstChild.src = im.src; const cl = () => { o.remove(); document.removeEventListener('keydown', ke, true); }; const ke = e => { if (e.key === 'Escape') { e.stopPropagation(); cl(); } }; o.addEventListener('click', cl); document.addEventListener('keydown', ke, true); document.body.appendChild(o); }));
 			let pickAdd = false;
 			const msg = (m, bad) => { const p = tb.querySelector('.bt-tmsg'); p.textContent = m; p.classList.toggle('bad', !!bad); };
-			const ob = tb.querySelector('[data-btopen]'); if (ob) ob.addEventListener('click', () => { hideModal(); window.CPXOpenSablon(deal); });
+			const ob = tb.querySelector('[data-btopen]'); if (ob) ob.addEventListener('click', async () => {
+				/* 12-18: az ügyfélportálon mentett sablon szerkeszthető változata (sablon, feliratok, logó) – mint az Ügyfélportál kártyáról */
+				if (t && t.src === 'portal' && t.snap) {
+					try { localStorage.setItem('cpsb_' + deal, JSON.stringify(Object.assign({}, t.snap, { at: Date.now() }))); } catch (x) { /* tele */ }
+					if (t.logo) { try { const b = await (await fetch(t.logo, { credentials: 'same-origin' })).blob(); const u = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); }); localStorage.setItem('cpsb_logo_' + deal, u); } catch (x) { /* a logót kézzel kell feltölteni */ } }
+				}
+				hideModal(); window.CPXOpenSablon(deal);
+			});
 			const upPng = async (f, name, add) => {
 				if (f.type && f.type !== 'image/png') { msg('Csak PNG tölthető fel (átlátszó fotóablakokkal).', true); return; }
 				if (f.size > 15 * 1048576) { msg('Túl nagy fájl (legfeljebb 15 MB).', true); return; }

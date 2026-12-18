@@ -90,7 +90,7 @@ const D = [
 		{ label: 'Fekvő', ov: 'sablon-szilveszter-1x.webp', text: [{ t: 'a', x: 900, y: 1098, s: 76, f: CINZEL, w: '700', c: '#EBC77F', up: 1, m: 1200 }, { t: 'bc', x: 900, y: 1156, s: 32, f: SANS, w: '600', c: '#F4EEE2', up: 1, m: 1100 }] }] },
 	{ name: 'Szülinap', set: 'bday', thumb: 'sablon-thumb-v2-szulinap.webp', vars: [
 		{ label: 'Arany, 3 kép', ov: 'sablon-szulinap-3x.webp', text: [{ t: 'b', x: 1302, y: 790, s: 46, f: SANS, w: '600', c: '#A9832F', up: 1, m: 560 }, { t: 'a', x: 1302, y: 930, s: 150, f: SCRIPT, w: '400', c: '#232842', m: 560 }, { t: 'c', x: 1302, y: 1000, s: 38, f: SANS, w: '400', c: '#5B5F70', m: 560 }] },
-		{ label: 'Fehér, 2 kép', ov: 'sablon-szulinap-2x.webp', text: [{ t: 'a', x: 490, y: 1290, s: 118, f: SCRIPT, w: '400', c: '#1E1E1E', m: 560 }, { t: 'b', x: 490, y: 1372, s: 72, f: SCRIPT, w: '400', c: '#1E1E1E', m: 560 }, { t: 'c', x: 490, y: 1432, s: 28, f: SANS, w: '600', c: '#A88A5C', m: 500, ls: 6 }] },
+		{ label: 'Fehér, 2 kép', ov: 'sablon-szulinap-2x-v2.webp', text: [{ t: 'a', x: 490, y: 1290, s: 118, f: SCRIPT, w: '400', c: '#1E1E1E', m: 560 }, { t: 'b', x: 490, y: 1372, s: 72, f: SCRIPT, w: '400', c: '#1E1E1E', m: 560 }, { t: 'c', x: 490, y: 1432, s: 28, f: SANS, w: '600', c: '#A88A5C', m: 500, ls: 6 }] },
 		{ label: 'Mintás, fekvő', ov: 'sablon-szulinap-1x.webp', text: [{ t: 'a', x: 1205, y: 812, s: 72, f: SANS, w: '700', c: '#D3A02B', up: 1, m: 400 }, { t: 'b', x: 1205, y: 868, s: 38, f: SANS, w: '700', c: '#D3A02B', up: 1, m: 400 }, { t: 'c', x: 1205, y: 912, s: 24, f: SANS, w: '600', c: '#8C8C8C', m: 400, ls: 5 }] }] },
 	{ name: 'Halloween', set: 'hallo', thumb: 'sablon-thumb-v2-halloween.webp', vars: [
 		{ label: 'Fekvő', ov: 'sablon-halloween-1x.webp', text: [{ t: 'a', x: 900, y: 1088, s: 124, f: SPOOK, w: '400', c: '#1C1414', m: 1150 }, { t: 'bc', x: 900, y: 1152, s: 40, f: SANS, w: '600', c: '#FFF4E6', up: 1, m: 1100 }] }] },
@@ -197,6 +197,11 @@ const st = {
 Object.keys(SETS).forEach(k => { st.vals[k] = SETS[k].v.slice(); });
 const cur = () => D[st.di].vars[st.vi];
 const vals = () => st.vals[D[st.di].set];
+/* 12-18: minden sablontípusban a rendezvény dátuma álljon a minta dátuma helyett (különben a típusváltás után a minta dátuma – pl. 2026.05.09. – kerül a sablonra) */
+function dealDates(date) {
+	if (!date) return;
+	Object.keys(SETS).forEach(k => { const v = st.vals[k], m = SETS[k].v; if (!v) return; if (v.every((x, i) => x === m[i])) st.vals[k] = ['', '', date]; else if (v[2] === m[2]) v[2] = date; });
+}
 const conn = () => st.j || '&';
 const logoOn = () => D[st.di].set !== 'wed';
 const logoActive = () => logoOn() && !!st.logo;
@@ -846,6 +851,7 @@ async function applyDeal(fresh) {
 		if (d.date) vals()[2] = dotDate(d.date);
 		resetTune();
 	}
+	if (d.date) dealDates(dotDate(d.date));
 	st.textsFrom = d.id;
 	if (!fresh && await loadLogo(d.id)) st.logoDeal = d.id;
 	else if (st.logo && logoOn()) { st.logoDeal = d.id; saveLogo(); }  /* a deal kiválasztása előtt feltöltött logó ehhez a dealhez tartozik */
@@ -1360,6 +1366,7 @@ async function clientStart() {
 		st.vals[set] = ['', '', ''];
 		if (d.date) vals()[2] = dotDate(d.date);
 	}
+	if (d.date) dealDates(dotDate(d.date));
 	st.textsFrom = st.deal.id;
 	let lk = null;
 	if (draft) { try { lk = localStorage.getItem(LKEY(st.deal.id)); } catch (e) { lk = null; } }
