@@ -1067,7 +1067,7 @@ async function boothSave() {
 		compose(c.getContext('2d'), B, 'punch');
 		const blob = await new Promise((res, rej) => c.toBlob(x => (x ? res(x) : rej(new Error('A PNG nem készült el.'))), 'image/png'));
 		const png = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || '')); fr.onerror = () => res(''); fr.readAsDataURL(blob); });
-		await X.saveBooth(st.deal.id, png, D[st.di].name + ' – ' + cur().label);
+		await X.saveBooth(st.deal.id, png, D[st.di].name + ' – ' + cur().label, snapshot());
 		saveSoon();
 		msg('✓ Elmentve a szelfigépnek – a gép a következő fotózásnál (vagy a beállítások mentésekor) ezt használja.', 'ok');
 		/* v2.9.248: ha a szelfigépből nyílt, mentés után vissza a programba (az ablak bezárul, a gép újratölti a sablont) */

@@ -89,6 +89,12 @@ function cp_booth_tpl_get($deal) {
 }
 /* 2026-11-28: a deal szelfigép-sablonja a Szelfigép-beállításokhoz (előnézet) – a panel sablonja, különben az ügyfélportálon mentett */
 /* 12-10: a panel-belépés nem WP-belépés → nopriv is kell (enélkül 400 „0” → „Hiba” a Sablon résznél) */
+/* 12-18: a szerkeszthető változat: a panelben mentett beállítás, ha nincs (pl. kész PNG), az ügyfélportálon mentett */
+function cp_booth_tpl_snap($deal, $bt) {
+	if (!empty($bt['snap']) && is_array($bt['snap'])) { return $bt['snap']; }
+	$p = function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null; $a = $p ? cp_portal_answers($p->id) : array();
+	return isset($a['photo_template']['snap']) && is_array($a['photo_template']['snap']) ? $a['photo_template']['snap'] : null;
+}
 add_action('wp_ajax_nopriv_cp_booth_tpl_info', 'cp_booth_ajax_tpl_info'); add_action('wp_ajax_cp_booth_tpl_info', 'cp_booth_ajax_tpl_info');
 function cp_booth_ajax_tpl_info() {
 	cp_el_auth();
@@ -96,7 +102,7 @@ function cp_booth_ajax_tpl_info() {
 	$deal = (int) ($_POST['deal'] ?? 0); if (!$deal) { cp_el_err('Hibás kérés.'); }
 	$u = wp_upload_dir(null, false); $toUrl = function ($path) use ($u) { $b = wp_normalize_path($u['basedir']); $p = wp_normalize_path($path); return strpos($p, $b) === 0 ? $u['baseurl'] . substr($p, strlen($b)) : ''; };
 	$bt = cp_booth_tpl_get($deal);
-	if ($bt) { wp_send_json_success(array('url' => $toUrl($bt['path']) . '?v=' . (int) $bt['at'], 'name' => (string) $bt['name'], 'at' => wp_date('Y.m.d. H:i', (int) $bt['at']), 'by' => (string) ($bt['by'] ?? ''), 'src' => 'panel',
+	if ($bt) { wp_send_json_success(array('url' => $toUrl($bt['path']) . '?v=' . (int) $bt['at'], 'name' => (string) $bt['name'], 'at' => wp_date('Y.m.d. H:i', (int) $bt['at']), 'by' => (string) ($bt['by'] ?? ''), 'src' => 'panel', 'snap' => cp_booth_tpl_snap($deal, $bt),
 		'more' => array_map(function ($x) use ($toUrl) { return array('url' => $toUrl(cp_sb_dir() . '/' . basename((string) $x['f'])) . '?v=' . (int) $x['at'], 'name' => (string) $x['name'], 'at' => wp_date('Y.m.d. H:i', (int) $x['at']), 'by' => (string) ($x['by'] ?? '')); }, array_values($bt['more'] ?? array())))); }
 	$p = function_exists('cp_portal_get_by_deal') ? cp_portal_get_by_deal($deal) : null;
 	$a = $p ? cp_portal_answers($p->id) : array(); $t = isset($a['photo_template']) && is_array($a['photo_template']) ? $a['photo_template'] : null;
@@ -139,7 +145,9 @@ function cp_booth_ajax_tpl_save() {
 		$mo[] = array('f' => $f, 'at' => time(), 'name' => $nm, 'by' => $by); $old['more'] = $mo; $old['at'] = time(); $m[(string) $deal] = $old;
 	} else {
 	if ($old && !empty($old['f'])) { @unlink(cp_sb_dir() . '/' . basename($old['f'])); }
-	$m[(string) $deal] = array('f' => $f, 'at' => time(), 'name' => $nm, 'by' => $by, 'more' => $old['more'] ?? array());
+	/* 12-18: a Sablonkészítő beállításai (sablon, feliratok) – a „Szerkesztés” ezzel nyílik újra */
+	$sn = json_decode(wp_unslash((string) ($_POST['snap'] ?? '')), true); $sn = is_array($sn) && strlen((string) wp_json_encode($sn)) < 4000 ? $sn : null;
+	$m[(string) $deal] = array('f' => $f, 'at' => time(), 'name' => $nm, 'by' => $by, 'more' => $old['more'] ?? array()) + ($sn ? array('snap' => $sn) : array());
 	}
 	update_option('cp_booth_tpl', $m, false);
 	if (function_exists('cp_audit_add')) { cp_audit_add('deal', 'booth_tpl', 'Sablon mentve a szelfigéphez', 'deal:' . $deal, $m[(string) $deal]['name']); }
