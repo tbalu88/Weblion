@@ -49,7 +49,7 @@ function cp_set_data() {
 		'mail' => array('px_on' => get_option('cp_px_on', '1') === '1', 'sync_on' => get_option('cp_imp_sync_on') === '1', 'sync_last' => !empty($sy['last']) ? wp_date('Y.m.d. H:i', (int) $sy['last']) : '', 'sync_n' => (int) ($sy['n'] ?? 0), 'sync_err' => (string) ($sy['err'] ?? ''),
 			'imap' => array('host' => $io['host'] ?? '', 'user' => $io['user'] ?? '', 'pw' => function_exists('cp_imp_pw') && cp_imp_pw() !== ''),
 			'send' => $so ? array('on' => (int) $so['on'], 'users' => array_map('intval', (array) $so['users']), 'from_name' => $so['from_name'], 'sign' => $so['sign'], 'host' => $so['host'], 'port' => (int) $so['port'], 'secure' => $so['secure'], 'append' => (int) $so['append'], 'sent_folder' => $so['sent_folder'] !== '' && function_exists('cp_imp_utf8') ? cp_imp_utf8($so['sent_folder']) : '') : null),
-		'ai' => $ai ? array('on' => (int) $ai['on'], 'model' => $ai['model'], 'models' => cp_ai_models(), 'effort' => $ai['effort'], 'style' => $ai['style'], 'key' => cp_ai_key() !== '') : null,
+		'ai' => $ai ? array('on' => (int) $ai['on'], 'model' => $ai['model'], 'models' => cp_ai_models(), 'effort' => $ai['effort'], 'style' => $ai['style'], 'key' => function_exists('cp_st_secret') && (string) cp_st_secret('ai_key') !== '', 'prov' => $ai['prov'], 'orkey' => function_exists('cp_st_secret') && (string) cp_st_secret('ai_or_key') !== '') : null,
 		'rot' => function_exists('cp_crm_rot_opts') ? cp_crm_rot_opts() : null, /* v2.9.124 */
 		'panel' => array('stage_write' => (int) !empty($po['stage_write']), 'backgrounds' => (string) $po['backgrounds'], 'bg_pairs' => (string) ($po['bg_pairs'] ?? ''), 'unknown' => function_exists('cp_panel_bg_pairs_unknown') ? cp_panel_bg_pairs_unknown() : array()),
 		'wp' => array(
@@ -249,6 +249,10 @@ function cp_set_ajax_admin() {
 			$e = sanitize_key($p('effort', 'medium')); if (in_array($e, array('low', 'medium', 'high'), true)) { $o['effort'] = $e; }
 			$o['style'] = mb_substr(sanitize_textarea_field($p('style')), 0, 2000);
 			update_option('cp_ai_opts', $o, false);
+			$pv = sanitize_key($p('prov', 'anthropic')); $o['prov'] = $pv === 'openrouter' ? 'openrouter' : 'anthropic'; update_option('cp_ai_opts', $o, false);
+			$ok = trim((string) $p('orkey'));
+			if ($p('orkey_clear')) { cp_st_secret_set('ai_or_key', ''); }
+			elseif ($ok !== '') { if (!preg_match('/^sk-or-[A-Za-z0-9_\-]{20,}$/', $ok)) { cp_el_err('Ez nem OpenRouter API-kulcsnak tűnik (sk-or-… kezdetű).'); } cp_st_secret_set('ai_or_key', $ok); }
 			$k = trim((string) $p('key'));
 			if ($p('key_clear')) { cp_st_secret_set('ai_key', ''); $msg = 'AI mentve, a kulcs törölve.'; }
 			elseif ($k !== '') { if (!preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,}$/', $k)) { cp_el_err('Ez nem Anthropic API-kulcsnak tűnik (sk-ant-… kezdetű).'); } cp_st_secret_set('ai_key', $k); $msg = 'AI mentve, a kulcs beállítva.'; }

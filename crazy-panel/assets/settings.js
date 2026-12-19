@@ -370,11 +370,14 @@
 	function secAi(box, d) {
 		const a = d.ai;
 		if (!a) { box.innerHTML = '<h2>AI</h2><p class="cs-muted">Az AI-modul nincs betöltve.</p>'; return; }
-		box.innerHTML = '<h2>AI válaszvarázsló</h2><p class="cs-note">A levelekre az AI válaszpiszkozatot ír a korábbi levelek és a deal adatai alapján. A nevek, e-mail-címek és telefonszámok álnevesítve mennek ki. A kulcsot a console.anthropic.com oldalon hozod létre; a panel titkosítva tárolja és nem mutatja vissza.</p>' +
-			'<div class="cs-card">' + sw('on', a.on, 'AI válasz bekapcsolva') + '<label class="cs-lbl">API-kulcs ' + (a.key ? '<span class="cs-st ok">beállítva</span>' : '<span class="cs-st bad">nincs</span>') + '</label>' + secret('key', a.key, 'sk-ant-…') +
+		box.innerHTML = '<h2>AI válaszvarázsló</h2><p class="cs-note">A levelekre az AI válaszpiszkozatot ír a korábbi levelek és a deal adatai alapján. A nevek, e-mail-címek és telefonszámok álnevesítve mennek ki. Ugyanaz a Claude-modell fut az OpenRouteren (openrouter.ai → Keys) vagy közvetlenül az Anthropicnál (console.anthropic.com); a panel a kulcsokat titkosítva tárolja és nem mutatja vissza.</p>' +
+			'<div class="cs-card">' + sw('on', a.on, 'AI válasz bekapcsolva') +
+				'<label class="cs-lbl">Szolgáltató</label><select data-k="prov"><option value="openrouter"' + (a.prov === 'openrouter' ? ' selected' : '') + '>OpenRouter (az OpenRouter-egyenlegből)</option><option value="anthropic"' + (a.prov !== 'openrouter' ? ' selected' : '') + '>Anthropic (közvetlen)</option></select>' +
+				'<label class="cs-lbl">OpenRouter API-kulcs ' + (a.orkey ? '<span class="cs-st ok">beállítva</span>' : '<span class="cs-st bad">nincs</span>') + '</label>' + secret('orkey', a.orkey, 'sk-or-…') +
+				'<label class="cs-lbl">Anthropic API-kulcs ' + (a.key ? '<span class="cs-st ok">beállítva</span>' : '<span class="cs-st bad">nincs</span>') + '</label>' + secret('key', a.key, 'sk-ant-…') +
 			'<div class="cs-grid"><label>Modell<select data-k="model">' + Object.keys(a.models).map(k => '<option value="' + esc(k) + '"' + (k === a.model ? ' selected' : '') + '>' + esc(a.models[k]) + '</option>').join('') + '</select></label><label>Alaposság<select data-k="effort">' + [['low', 'gyors'], ['medium', 'kiegyensúlyozott'], ['high', 'alapos']].map(x => '<option value="' + x[0] + '"' + (a.effort === x[0] ? ' selected' : '') + '>' + x[1] + '</option>').join('') + '</select></label></div>' +
 			'<label class="cs-lbl">Stílus, szabályok (nem kötelező)</label><textarea data-k="style" rows="4" placeholder="pl. tegeződünk, rövid bekezdések, a végén mindig kérdezzünk rá a dátumra">' + esc(a.style) + '</textarea></div><div class="cs-bar"><button type="button" class="cpx-btn" data-save>Mentés</button></div>';
-		box.querySelector('[data-save]').addEventListener('click', e => save(e.currentTarget, 'cp_set_admin', { sec: 'ai', on: val(box, 'on'), key: val(box, 'key'), key_clear: val(box, 'key_clear'), model: val(box, 'model'), effort: val(box, 'effort'), style: val(box, 'style') }));
+		box.querySelector('[data-save]').addEventListener('click', e => save(e.currentTarget, 'cp_set_admin', { sec: 'ai', on: val(box, 'on'), prov: val(box, 'prov'), orkey: val(box, 'orkey'), orkey_clear: val(box, 'orkey_clear'), key: val(box, 'key'), key_clear: val(box, 'key_clear'), model: val(box, 'model'), effort: val(box, 'effort'), style: val(box, 'style') }));
 	}
 	/* ------------------------------------------------------------ Salesmate-be írás, hátterek */
 	/* v2.9.124: rohadás – határidők és türelmi idők szakaszonként */

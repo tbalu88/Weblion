@@ -15,9 +15,11 @@ define('CP_AI_MODEL', 'claude-opus-5-5');
 
 function cp_ai_opts() {
 	$o = get_option('cp_ai_opts', array());
-	return wp_parse_args(is_array($o) ? $o : array(), array('on' => 0, 'model' => CP_AI_MODEL, 'effort' => 'medium', 'style' => ''));
+	return wp_parse_args(is_array($o) ? $o : array(), array('on' => 0, 'model' => CP_AI_MODEL, 'effort' => 'medium', 'style' => '', 'prov' => 'anthropic'));
 }
-function cp_ai_key() { return function_exists('cp_st_secret') ? (string) cp_st_secret('ai_key') : ''; }
+/* 2026-12-19: szolgáltató – Anthropic (közvetlen) vagy OpenRouter (ugyanaz a Claude, az OpenRouter-egyenlegből; Anthropic-kompatibilis végpont) */
+function cp_ai_or() { return cp_ai_opts()['prov'] === 'openrouter'; }
+function cp_ai_key() { return function_exists('cp_st_secret') ? (string) cp_st_secret(cp_ai_or() ? 'ai_or_key' : 'ai_key') : ''; }
 function cp_ai_ready() { $o = cp_ai_opts(); return !empty($o['on']) && cp_ai_key() !== ''; }
 function cp_ai_models() { return array('claude-opus-5-5' => 'Claude Opus 5.5 (legjobb minőség – ajánlott)', 'claude-sonnet-5-5' => 'Claude Sonnet 5.5 (gyorsabb, olcsóbb)'); }
 
@@ -69,19 +71,26 @@ function cp_ai_call($system, $messages, $schema = null, $max_tokens = 8000, $x =
 	$body = array('model' => $model, 'max_tokens' => $max_tokens, 'system' => $system, 'messages' => $messages,
 		'output_config' => array('effort' => in_array($eff, array('low', 'medium', 'high'), true) ? $eff : 'medium'));
 	if ($schema) { $body['output_config']['format'] = array('type' => 'json_schema', 'schema' => $schema); }
-	$headers = array('Content-Type' => 'application/json', 'x-api-key' => $key, 'anthropic-version' => '2026-10-21');
-	/* ha a biztonsági szűrő elutasítaná, a szerver az ajánlott tartalék modellel próbálja újra */
-	$body['fallbacks'] = 'default';
-	$headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+	$or = cp_ai_or();
+	if ($or) {
+		/* OpenRouter: Bearer-kulcs, „anthropic/claude-opus-5.5” modellnév; a szerveroldali tartalékmodellt (fallbacks) nem fogadja el */
+		$body['model'] = 'anthropic/' . preg_replace('/-(\d+)-(\d+)$/', '-$1.$2', $model);
+		$headers = array('Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . $key, 'anthropic-version' => '2026-10-21');
+	} else {
+		$headers = array('Content-Type' => 'application/json', 'x-api-key' => $key, 'anthropic-version' => '2026-10-21');
+		/* ha a biztonsági szűrő elutasítaná, a szerver az ajánlott tartalék modellel próbálja újra */
+		$body['fallbacks'] = 'default';
+		$headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+	}
 	if (function_exists('set_time_limit')) { @set_time_limit(150); }
-	$res = wp_remote_post('https://api.anthropic.com/v1/messages', array('timeout' => 120, 'headers' => $headers, 'body' => wp_json_encode($body)));
+	$res = wp_remote_post($or ? 'https://openrouter.ai/api/v1/messages' : 'https://api.anthropic.com/v1/messages', array('timeout' => 120, 'headers' => $headers, 'body' => wp_json_encode($body)));
 	if (is_wp_error($res)) { return new WP_Error('net', 'Az AI-szolgáltatás nem érhető el: ' . $res->get_error_message()); }
 	$code = (int) wp_remote_retrieve_response_code($res);
 	$j = json_decode((string) wp_remote_retrieve_body($res), true);
 	cp_ai_log_add($feat, $model, $j, $code >= 200 && $code < 300 && is_array($j), (string) ($x['ref'] ?? ''));
 	if ($code < 200 || $code >= 300) {
 		$m = is_array($j) && isset($j['error']['message']) ? $j['error']['message'] : 'HTTP ' . $code;
-		$hu = array(401 => 'Érvénytelen API-kulcs.', 403 => 'Az API-kulcsnak nincs jogosultsága.', 429 => 'Túl sok kérés vagy elfogyott a keret – próbáld újra pár perc múlva, vagy nézd meg az egyenleget a console.anthropic.com-on.', 529 => 'Az AI-szolgáltatás most túlterhelt – próbáld újra.');
+		$hu = array(401 => 'Érvénytelen API-kulcs.', 403 => 'Az API-kulcsnak nincs jogosultsága.', 429 => 'Túl sok kérés vagy elfogyott a keret – próbáld újra pár perc múlva, vagy nézd meg az egyenleget a ' . ($or ? 'openrouter.ai' : 'console.anthropic.com') . '-on.', 402 => 'Elfogyott az ' . ($or ? 'OpenRouter' : 'AI') . '-egyenleg – tölts fel kreditet.', 529 => 'Az AI-szolgáltatás most túlterhelt – próbáld újra.');
 		return new WP_Error('api', ($hu[$code] ?? 'Az AI-szolgáltatás hibát adott.') . ' (' . mb_substr($m, 0, 200) . ')');
 	}
 	if (!is_array($j)) { return new WP_Error('api', 'Érthetetlen válasz az AI-szolgáltatástól.'); }
