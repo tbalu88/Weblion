@@ -564,3 +564,11 @@ body.win .corner{display:none}
 
 
 .galbtn svg{width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:1.8}
+/* 12-19: lapozó a galéria fotónézetében – a kép alatt */
+[data-s=photo] .rv-img{flex-direction:column;gap:2vh}
+[data-s=photo] .ph-big{max-height:calc(100% - 11vh);min-height:0}
+.ph-nav{display:flex;align-items:center;justify-content:center;gap:2vh;flex:none}
+.ph-nav[hidden]{display:none}
+.ph-nav span{font-size:2.6vh;font-weight:700;min-width:12vh;text-align:center;font-variant-numeric:tabular-nums;opacity:.8}
+.ph-nav .big{height:7.5vh;min-height:0;min-width:22vh;font-size:2.8vh;padding:0 3vh;width:auto}
+.ph-nav button:disabled{opacity:.3}

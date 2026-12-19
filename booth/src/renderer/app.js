@@ -872,6 +872,7 @@
     else if (act === 'presave') { const n = $('#pre-name').value.trim(); if (!n) { $('[data-stmsg]').textContent = 'Adj nevet a sablonnak.'; return; } const L = preLoad(), cfg = {}; PRE_KEYS.forEach(k => { cfg[k] = S.cfg[k]; }); const ev = S.cfg.event && S.cfg.event.deal ? S.cfg.event : null; const i = L.findIndex(p => p.name === n); const p = { name: n, cfg, event: ev, at: Date.now() }; if (i >= 0) L[i] = p; else L.push(p); preStore(L); $('#pre-name').value = ''; preDraw(); $('[data-stmsg]').textContent = '„' + n + '” elmentve.'; }
     else if (act === 'export') { const cfg = {}; EXP_KEYS.forEach(k => { cfg[k] = S.cfg[k]; }); const blob = new Blob([JSON.stringify({ crazyBooth: 1, at: new Date().toISOString(), cfg, presets: preLoad() }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crazy-booth-beallitasok.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); $('[data-stmsg]').textContent = 'Exportálva.'; }
     else if (act === 'gallery') { gallery(); }
+    else if (act === 'phprev' || act === 'phnext') { phStep(act === 'phprev' ? -1 : 1); }
     else if (act === 'sboff') { tpEdit(); }
     else if (act === 'tslot') { S.sbs.act = Number(a.dataset.tslot); await kvSet('sbset:' + evKey(), S.sbs); await loadTemplate(); tplInfo(); modeInfo(); note('Aktív: ' + S.sbs.act + '. sablon' + (S.tpl ? ' (' + S.tpl.shots + ' fotó)' : '') + '.'); }
     else if (act === 'tslotx') {
@@ -938,6 +939,7 @@
     }
     if (e.key === 'F2' && S.scr !== 'sbed' && S.scr !== 'tped') openSettings();
     if (e.key === 'Escape') { if (S.scr === 'live') cancelRun(); else if (S.scr === 'settings' || S.scr === 'gallery' || S.scr === 'modes') show('start'); else if (S.scr === 'photo') gallery(); }
+    if (S.scr === 'photo' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) phStep(e.key === 'ArrowLeft' ? -1 : 1);
   });
   $('[data-s=start]').addEventListener('click', e => { if (!e.target.closest('[data-act]') && !e.target.closest('[data-evp]')) startTap(); });
   $('[data-modes]').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (b) { clearTimeout(S.idleT); run(b.dataset.mode); } });
@@ -1070,7 +1072,7 @@
     const ev = S.cfg.event; show('gallery');
     $('[data-glinfo]').textContent = ev.title || '';
     const grid = $('[data-glgrid]');
-    const L = (await B.list(ev.ev)).v || [];
+    const L = (await B.list(ev.ev)).v || []; S.glList = L;
     const fu = f => encodeURI('file://' + f.replace(/\\/g, '/')).replace(/'/g, '%27');
     grid.innerHTML = L.length ? L.map(p => '<button type="button" data-ph="' + p.photo + '" data-f="' + esc(p.file) + '"' + (p.video ? ' data-v="1" class="vid"' : '') + ' style="background-image:url(\'' + fu(p.video ? (p.poster || '') : p.file) + '\')">' + (p.video ? '<video muted loop playsinline preload="none" data-vs="' + esc(fu(p.file)) + '"></video>' : '') + '</button>').join('') : '<p>Még nincs kép ezen a rendezvényen.</p>';
     /* 2026-11-27: a videók (pl. az AI-rajz) a rácsban maguktól, némán, ismétlődve játszódnak, ha látszanak – egyszerre legfeljebb 8 */
@@ -1093,9 +1095,18 @@
     else { const src = await call(B.readImage, file); im.src = src; S.photoSrc = src; }
     S.lastPhoto = photo; $('[data-phdel]').hidden = !B.galDel; $('[data-phemail]').hidden = !canEmail();   /* 12-14: e-mail a Galériából is */
     $('[data-phqrbox]').hidden = true;
-    show('photo');
+    show('photo'); phNav();
     if (S.cfg.boothKey && qrOn()) showQr($('[data-phqrbox]'), $('[data-phqr]'), S.cfg.event.ev, photo);
   }
+  /* 12-19: lapozó a galéria fotónézetében (a kép alatt): előző / következő a galéria sorrendjében */
+  const phIdx = () => (S.glList || []).findIndex(p => String(p.photo) === String(S.lastPhoto));
+  function phNav() {
+    const L = S.glList || [], i = phIdx(), n = $('[data-phnav]');
+    n.hidden = i < 0 || L.length < 2; if (n.hidden) return;
+    $('[data-phpos]').textContent = (i + 1) + ' / ' + L.length;
+    $('[data-act=phprev]').disabled = i <= 0; $('[data-act=phnext]').disabled = i >= L.length - 1;
+  }
+  function phStep(d) { const L = S.glList || [], p = L[phIdx() + d]; if (p) { clearTimeout(S.idleT); openPhoto(p.photo, p.file, !!p.video); } }
   $('[data-glgrid]').addEventListener('click', e => {
     const b = e.target.closest('[data-ph]'); if (!b) return;
     if (S.gsel) { const ph = b.dataset.ph; if (S.gsel.has(ph)) S.gsel.delete(ph); else S.gsel.add(ph); glMark(); glTb(); return; }
