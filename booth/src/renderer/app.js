@@ -624,6 +624,7 @@
     const cv = $('[data-out]'), vo = $('[data-outv]');
     vo.hidden = true; vo.removeAttribute('src'); cv.hidden = false;
     BoothCompose.compose(cv, S.shots, { title: S.cfg.title || 'EventCrazy', date: today(), tpl: S.tpl });
+    if (noKey()) wmark(cv);   /* 12-20: érvényes gépkulcs nélkül vízjeles (nyomat és galéria) */
     $('[data-printui]').hidden = false; $('[data-stickerbtn]').hidden = !U().sticker;
     if (!again) { S.copies = Number(S.cfg.copies) || 1; S.retakes = 0; }
     $('[data-cpn]').textContent = S.copies;
@@ -907,7 +908,7 @@
       const f = $('[data-form]'), o = {};
       ['camera', 'dccUrl', 'camId', 'camRes'].forEach(k => { o[k] = f.elements[k].value; });
       o.mirror = f.elements.mirror.checked;
-      o.boothKey = f.elements.boothKey.value.trim();
+      o.boothKey = f.elements.boothKey.value.trim(); if (o.boothKey !== String(S.cfg.boothKey || '')) lsSet('cb_keybad', false);   /* új kulcs: a következő jelentés dönt */
       const pick = f.querySelector('input[name=evpick]:checked');
       if (pick && S.evList) {
         const e = Number(pick.value) >= 0 ? S.evList[Number(pick.value)] : null;
@@ -1920,6 +1921,18 @@
     } catch (e) { S.dnp = { why: e.message }; }
     finally { S.dnpBusy = false; }
   }
+  /* 12-20: biztonság – üres vagy a panel által elutasított gépkulcs = bemutató mód (vízjeles kép; AI kulcs nélkül eleve nincs).
+     Internet nélkül a jó kulcs nem válik vízjelessé: csak a panel kifejezett elutasítása kapcsolja be, a következő sikeres jelentés kikapcsolja. */
+  const noKey = () => !(S.cfg && String(S.cfg.boothKey || '').trim()) || lsGet('cb_keybad', false) === true;
+  function wmark(c) {
+    const g = c.getContext('2d'), W = c.width, H = c.height, fs = Math.round(Math.max(W, H) / 16), t = 'EventCrazy – bemutató';
+    g.save(); g.translate(W / 2, H / 2); g.rotate(-Math.PI / 6);
+    g.font = '800 ' + fs + 'px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineWidth = Math.max(2, fs / 18); g.strokeStyle = 'rgba(0,0,0,.22)'; g.fillStyle = 'rgba(255,255,255,.32)';
+    const step = fs * 3.2, ext = Math.hypot(W, H);
+    for (let y = -ext / 2; y <= ext / 2; y += step) for (let x = -ext / 2 + ((y / step) % 2 ? step : 0); x <= ext / 2; x += step * 4) { g.strokeText(t, x, y); g.fillText(t, x, y); }
+    g.restore();
+  }
   async function beat() {
     if (!B.beat || !S.cfg || !S.cfg.boothKey) return;
     if (B.disk) { try { S.disk = (await call(B.disk)).pct; } catch (e) { /* */ } }
@@ -1932,7 +1945,7 @@
     const body = { em_s: S.emShown || '', em_a: S.emAck || '', sys, disk: S.disk || 0, deal: ev.deal || 0, title: ev.title || '', ver: S.cfg.version + (S.uiVer ? '/' + S.uiVer : ''), scr: S.bye ? 'bye' : S.scr, paper: pp, queue: st.queued || 0, guests: st.guests || 0, prints: (pc && pc.total) || 0, lim: (() => { const a = allowed('', 1e6); return a.n < 1e6 ? a.n : null; })(), dnp: S.dnp && S.dnp.left != null ? { l: S.dnp.left, i: S.dnp.init, a: Math.round(S.dnp.at / 1000) } : null,
       ev: ev.ev || '', probs: [...new Set([...(S.warnL || []), ...(S.pfAt && Date.now() - S.pfAt < 30 * 60000 ? S.pfProbs || [] : [])])].slice(0, 8),
       xp: WEB() ? 'webkamera ' + ((U().expoOfs || 0) > 0 ? '+' : '') + (U().expoOfs ? (U().expoOfs) + '/3' : '0') : ((U().camProps || {}).iso ? 'ISO ' + U().camProps.iso + (Date.now() < (XG.manUntil || 0) ? ' (kézi)' : '') : ''), aipv: (S.aip || lsGet('cb_aip', null) || {}).v || '', stpv: (lsGet('cb_stp', null) || {}).v || '', upd_res: S.updRes || '', err: S.lastErr ? S.lastErr.m : '', err_at: S.lastErr ? Math.round(S.lastErr.t / 1000) : 0, cam, net: navigator.onLine, station: isStation(), pstuck: S.pst ? S.pst.at : 0, pstuck_n: S.pst ? S.pst.n : 0, disk: S.disk == null ? null : S.disk };
-    try { const r = await call(B.beat, body); S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r && r.stp && Array.isArray(r.stp.list)) lsSet('cb_stp', r.stp); if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); if (r && 'em' in r) emApply(r.em); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
+    try { const r = await call(B.beat, body); if (lsGet('cb_keybad', false)) { lsSet('cb_keybad', false); B.log('gépkulcs: a panel elfogadja – vízjel ki'); } S.beatFast = r && r.fast ? Date.now() + 3 * 60000 : 0; if (r && r.diag) { D.full = true; diagNow('a panel kérte'); } if (r && r.upd) remoteUpd(); if (r) panelCmds(r); if (r && 'xref' in r) { S.xref = r.xref || null; lsSet('cb_xref', S.xref); } if (r && r.aip && r.aip.list) { S.aip = r.aip; lsSet('cb_aip', r.aip); } if (r && r.stp && Array.isArray(r.stp.list)) lsSet('cb_stp', r.stp); if (r) remoteApply(r); if (r && r.tat) tplNewer(r.tat); if (r && 'em' in r) emApply(r.em); } catch (e) { /* net nélkül nincs jelentés – a következő perc pótolja */ if (/nem engedélyezett|forbidden|gépkulcs/i.test(e.message) && !lsGet('cb_keybad', false)) { lsSet('cb_keybad', true); B.log('gépkulcs: a panel elutasítja – vízjeles bemutató mód'); } if (navigator.onLine) diagSoon('állapotjelentés: ' + e.message); }
   }
   /* 12-11: percenként; ha a panelen épp nézik a Szelfigépek oldalt (válaszban fast=1), 8 mp-enként – így a távparancs 10 mp alatt átmegy */
   /* 12-14: a Kezelőben átírt, de nem mentett beállítás a „Fotózás indítása” gombbal is mentődik (eddig elveszett, pl. a visszaszámlálás) */
