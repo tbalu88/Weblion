@@ -67,4 +67,13 @@ add_action('rest_api_init', function () {
 		if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $to)) { $d = new DateTime('now', wp_timezone()); $d->modify('last sunday'); $to = $d->format('Y-m-d'); }
 		return cp_rep_data($to);
 	}));
+	/* 2026-12-20: az ütemezett marketing-riportok (heti riport, napi ügyelet) a Pumble riport-csatornájába írnak – a webhook a szerveren marad */
+	register_rest_route('crazy-bridge/v1', '/cp-pumble', array('methods' => 'POST', 'permission_callback' => function () { return !empty($GLOBALS['cb_authed']); }, 'callback' => function (WP_REST_Request $r) {
+		$t = trim(mb_substr((string) $r->get_param('text'), 0, 3500));
+		if ($t === '') { return new WP_Error('cp_empty', 'Üres üzenet.', array('status' => 400)); }
+		$h = function_exists('cp_wl_hook') ? cp_wl_hook() : '';
+		if ($h === '') { return new WP_Error('cp_nohook', 'Nincs beállítva a Pumble riport-csatorna.', array('status' => 409)); }
+		$res = cp_el_pumble($t, $h);
+		return is_wp_error($res) ? new WP_Error('cp_pumble', $res->get_error_message(), array('status' => 502)) : array('ok' => true);
+	}));
 });
