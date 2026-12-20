@@ -11,12 +11,14 @@ API=https://api.github.com/repos/tbalu88/Weblion
 B=https://tartalek.eventcrazy.hu/wp-json/crazy-bridge/v1
 DEST=plugins/crazy-booth-ui
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-curl -s "$API/releases/tags/booth-v$V" > "$T/rel.json"
+# 2026-12-20: a tároló privát – a GitHub-API-t hitelesítve kérjük (gh), ha elérhető
+gget() { if command -v gh >/dev/null 2>&1; then gh api "${API#https://api.github.com/}$1" "${@:2}"; else curl -sfL "${@:2}" "$API$1"; fi; }
+gget "/releases/tags/booth-v$V" > "$T/rel.json"
 id() { python3 -c 'import sys,json;n=sys.argv[2];print(next((str(a["id"]) for a in json.load(open(sys.argv[1]))["assets"] if a["name"]==n),""))' "$T/rel.json" "$1"; }
 AJ=$(id "CrazyBooth-$V-app.json"); AZ=$(id "CrazyBooth-$V-app.zip")
 [ -n "$AJ" ] && [ -n "$AZ" ] || { echo "HIBA: a booth-v$V kiadásban nincs kis csomag"; exit 1; }
-curl -sfL -H 'Accept: application/octet-stream' -o "$T/app.json" "$API/releases/assets/$AJ"
-curl -sfL -H 'Accept: application/octet-stream' -o "$T/app.zip" "$API/releases/assets/$AZ"
+gget "/releases/assets/$AJ" -H 'Accept: application/octet-stream' > "$T/app.json"
+gget "/releases/assets/$AZ" -H 'Accept: application/octet-stream' > "$T/app.zip"
 SHA=$(sha256sum "$T/app.zip" | cut -c1-64)
 python3 - "$T/app.json" "$SHA" <<'PY'
 import sys,json
