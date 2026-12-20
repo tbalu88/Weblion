@@ -1,0 +1,43 @@
+# Régi Crazy Booth kiadások törlése – csak kézzel indítható (Actions → „Régi Crazy Booth kiadások törlése” → Run workflow).
+# A megtartandó kiadásokat a „keep” mezőben adod meg (alapból a két legújabb: Windows 0.20.21 és Mac 0.21.0).
+# Biztonság: csak akkor töröl, ha a „confirm” mezőbe TORLES-t írsz; nélküle csak kilistázza, mit törölne.
+# Csak a „booth-v” kezdetű kiadásokat érinti, a git-címkéket (tageket) nem törli.
+name: Régi Crazy Booth kiadások törlése
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep:
+        description: 'Megtartandó kiadások (szóközzel elválasztva)'
+        required: true
+        default: 'booth-v0.21.0 booth-v0.20.21'
+      confirm:
+        description: 'Írd be: TORLES (különben csak próbafuttatás)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kiadások törlése
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: ${{ inputs.keep }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          gh api "repos/$R/releases?per_page=100" --paginate --jq '.[] | "\(.id) \(.tag_name)"' > rel.txt
+          for k in $KEEP; do grep -q " $k$" rel.txt || { echo "::error::A megtartandó kiadás nem létezik: $k – nem törlök semmit."; exit 1; }; done
+          n=0
+          while read -r id tag; do
+            case " $KEEP " in *" $tag "*) echo "megtartva: $tag"; continue;; esac
+            case "$tag" in booth-v*) ;; *) echo "kihagyva (nem Crazy Booth): $tag"; continue;; esac
+            if [ "$CONFIRM" = "TORLES" ]; then gh api -X DELETE "repos/$R/releases/$id" >/dev/null && echo "törölve: $tag"; else echo "törölné: $tag"; fi
+            n=$((n+1))
+          done < rel.txt
+          if [ "$CONFIRM" = "TORLES" ]; then echo "Kész: $n kiadás törölve."; else echo "Próbafuttatás: $n kiadást törölne. Élesben: confirm = TORLES."; fi
