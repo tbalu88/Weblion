@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.545');
+define('CP_PANEL_VER', '2.9.546');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -1787,12 +1787,17 @@ function cp_el_form_keys() { return array('pk', 'jt', 'pa', 'pt', 'sa', 'no', 'r
 function cp_el_form_follow(&$v) {
 	$FF = array_flip(cp_el_form_keys()); $fs = isset($v['fs']) && is_array($v['fs']) ? $v['fs'] : array();
 	if (empty($v['r']) || !is_array($v['r'])) { $v['r'] = array(); }
+	/* 12-21: csak akkor vándorol az adat, ha a korábbi kezelő egy másik sorba került (sorrendcsere); ha lecserélték
+	   (más kezelő lett a sorban, a régi már nincs a dealen), az adatlap a sorban marad – a rendezvényen ott dolgozó töltötte ki */
+	$ks = array(); foreach ($v['r'] as $row) { if (is_array($row) && (string) ($row['k'] ?? '') !== '') { $ks[(string) $row['k']] = 1; } }
 	foreach ($v['r'] as $j => $row) {
 		if (!is_array($row)) { continue; }
 		$d = array_intersect_key($row, $FF); $k = (string) ($row['k'] ?? '');
 		if (!$d) { unset($v['r'][$j]['fk']); continue; }
 		if (!isset($row['fk'])) { if ($k !== '') { $v['r'][$j]['fk'] = $k; } continue; }
-		if ((string) $row['fk'] !== $k) { $fs[(string) $row['fk']] = $d; $v['r'][$j] = array_diff_key($row, $FF); unset($v['r'][$j]['fk']); }
+		if ((string) $row['fk'] === $k) { continue; }
+		if (isset($ks[(string) $row['fk']])) { $fs[(string) $row['fk']] = $d; $v['r'][$j] = array_diff_key($row, $FF); unset($v['r'][$j]['fk']); }
+		elseif ($k !== '') { $v['r'][$j]['fk'] = $k; } else { unset($v['r'][$j]['fk']); }
 	}
 	foreach (array(false, true) as $tbOk) { /* először a sima kezelő-sor kapja vissza, utána a telepítő / bontó sor */
 		foreach ($v['r'] as $j => $row) {

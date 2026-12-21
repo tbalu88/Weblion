@@ -2165,7 +2165,7 @@ function elLines(m) {
 		const calH = useCal ? (elHas(cal.h) ? String(cal.h) : (cw && !cw.est ? String(Math.round((cw.e - cw.s) / 30) / 2) : '')) : '';
 		const r0p = (elHas(r0.h) && String(r0.hsm == null ? '' : r0.hsm) === smh) ? String(r0.h) : '';
 		const r0h = useCal && elHas(r0.hc) ? String(r0.hc) : (r0p ? r0p : (calH ? calH : smh));
-		const hasTb = rows.some(r => r.tb); /* 12-14: telepítő / bontó van a dealen → a kezelők minimumdíja nem jár */
+		const hasTb = rows.some(r => r.tb); /* 12-14: telepítő / bontó van a dealen → a kezelők (nem a hostessek) minimumdíja nem jár */
 		const TB = Object.assign({ tel: 4500, bon: 4500, bp: 5000, km: 130, sup: 2500 }, ELC.tb || {});
 		rows.forEach((row, idx) => {
 			const kk = row.i === 'r0' ? elR0Kez(d, row, useCal ? cal : null) : { id: row.k || '', unk: '', src: row.ca ? 'naptár' : '' };
@@ -2181,7 +2181,7 @@ function elLines(m) {
 			if (tbT) { munka = (row.tb !== 'bon' ? elNum(TB.tel) : 0) + (row.tb !== 'tel' ? elNum(TB.bon) : 0); }
 			else if (hN > 0) {
 				munka = hN * elNum(R.rate) + pack + hxN * elNum(R.hxr);
-				if (!hasTb && elNum(R.min) > 0 && munka < elNum(R.min)) { munka = elNum(R.min); minA = true; }
+				if ((!hasTb || (kz && kz.role === 'host')) && elNum(R.min) > 0 && munka < elNum(R.min))   /* 12-21: a hostess minimuma telepítő / bontó mellett is jár */ { munka = elNum(R.min); minA = true; }
 			}
 			let kisz = 0, kiszTxt = '', kiszMiss = false, kiszTip = '';
 			if (elHas(row.kx)) { kisz = elNum(row.kx); kiszTxt = 'kézi összeg'; kiszTip = 'Kézzel megadott kiszállási díj (csak ennél a kezelőnél)'; }
