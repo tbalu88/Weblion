@@ -2178,7 +2178,8 @@ function elLines(m) {
 			const hN = elNum(h), hxN = elNum(rhx);
 			const pack = tbT ? 0 : elHas(row.p) ? elNum(row.p) : elNum(R.pack);
 			let munka = 0, minA = false;
-			if (tbT) { munka = (row.tb !== 'bon' ? elNum(TB.tel) : 0) + (row.tb !== 'tel' ? elNum(TB.bon) : 0); }
+			const akos = !!(kz && /ákos/i.test(kz.name || '')), tbTel = akos ? 5000 : elNum(TB.tel), tbBon = akos ? 5000 : elNum(TB.bon);   /* 12-21: Ákosnak telepítés és bontás 5000–5000 Ft */
+			if (tbT) { munka = (row.tb !== 'bon' ? tbTel : 0) + (row.tb !== 'tel' ? tbBon : 0); }
 			else if (hN > 0) {
 				munka = hN * elNum(R.rate) + pack + hxN * elNum(R.hxr);
 				if ((!hasTb || (kz && kz.role === 'host')) && elNum(R.min) > 0 && munka < elNum(R.min))   /* 12-21: a hostess minimuma telepítő / bontó mellett is jár */ { munka = elNum(R.min); minA = true; }
@@ -2204,7 +2205,7 @@ function elLines(m) {
 			if (past && !row.fu && !tbT) miss.push('kezelői adatok');
 			const locWarn = !d.manual && !elHas(st.km) && !elHas(row.kx) && !!geo && !!geo.b && d.kd != null && elNum(d.kd) > (elNum(ELC.kdBp) || 10000);
 			if (locWarn) miss.push('helyszín?');
-			out.push({ tbL: tbT ? (row.tb === 'tel' ? 'Telepítő' : row.tb === 'bon' ? 'Bontó' : 'Telepítő + bontó') : '', d, st, row, idx, n: rows.length, kid: kk.id, unk: kk.unk, kz, R, h, hOver, smh, hN, hx: rhx, dhx: hx, hxN, pack, munka, minA, geo, kisz, kiszTxt, kiszMiss, pk, jt, corr, tot, past, miss, paid: !!row.pd, ok: row.ok === '1' || row.ok === 1, kiszTip, locWarn, cal, useCal, calH, kSrc: kk.src || '', win: elWin(d, cal, hN + hxN), locShow: useCal && (cal.loc || cal.hl) ? (cal.loc || cal.hl) : d.loc, days: Math.round((parseYmd(d.date) - parseYmd(tdy)) / 864e5), tar: kz ? kz.name + ' tarifája' : 'Alap kezelői tarifa (nincs kezelő kiválasztva)' });
+			out.push({ tbTel, tbBon, tbL: tbT ? (row.tb === 'tel' ? 'Telepítő' : row.tb === 'bon' ? 'Bontó' : 'Telepítő + bontó') : '', d, st, row, idx, n: rows.length, kid: kk.id, unk: kk.unk, kz, R, h, hOver, smh, hN, hx: rhx, dhx: hx, hxN, pack, munka, minA, geo, kisz, kiszTxt, kiszMiss, pk, jt, corr, tot, past, miss, paid: !!row.pd, ok: row.ok === '1' || row.ok === 1, kiszTip, locWarn, cal, useCal, calH, kSrc: kk.src || '', win: elWin(d, cal, hN + hxN), locShow: useCal && (cal.loc || cal.hl) ? (cal.loc || cal.hl) : d.loc, days: Math.round((parseYmd(d.date) - parseYmd(tdy)) / 864e5), tar: kz ? kz.name + ' tarifája' : 'Alap kezelői tarifa (nincs kezelő kiválasztva)' });
 		});
 	});
 	return out;
@@ -2442,7 +2443,7 @@ function elRowHtml(L, g, locked) {
 	// hosszabbítás (dealszintű)
 	const hxSel = (first ? '<select class="tsel hx ' + (L.dhx ? 'set' : '') + '" data-ef="hx" aria-label="Hosszabbítás"' + dis + '>' + (C.hxSm && C.hxInt ? HX8.filter(o => !/\./.test(o[0])) : HX8).map(o => '<option value="' + o[0] + '"' + (String(L.dhx) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' : (elHas(row.rhx) ? '' : '<span class="mu">' + (L.hxN ? '+' + String(L.hx).replace('.', ',') + ' ó' : '') + '</span>')) + (elHas(row.rhx) ? '<small class="mu" title="A kezelő adatlapja szerint">kezelő: ' + (L.hxN ? '+' + String(L.hx).replace('.', ',') + ' ó' : 'nem volt') + '</small>' : '');
 	// képletek a tooltipben, a kezelő saját tarifájával
-	const munkaTip = L.tbL ? L.tbL + ' – fix díj (telepítés ' + ft(elNum((ELC.tb || {}).tel || 4500)) + ', bontás ' + ft(elNum((ELC.tb || {}).bon || 4500)) + '), nem a deal óraszáma szerint' : (L.hN ? (String(L.h).replace('.', ',') + ' ó × ' + ft(elNum(L.R.rate)) + ' + pakolás ' + ft(L.pack) + (L.hxN ? ' + hossz. ' + String(L.hx).replace('.', ',') + ' ó × ' + ft(elNum(L.R.hxr)) : '') + (L.minA ? ' → minimum ' + ft(elNum(L.R.min)) : '')) + ' = ' + ft(L.munka) : 'Hiányzik az óraszám') + '\n' + L.tar;
+	const munkaTip = L.tbL ? L.tbL + ' – fix díj (telepítés ' + ft(L.tbTel) + ', bontás ' + ft(L.tbBon) + '), nem a deal óraszáma szerint' : (L.hN ? (String(L.h).replace('.', ',') + ' ó × ' + ft(elNum(L.R.rate)) + ' + pakolás ' + ft(L.pack) + (L.hxN ? ' + hossz. ' + String(L.hx).replace('.', ',') + ' ó × ' + ft(elNum(L.R.hxr)) : '') + (L.minA ? ' → minimum ' + ft(elNum(L.R.min)) : '')) + ' = ' + ft(L.munka) : 'Hiányzik az óraszám') + '\n' + L.tar;
 	const locTip = L.locWarn ? '⚠ A Salesmate kiszállási díja ' + ft(elNum(d.kd)) + ' – ez vidéki helyszínre utal, de a helyszín mező: „' + (d.loc || '') + '”. Javítsd a „Rendezvény helyszíne” mezőt a Salesmate-ben, vagy add meg a km-t (✎ → Km egy irányba).\n\n' : '';
 	const kiszTip = locTip + (L.kiszMiss ? L.kiszTxt : L.kiszTxt + '\n' + L.kiszTip + '\n' + L.tar + ' (beállítás: Kezelők → ✎)');
 	// adatlap: parkolás/jatt, papír, elégedettség, gép, megjegyzés, korrekció, fotók – egy oszlopban
