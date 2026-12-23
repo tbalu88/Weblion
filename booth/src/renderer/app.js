@@ -2141,7 +2141,7 @@
     show('busy'); const say = tx => { $('[data-busyt]').textContent = tx; }; say('Matricaív nyomtatása…');
     try {
       const st = S.stk;
-      if (st.paper === '4x7' && window.PixCut && U().stickerPrinter === 'pixcut') { await window.PixCut.printSheet(st.sheet, st.polys, tx => { say(tx); B.log('pixcut: ' + tx); }); }
+      if (st.paper === '4x7' && window.PixCut) {   /* 12-23: a 4×7"-es matricaív mindig a PixCut-re megy (más nyomtató nem tudja kivágni) – a nyomtatóválasztás mentése nélkül is */ await window.PixCut.printSheet(st.sheet, st.polys, tx => { say(tx); B.log('pixcut: ' + tx); }); }
       else { const r = await doPrint(st.sheet, S.copies || 1, S.lastPhoto); say(r.remote ? 'Elküldve a nyomtatóra!' : 'Kész! Vedd ki a matricaívet a nyomtatóból.'); }
       counted(S.lastPhoto, 1); B.log('AI matrica: ív nyomtatva (' + st.paper + ')');
       await sleep(2500); show('start'); warnings();
