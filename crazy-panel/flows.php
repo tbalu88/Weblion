@@ -57,8 +57,7 @@ function cp_flow_defaults() {
 			'why' => 'A tevékenység a Salesmate-ből szinkronizálódik a Google Naptárba – amíg a naptár nincs átkötve, maradjon a Salesmate-ben.',
 			'def' => array('trigger' => array('type' => 'stage_enter', 'stage' => 'Szerződés kiküldve'), 'conds' => array(),
 				'steps' => array(array('a' => 'activity', 'v' => 'EC | {contact} | {event_date}', 'type' => 'Crazyphoto aktivitás', 'owner' => 'Tóth Balázs', 'due' => 'event_d')))),
-		't2' => array('n' => 'T-2 nap: ÉRKEZÜNK', 'sm' => 'Aktív', 'folder' => 'Automata emailek', 'live_ok' => false,
-			'why' => 'Levelet küld – élesben a panelből küldés bekötése után kapcsolható.',
+		't2' => array('n' => 'T-2 nap: ÉRKEZÜNK', 'sm' => 'Aktív', 'folder' => 'Automata emailek', 'live_ok' => true, /* 12-23: a panel küldi (Salesmate-lemondás) */
 			'def' => array('trigger' => array('type' => 'date', 'days' => -2, 'hour' => 8), 'conds' => array(array('f' => 'stage', 'op' => 'eq', 'v' => 'Szerződés aláírva'), array('f' => 'status', 'op' => 'eq', 'v' => 'Open')),
 				'steps' => array(array('a' => 'branch', 'if' => array('f' => 'last_comm_at', 'op' => 'this_week'), 'then' => array(array('a' => 'note', 't' => 'ezen a héten már volt kommunikáció: nem megy levél')),
 					'else' => array(array('a' => 'email', 'by' => 'ctype', 'map' => array('KFT' => 'EC - T-2 nap', 'EV' => 'CP - T-2 nap')))),
@@ -152,6 +151,14 @@ function cp_flow_step($f, $s, $d, $mode) {
 			cp_flow_log($f['id'], $id, $mode, 'activity', 'Tevékenységet hozna létre: „' . cp_flow_fill($s['v'], $d) . '” (' . $s['type'] . ', ' . $s['owner'] . ', határidő: ' . $d['event_d'] . ')'); return;
 		case 'email':
 			$tpl = $s['tpl'] ?? (($s['map'] ?? array())[strtoupper(trim((string) ($d[$s['by'] ?? ''] ?? '')))] ?? '');
+			if ($mode === 'live' && $tpl !== '') {
+				global $wpdb;
+				if ((int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM ' . cp_flow_t() . " WHERE flow = %s AND deal_id = %d AND action = 'email' AND mode = 'live' AND result = 'done'", $f['id'], $id))) { cp_flow_log($f['id'], $id, $mode, 'email', 'Már ment ki levél ennél a dealnél: „' . $tpl . '”', '', '', 'same'); return; }
+				$r = function_exists('cp_send_auto') ? cp_send_auto($id, cp_flow_tpl_id($tpl)) : new WP_Error('x', 'A panelből küldés nem érhető el.');
+				cp_flow_log($f['id'], $id, $mode, 'email', is_wp_error($r) ? 'Nem ment ki a levél („' . $tpl . '”): ' . $r->get_error_message() : 'Levél elküldve: „' . $tpl . '” → ' . $r, '', '', is_wp_error($r) ? 'error' : 'done');
+				if (is_wp_error($r) && function_exists('cp_notify') && function_exists('cp_pu_data')) { foreach (cp_pu_data()['list'] as $uid => $u) { if (!empty($u['a']) && ($u['r'] ?? '') === 'admin') { cp_notify((int) $uid, 'flow_fail', 'A T-2 levél nem ment ki (deal ' . $id . '): ' . $r->get_error_message(), 'deals:' . $id, 'Automatizmus'); } } }
+				return;
+			}
 			cp_flow_log($f['id'], $id, $mode, 'email', $tpl !== '' ? 'Levelet küldene a kontaktnak: „' . $tpl . '”' : 'Nem menne levél (a „' . ($s['by'] ?? '') . '” mező üres vagy ismeretlen)', '', '', $tpl !== '' ? 'logged' : 'skipped'); return;
 		case 'branch':
 			foreach ((cp_flow_cond($d, $s['if']) ? $s['then'] : $s['else']) as $s2) { cp_flow_step($f, $s2, $d, $mode); }
@@ -160,6 +167,8 @@ function cp_flow_step($f, $s, $d, $mode) {
 			cp_flow_log($f['id'], $id, $mode, 'note', $s['t'], '', '', 'skipped'); return;
 	}
 }
+/* a folyamat sablonneve → a panel levélsablonja (a Salesmate által eddig küldött változat) */
+function cp_flow_tpl_id($name) { $m = array('EC - T-2 nap' => 54, 'CP - T-2 nap' => 66); return (int) ($m[$name] ?? 0); }
 function cp_flow_run($f, $id) {
 	$d = cp_flow_deal($id);
 	if (!$d) { return; }

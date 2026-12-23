@@ -255,6 +255,46 @@ function cp_send_ajax() {
 	wp_send_json_success(array('thread' => (int) $t['id'], 'warn' => $warn, 'pst' => $pst));
 }
 
+/* 12-23: automatikus levél egy panel-sablonból a deal kontaktjának (pl. T-2) – a közös postafiókból, a panel levélszálába rögzítve.
+   Visszatér: a címzett, vagy WP_Error (nem küld, ha nincs cím, leiratkozott, vagy kitöltetlen adat maradna). */
+function cp_send_auto($deal, $tpl_id, $test_to = '') {
+	global $wpdb;
+	if (!cp_send_ready() || !cp_mail_db_ok()) { return new WP_Error('cp_send', 'A postafiók nincs beállítva.'); }
+	$t = $wpdb->get_row($wpdb->prepare('SELECT subject, body FROM ' . cp_mail_t() . ' WHERE id = %d AND deleted_at IS NULL', (int) $tpl_id), ARRAY_A);
+	if (!$t) { return new WP_Error('cp_send', 'Nincs ilyen levélsablon (' . (int) $tpl_id . ').'); }
+	$vals = cp_mail_values($deal);
+	$to = $test_to !== '' ? $test_to : sanitize_email($vals['kontakt.email']);
+	if (!is_email($to)) { return new WP_Error('cp_send', 'A kontaktnak nincs e-mail-címe.'); }
+	if ($test_to === '' && (int) $wpdb->get_var($wpdb->prepare('SELECT c.email_opt_out FROM ' . cp_crm_t('deals') . ' d JOIN ' . cp_crm_t('contacts') . ' c ON c.id = d.contact_id WHERE d.id = %d', $deal))) { return new WP_Error('cp_send', 'A kontakt leiratkozott a levelekről.'); }
+	$subj = trim(preg_replace('/^\s*Subject\s*:\s*/i', '', cp_mail_render((string) $t['subject'], $vals, false)));
+	$html = cp_mail_render(cp_mail_clean((string) $t['body']), $vals, true);
+	if (cp_mail_unfilled($subj, $html) || strpos($html, 'background:#FFF3CD') !== false) { return new WP_Error('cp_send', 'Kitöltetlen adat maradna a levélben (pl. kontakt neve, dátum).'); }
+	if (function_exists('cp_dl_subj_token')) { $subj = cp_dl_subj_token($subj, $deal); }
+	$doc = '<!doctype html><html><head><meta charset="utf-8"></head><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1A1F2B">' . $html . '</body></html>';
+	$i = cp_imp_opts();
+	$msgid = '<' . wp_generate_uuid4() . '@' . (substr(strrchr($i['user'], '@'), 1) ?: 'eventcrazy.hu') . '>';
+	try {
+		$m = cp_send_mailer();
+		$m->addAddress($to);
+		$m->Subject = ($test_to !== '' ? '[PRÓBA] ' : '') . $subj;
+		$m->isHTML(true); $m->Body = $doc; $m->MessageID = $msgid; $m->XMailer = 'Crazy panel';
+		$m->AltBody = trim(html_entity_decode(wp_strip_all_tags(preg_replace('#<\s*(br|/p|/div|/li|/td)\b[^>]*>#i', "\n", $html)), ENT_QUOTES, 'UTF-8'));
+		$m->send();
+		$mime = $m->getSentMIMEMessage();
+	} catch (\Throwable $e) { return new WP_Error('cp_send', 'SMTP: ' . mb_substr($e->getMessage(), 0, 200)); }
+	if ($test_to !== '') { return $to; }
+	if (!empty(cp_send_opts()['append'])) { cp_send_append($mime); }
+	$T = cp_mail_t('threads'); $now = gmdate('Y-m-d H:i:s');
+	$plain = trim(preg_replace('/\s+/u', ' ', wp_strip_all_tags($html)));
+	$wpdb->insert($T, array('mailbox' => $i['box'], 'subject' => mb_substr($subj, 0, 255), 'contact_name' => mb_substr((string) $vals['kontakt.nev'], 0, 190), 'contact_email' => $to, 'deal_id' => $deal, 'followers' => '', 'tags' => '', 'status' => 'open', 'folder' => 'sent', 'last_at' => $now, 'msg_count' => 1, 'has_attach' => 0, 'snippet' => mb_substr($plain, 0, 200), 'seen_at' => $now, 'created_at' => $now, 'tkey' => md5(strtolower($to) . '|' . (function_exists('cp_imp_norm_subj') ? cp_imp_norm_subj($subj) : mb_strtolower($subj))), 'src' => 'panel'));
+	$tid = (int) $wpdb->insert_id;
+	if ($tid) {
+		$wpdb->insert(cp_mail_t('messages'), array('thread_id' => $tid, 'dir' => 'out', 'from_name' => (string) cp_send_opts()['from_name'] . ' (automatikus)', 'from_email' => $i['user'], 'to_list' => $to, 'cc_list' => '', 'subject' => mb_substr($subj, 0, 255), 'body' => $html, 'attachments' => '[]', 'status' => 'Automatikus levél a panelből', 'sent_at' => $now, 'mid' => md5($msgid), 'msgid' => $msgid));
+		$wpdb->insert(cp_mail_t('events'), array('thread_id' => $tid, 'kind' => 'send', 'text' => 'Automatikus levél a panelből: ' . $to, 'author_uid' => 0, 'author' => 'Automatizmus', 'created_at' => $now));
+	}
+	return $to;
+}
+
 /* ------------------------------------------------------------ beállítások: Beállítások → Crazy levelezés (a lap alján) */
 add_action('admin_init', function () {
 	if (empty($_POST['cp_send_do']) || !current_user_can('manage_options')) { return; }
