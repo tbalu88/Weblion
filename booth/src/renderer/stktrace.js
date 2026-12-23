@@ -37,6 +37,14 @@
       for (let x = 0; x < w; x++) { seed(x); seed((h - 1) * w + x); } for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
       while (qh < qt) { const i = q[qh++], x = i % w; if (x > 0) seed(i - 1); if (x < w - 1) seed(i + 1); if (i >= w) seed(i - w); if (i < n2 - w) seed(i + w); }
       for (let i = 0; i < n2; i++) mm[i] = bg[i] ? 0 : 1; };
+    /* 12-23: zárás (bővítés + visszaszűkítés) a lyukkitöltés előtt – a halvány, szaggatott körvonalú részek (pl. konfettifelhő)
+       egy matricába kerülnek; a sugár kisebb a matricák közti kért távolság felénél, így a szomszédok nem olvadnak össze */
+    const rc = opts.close != null ? opts.close : Math.max(1, Math.round(0.0015 * Math.max(W, H)));
+    const box = (src, r, mx) => { const t = new Uint8Array(N), o = new Uint8Array(N);
+      for (let y = 0; y < H; y++) { const b = y * W; for (let x = 0; x < W; x++) { let v = mx ? 0 : 1; for (let k = -r; k <= r; k++) { const xx = x + k; const s1 = xx < 0 || xx >= W ? (mx ? 0 : 1) : src[b + xx]; if (mx ? s1 : !s1) { v = mx ? 1 : 0; break; } } t[b + x] = v; } }
+      for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) { let v = mx ? 0 : 1; for (let k = -r; k <= r; k++) { const yy = y + k; const s1 = yy < 0 || yy >= H ? (mx ? 0 : 1) : t[yy * W + x]; if (mx ? s1 : !s1) { v = mx ? 1 : 0; break; } } o[y * W + x] = v; }
+      return o; };
+    if (rc > 0) { const d0 = box(m, rc, true); fill(d0, W, H); const e0 = box(d0, rc, false); for (let i = 0; i < N; i++) m[i] = m[i] || e0[i]; }
     fill(m, W, H);
     /* összefüggő foltok (a bővítés ELŐTT – így a közeli matricák nem olvadnak össze) */
     const lab = new Int32Array(N), comps = []; let n = 0;
