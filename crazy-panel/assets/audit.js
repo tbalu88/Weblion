@@ -645,7 +645,7 @@
 			'<div class="au-tw"><table class="au-t an-t"><thead><tr><th>Első válasz</th><th class="r">Deal</th><th>Megnyert · elvesztett · nyitott</th><th class="r">Nyerés</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
 			'<div class="au-lg an-lg"><span><i class="w"></i>megnyert</span><span><i class="l"></i>elvesztett</span><span><i class="o"></i>még nyitott</span></div>' +
 			(x.own.length ? '<div class="an-own">' + x.own.map(o => '<span><b>' + esc(o.who) + '</b> medián első válasz: ' + mins(o.med) + ' · 1 órán belül: ' + pct(o.fast, o.n) + '</span>').join('') + '</div>' : '') +
-			'<p class="an-note">A „nem ment válasz a levélből” csoportban telefonon vagy a Salesmate-ből intézett ügyek is lehetnek. Az időt naptári órákban mérjük (éjszaka és hétvége is beleszámít).</p>');
+			'<p class="an-note">A „nem ment válasz a levélből” csoportban telefonon intézett ügyek is lehetnek. Az időt naptári órákban mérjük (éjszaka és hétvége is beleszámít).</p>');
 	}
 	/* S6 */
 	function anFunnel(f) {
@@ -687,7 +687,7 @@
 		return card('Ráfordítás és érték szolgáltatásonként', 'A deal-ekre és a hozzájuk kötött levelekre fordított panelidő (' + esc(e.from.replace(/-/g, '.')) + '-tól), a deal szolgáltatása szerint. A „megnyert érték / munkaóra” mutatja, mely ügyek fizetnek jól a ráfordított időhöz képest.',
 			'<div class="au-tw"><table class="au-t an-t"><thead><tr><th>Szolgáltatás</th><th class="r">Deal</th><th class="r">Panelidő</th><th class="r">Átlag / deal</th><th class="r">Megnyert</th><th class="r">Megnyert érték</th><th class="r">Érték / munkaóra</th></tr></thead><tbody>' +
 			e.rows.map(x => '<tr><td>' + esc(x.svc) + '</td><td class="r">' + x.n + '</td><td class="r"><b>' + dur(x.min) + '</b></td><td class="r">' + dur(Math.round(x.avg)) + '</td><td class="r">' + x.won + '<small>' + x.lost + ' elvesztett</small></td><td class="r">' + nf(x.won_v) + ' Ft</td><td class="r">' + (x.per_h ? nf(x.per_h) + ' Ft' : '–') + '</td></tr>').join('') + '</tbody></table></div>' +
-			'<p class="an-note">Az új deal-eknél a megnyerés még hátravan, ezért az érték az idő múlásával nő. A telefonon és a Salesmate-ben töltött idő nem látszik.</p>');
+			'<p class="an-note">Az új deal-eknél a megnyerés még hátravan, ezért az érték az idő múlásával nő. A telefonon töltött idő nem látszik.</p>');
 	}
 	function anLost(l) {
 		if (!l || !l.n) return '';

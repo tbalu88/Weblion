@@ -154,7 +154,7 @@ function cp_dmach_set($id, $ns, $np, $bgs, $who = '') {
 	if ($join !== implode(' + ', array_filter($old['bgs'], 'strlen')) && $join !== '' && function_exists('cp_crm_save_data')) {
 		$jv = mb_strlen($join) > 80 ? mb_substr($join, 0, 79) . '…' : $join;
 		$r = cp_crm_save_data((int) $id, array('background' => $jv), array());
-		if (is_wp_error($r)) { $warn = 'A hátterek a Salesmate-be nem kerültek át: ' . $r->get_error_message(); }
+		if (is_wp_error($r)) { $warn = 'A hátterek nem kerültek át: ' . $r->get_error_message(); }
 	}
 	if (function_exists('cp_audit_add')) { cp_audit_add('deal', 'machines', 'Gépek / hátterek módosítva', 'deal:' . (int) $id, 'szelfigép: ' . ($new['ns'] === null ? 'alap' : $new['ns']) . ', spinner: ' . ($new['np'] === null ? 'alap' : $new['np']) . ($new['bgs'] ? ', hátterek: ' . implode(' + ', $new['bgs']) : '')); }
 	if (function_exists('cp_panel_flush_cache')) { cp_panel_flush_cache(); }

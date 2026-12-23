@@ -346,6 +346,7 @@ function cp_st_search($module, $mid, $fields, $rules, $page, $rows = 250) {
 		$r = cp_crm_st_search($rules, $page, $rows);
 		if (!is_wp_error($r)) { return $r; }
 	}
+	if ($module !== 'deal' && function_exists('cp_crm_primary') && cp_crm_primary() && function_exists('cp_crm_st_search_m')) { return cp_crm_st_search_m($module, $rules, $page, $rows); } /* 12-23 */
 	$body = array(
 		'displayingFields' => $fields,
 		'filterQuery'      => array('group' => array('operator' => 'AND', 'rules' => $rules)),
@@ -1881,7 +1882,7 @@ function cp_st_admin_page() {
 	cp_panel_row('Foglaltság miatt elvesztve', '<input name="busy_re" value="' . esc_attr($o['busy_re']) . '" class="regular-text"><p class="description">Az elvesztés okában keresett minta (|-vel elválasztva).</p>');
 	cp_panel_row('Papír egységára (Ft/db)', '<input name="paper_ft" value="' . (int) $o['paper_ft'] . '" class="small-text" inputmode="numeric"> <span class="description">a fedezethez (0 = nem számolja)</span>');
 	cp_panel_row('AI kép önköltsége', 'csomag ára <input name="ai_pack_ft" value="' . (int) $o['ai_pack_ft'] . '" class="small-text" inputmode="numeric"> Ft = <input name="ai_pack_cr" value="' . (int) $o['ai_pack_cr'] . '" class="small-text" inputmode="numeric"> kredit, egy kép <input name="ai_cr_img" value="' . (int) $o['ai_cr_img'] . '" class="small-text" inputmode="numeric"> kredit → <b>' . esc_html(number_format(cp_st_ai_ft(), 2, ',', ' ')) . ' Ft / kép</b><br>szolgáltatás mintája: <input name="ai_re" value="' . esc_attr($o['ai_re']) . '" class="regular-text"><p class="description">A fedezetben az AI-szolgáltatásos rendezvényeknél levonódik: képek száma (az Elszámolás „Papírfogyasztás (db)” mezője) × egy kép önköltsége.</p>');
-	cp_panel_row('Csatornaszabályok', '<textarea name="rules" rows="10" style="width:100%;font-family:monospace">' . esc_textarea($o['rules']) . '</textarea><p class="description">Soronként: <code>source|tag|utm|medium|campaign: minta =&gt; csatorna</code>. Csatornák: google, meta, linkedin, organic, referral, ads, other. A fizetett UTM (cpc) elsőbbséget kap a Salesmate-forrással szemben.</p>');
+	cp_panel_row('Csatornaszabályok', '<textarea name="rules" rows="10" style="width:100%;font-family:monospace">' . esc_textarea($o['rules']) . '</textarea><p class="description">Soronként: <code>source|tag|utm|medium|campaign: minta =&gt; csatorna</code>. Csatornák: google, meta, linkedin, organic, referral, ads, other. A fizetett UTM (cpc) elsőbbséget kap a deal forrásával szemben.</p>');
 	echo '</table>';
 	submit_button('Mentés');
 	echo '<input type="hidden" name="cp_st_save" value="1"></form></div>';

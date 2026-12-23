@@ -119,7 +119,7 @@ function cp_st_alerts() {
 			. ($after ? ' A lezajlott rendezvények utáni ' . count($after) . ' levél (jellemzően köszönő) nem számít bele – lent, külön.' : '')
 			. ($dism ? ' ' . $dism . ' levél „nem kell válasz” jelöléssel elrejtve.' : ''),
 		'items' => array_merge(array_slice($items, 0, 15), array_slice($after, 0, 10)), 'more' => max(0, count($items) - 15) + max(0, count($after) - 10),
-		'note' => 'Akkor jelez, ha a deal utolsó kommunikációja az ügyfél levele (Salesmate, ~10 perces frissítés). A küldés után 2 percen belül „beérkező” saját másolat nem számít. A levél szövegét a Salesmate API nem adja ki, ezért a köszönő leveleket a „Nem kell válasz” gombbal lehet lezárni.',
+		'note' => 'Akkor jelez, ha a deal utolsó kommunikációja az ügyfél levele. A küldés után 2 percen belül „beérkező” saját másolat nem számít. A köszönő leveleket a „Nem kell válasz” gombbal lehet lezárni.',
 	);
 
 	/* 2) rohadó dealek */
@@ -144,7 +144,7 @@ function cp_st_alerts() {
 		'text' => $rot ? count($fresh) . ' az utolsó 14 napban rohadt meg' . ($sg ? ', ' . $sg . ' már foglalt (szerződéses) szakaszban' : '') . '. ' . ($old ? $old . ' deal 60+ napja áll – ezeket érdemes lezárni (Lost), hogy a lista tiszta legyen.' : '') : 'Nincs lejárt (rohadó) nyitott deal.',
 		'sub' => implode(' · ', $parts),
 		'items' => array_slice($fresh, 0, 12), 'more' => max(0, count($fresh) - 12),
-		'note' => 'Rohadó = a Salesmate „rotten” dátuma lejárt (a szakaszban beállított napok óta nem volt aktivitás). A lista az utolsó 14 napban megrohadtakat mutatja.',
+		'note' => 'Rohadó = a szakasz „rotten” határideje lejárt (a szakaszban beállított napok óta nem volt aktivitás). A lista az utolsó 14 napban megrohadtakat mutatja.',
 	);
 
 	/* 3–4) kintlévőségek: lezajlott rendezvény, kintlévőség-szakaszban (még nem Won); határidő = rendezvény + díjbekérő napjai */
@@ -234,7 +234,7 @@ function cp_st_alerts() {
 	$st = cp_st_state();
 	$age = $now - (int) (isset($st['last_ok']) ? $st['last_ok'] : 0);
 	if (!empty($st['last_err']) || $age > 2 * HOUR_IN_SECONDS) {
-		$out[] = array('id' => 'sync', 'title' => 'Salesmate-szinkron', 'sev' => 'red', 'big' => '!',
+		$out[] = array('id' => 'sync', 'title' => 'Adatfrissítés', 'sev' => 'red', 'big' => '!',
 			'text' => !empty($st['last_err']) ? 'Hiba: ' . $st['last_err'] : 'A legutóbbi teljes szinkron ' . round($age / 3600) . ' órája volt – a WP-Cron nem fut rendszeresen (lásd: valódi cron a WP adminban).');
 	}
 

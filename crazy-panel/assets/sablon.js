@@ -803,10 +803,10 @@ function drawDeal() {
 	if (!d) { box.hidden = true; box.innerHTML = ''; tp.hidden = true; return; }
 	box.hidden = false;
 	let h = '<div class="sb-dh"><b>' + esc(d.title) + '</b>' + (d.date ? ' · ' + esc(X.huDate ? X.huDate(d.date) : dotDate(d.date)) : '') +
-		(C.sm ? ' · <a href="#deals:' + Number(d.id) + '" data-pdeal="' + Number(d.id) + '">Deal megnyitása →</a>' : '') +
+		(' · <a href="#deals:' + Number(d.id) + '" data-pdeal="' + Number(d.id) + '">Deal megnyitása →</a>') +
 		'<button type="button" class="sb-link" data-dealclear>leválasztás</button></div>';
 	if (d.loading) h += '<p class="cpx-muted">A deal adatainak betöltése…</p>';
-	if (d.err) h += '<p class="sb-warn">A Salesmate-ből nem sikerült lekérni: ' + esc(d.err) + (d.note ? ' (a panelen tárolt megjegyzésből dolgozom)' : '') + '</p>';
+	if (d.err) h += '<p class="sb-warn">Nem sikerült lekérni: ' + esc(d.err) + (d.note ? ' (a panelen tárolt megjegyzésből dolgozom)' : '') + '</p>';
 	const im = d.img || (d.parsed && d.parsed.img);
 	if (d.parsed) h += '<div class="sb-choice">' + (im ? '<a href="' + esc(im) + '" target="_blank" rel="noopener" class="sb-cimg" title="Az ügyfél által csatolt sablonkép"><img src="' + esc(im) + '" alt="" loading="lazy"></a>' : '') + '<div><small>Az ügyfél választása a crazyphoto.hu-n</small><b>' + esc(d.parsed.raw) + '</b>' + (im ? '<a href="' + esc(im) + '" target="_blank" rel="noopener">csatolt kép megnyitása ↗</a>' : '') + '</div></div>';
 	else if (!d.loading) h += '<p class="cpx-muted">Ennél a dealnél nincs crazyphoto.hu-s sablonválasztás – válassz sablont lent' + (d.date ? ' (a dátumot beírtam)' : '') + '.</p>';

@@ -170,7 +170,7 @@ function cp_aw_alerts() {
 				$hard = in_array($c['pst'], array('NOT_ELIGIBLE', 'PAUSED', 'REMOVED', 'ENDED', 'PENDING'), true);
 				$bad = array_values(array_intersect($rs, array('BUDGET_CONSTRAINED', 'HAS_ADS_DISAPPROVED', 'ASSET_GROUP_DISAPPROVED', 'MISSING_INVOICE_SETUP', 'BID_STRATEGY_MISCONFIGURED', 'HAS_ADS_LIMITED_BY_POLICY', 'ASSET_GROUP_LIMITED_BY_POLICY')));
 				if ($hard || $bad) { $out[] = array('lvl' => $hard || in_array('HAS_ADS_DISAPPROVED', $bad, true) || in_array('MISSING_INVOICE_SETUP', $bad, true) ? 'bad' : 'mid', 'acct' => $an, 'camp' => $c['name'], 'msg' => implode(', ', array_map(function ($r) use ($why) { return $why[$r] ?? $r; }, $hard ? ($rs ?: array($c['pst'])) : $bad))); }
-				if (!cp_aw_has_utm($c['sfx']) && !cp_aw_has_utm($cs)) { $out[] = array('lvl' => 'mid', 'acct' => $an, 'camp' => $c['name'], 'msg' => 'nincs UTM az URL-utótagban – a Salesmate-ben nem azonosítható a kampány'); }
+				if (!cp_aw_has_utm($c['sfx']) && !cp_aw_has_utm($cs)) { $out[] = array('lvl' => 'mid', 'acct' => $an, 'camp' => $c['name'], 'msg' => 'nincs UTM az URL-utótagban – nem azonosítható a kampány'); }
 				if (strpos($c['net'], 'Display') !== false && $c['type'] === 'SEARCH') { $out[] = array('lvl' => 'mid', 'acct' => $an, 'camp' => $c['name'], 'msg' => 'keresőkampányban be van kapcsolva a Display-hálózat'); }
 				if ($c['geo'] === 'PRESENCE_OR_INTEREST') { $out[] = array('lvl' => 'mid', 'acct' => $an, 'camp' => $c['name'], 'msg' => 'helycélzás: „Jelenlét vagy érdeklődés” (javasolt: Jelenlét)'); }
 			} else {

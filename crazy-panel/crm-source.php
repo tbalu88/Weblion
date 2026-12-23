@@ -106,6 +106,25 @@ function cp_crm_after_write($id) {
  * A cp_st_search() szűrőit (létrehozás / utolsó módosítás: IS_AFTER, IS_BEFORE, napra) értelmezi; más szűrőnél hibát ad,
  * és a Statisztikák a Salesmate-ből olvasnak, mint eddig. A kontaktok és a tevékenységek egyelőre a Salesmate-ből jönnek
  * (a levelezési mezők – utolsó levél, levelek száma – a saját táblában még nincsenek meg). */
+/* 12-23: kontakt / tevékenység a saját táblából (a Statisztikák szinkronjához, ha a panel a fő rendszer) – Salesmate-keresési sorok alakjában */
+function cp_crm_st_search_m($m, $rules, $page, $rows) {
+	global $wpdb;
+	$tabs = array('contact' => 'contacts', 'activity' => 'activities');
+	if (!isset($tabs[$m])) { return new WP_Error('cp_crm_st', 'Nem kezelt modul.'); }
+	$w = array('deleted_at IS NULL'); $tz = wp_timezone();
+	foreach ((array) $rules as $r) {
+		$fn = (string) ($r['field']['fieldName'] ?? ''); $day = (string) ($r['data'] ?? ''); $cond = (string) ($r['condition'] ?? '');
+		$col = preg_match('/\.createdAt$/', $fn) ? 'created_at' : (preg_match('/\.lastModifiedAt$/', $fn) ? 'modified_at' : '');
+		if ($col === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || !in_array($cond, array('IS_AFTER', 'IS_BEFORE'), true)) { return new WP_Error('cp_crm_st', 'Nem kezelt szűrő.'); }
+		$b = new DateTime($day . ' 00:00:00', $tz); if ($cond === 'IS_BEFORE') { $b->modify('+1 day'); }
+		$w[] = $wpdb->prepare($col . ($cond === 'IS_AFTER' ? ' >= %s' : ' < %s'), gmdate('Y-m-d H:i:s', $b->getTimestamp()));
+	}
+	$res = $wpdb->get_col('SELECT raw FROM ' . cp_crm_t($tabs[$m]) . ' WHERE ' . implode(' AND ', $w) . ' ORDER BY id DESC LIMIT ' . (int) $rows . ' OFFSET ' . ((int) $page * (int) $rows));
+	if ($wpdb->last_error) { return new WP_Error('cp_crm_db', $wpdb->last_error); }
+	$out = array();
+	foreach ((array) $res as $raw) { $r = json_decode((string) $raw, true); if (!is_array($r)) { continue; } $o = array(); foreach ($r as $k => $v) { $o[strpos($k, '.') === false ? $m . '.' . $k : $k] = $v; } $out[] = $o; }
+	return $out;
+}
 function cp_crm_st_search($rules, $page, $rows) {
 	global $wpdb;
 	$w = array('d.deleted_at IS NULL');

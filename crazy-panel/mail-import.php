@@ -471,7 +471,7 @@ function cp_imp_one($mb, $uid, $sent, $live = false, $folder = '') {
 	}
 	$wpdb->insert($M, array('thread_id' => (int) $t['id'], 'dir' => $out ? 'out' : 'in', 'from_name' => mb_substr($f['n'] !== '' ? $f['n'] : $f['e'], 0, 190), 'from_email' => mb_substr($f['e'], 0, 190),
 		'to_list' => mb_substr($fmt($to), 0, 2000), 'cc_list' => mb_substr($fmt($cc), 0, 2000), 'subject' => mb_substr($subj, 0, 255), 'body' => $body, 'attachments' => wp_json_encode(array_slice($acc['att'], 0, 20)),
-		'status' => (!$sent && $out) ? (cp_imp_sm_copy($hraw, $me) ? 'Salesmate-ből küldve' : 'ellenőrizetlen') : '', 'sent_at' => $at, 'mid' => $mid) + ($rto !== '' ? array('reply_to' => mb_substr($rto, 0, 190)) : array())
+		'status' => (!$sent && $out) ? (cp_imp_sm_copy($hraw, $me) ? 'Korábban küldve' : 'ellenőrizetlen') : '', 'sent_at' => $at, 'mid' => $mid) + ($rto !== '' ? array('reply_to' => mb_substr($rto, 0, 190)) : array())
 		/* v1.67: az eredeti HTML szűrve (a beágyazott képek a mellékletek sorszámára hivatkozva) */
 		+ (function_exists('cp_mail_html_safe') ? array('html' => cp_mail_html_safe($acc['html'] ?? '', array_filter(array_flip(array_map(function ($a) { return (string) ($a['cid'] ?? ''); }, array_slice($acc['att'], 0, 20))), function ($v, $k) { return $k !== ''; }, ARRAY_FILTER_USE_BOTH))) : array()) + (!empty($h->message_id) ? array('msgid' => mb_substr(trim($h->message_id), 0, 255)) : array()) + ($folder !== '' ? array('imap_folder' => mb_substr($folder, 0, 120), 'imap_uid' => (int) $uid) : array()));
 	if (!$wpdb->insert_id) { throw new \Exception('A levél mentése nem sikerült: ' . $wpdb->last_error); }
@@ -661,12 +661,14 @@ function cp_imp_admin_page() {
 		if (!empty($s['running'])) { echo '<form method="post">' . wp_nonce_field('cp_imp_do', '_wpnonce', true, false) . '<button class="button" name="cp_imp_do" value="stop">Import leállítása</button></form><p class="description">Az oldal frissítésével látod a haladást.</p>'; }
 	}
 	$sy = get_option(cp_imp_k('cp_imp_sync'), array()); $on = get_option(cp_imp_k('cp_imp_sync_on')) === '1';
-	echo '<h2>Folyamatos beérkezés (csak olvasva)</h2><p>Bekapcsolva 5 percenként megnézi a Beérkezett mappát, és az új leveleket a panel Levelezés fülére is beteszi (a deal-hez kötve). Csak olvas: nem töröl, nem helyez át, nem jelöl olvasottnak – a Salesmate Team Inbox ugyanúgy megkapja és kezeli a leveleket. Válaszolni továbbra is a Salesmate-ben kell.</p>';
+	echo '<h2>Folyamatos beérkezés (csak olvasva)</h2><p>Bekapcsolva 5 percenként megnézi a Beérkezett mappát, és az új leveleket a panel Levelezés fülére is beteszi (a deal-hez kötve). Csak olvas: nem töröl, nem helyez át, nem jelöl olvasottnak.</p>';
 	echo '<p>Állapot: <b>' . ($on ? 'bekapcsolva' : 'kikapcsolva') . '</b>' . (!empty($sy['last']) ? ' · utolsó ellenőrzés: ' . esc_html(wp_date('Y.m.d. H:i', (int) $sy['last'])) . ' · átvéve összesen: ' . (int) ($sy['n'] ?? 0) . ' levél' : '') . (!empty($sy['err']) ? ' · <span style="color:#b32d2e">hiba: ' . esc_html($sy['err']) . '</span>' : '') . '</p>';
 	echo '<form method="post">' . wp_nonce_field('cp_imp_do', '_wpnonce', true, false) . '<button class="button ' . ($on ? '' : 'button-primary') . '" name="cp_imp_do" value="' . ($on ? 'sync_off' : 'sync_on') . '">' . ($on ? 'Kikapcsolás' : 'Bekapcsolás') . '</button></form>';
 	if ($acct !== '') { echo '</div>'; return; }
-	echo '<h2>Salesmate-sablonok betöltése</h2><p>Illeszd be a Chrome-bővítményben futó Claude által összegyűjtött sablonokat (JSON: <code>[{"folder":"…","name":"…","subject":"…","body_html":"…"}, …]</code>). Az azonos mappában azonos nevű sablon frissül, a többi újként kerül be. A Salesmate-et nem érinti.</p>';
+	if (!(function_exists('cp_crm_primary') && cp_crm_primary())) { /* 12-23: Salesmate-lemondás után rejtve */
+	echo '<h2>Salesmate-sablonok betöltése</h2><p>Illeszd be a Chrome-bővítményben futó Claude által összegyűjtött sablonokat (JSON: <code>[{"folder":"…","name":"…","subject":"…","body_html":"…"}, …]</code>). Az azonos mappában azonos nevű sablon frissül, a többi újként kerül be.</p>';
 	echo '<form method="post">' . wp_nonce_field('cp_imp_do', '_wpnonce', true, false) . '<input type="hidden" name="cp_imp_do" value="tpl"><textarea name="tpl_json" rows="10" class="large-text code" placeholder="[ { &quot;folder&quot;: &quot;Ajánlatok&quot;, &quot;name&quot;: &quot;…&quot;, &quot;subject&quot;: &quot;…&quot;, &quot;body_html&quot;: &quot;<p>…</p>&quot; } ]"></textarea><p><button class="button button-primary">Sablonok betöltése</button></p></form>';
+	}
 	do_action('cp_imp_admin_after');
 	echo '</div>';
 }

@@ -77,7 +77,7 @@ function cp_portal_send_client_mail($portal, $type, $force = false) {
 		if (!empty($portal->event_date) && (string) $portal->event_date < cp_portal_today()) { return new WP_Error('past', 'A rendezvény már elmúlt – emlékeztető nem megy ki.'); }
 	}
 	$to = isset($portal->sm['email']) ? (string) $portal->sm['email'] : '';
-	if ($to === '') { return new WP_Error('no_email', 'A deal kapcsolattartójának nincs e-mail-címe a Salesmate-ben.'); }
+	if ($to === '') { return new WP_Error('no_email', 'A deal kapcsolattartójának nincs e-mail-címe.'); }
 	$link = cp_portal_issue_link($portal);
 	if (is_wp_error($link)) { return $link; }
 	require_once __DIR__ . '/portal-tpl-mail.php';

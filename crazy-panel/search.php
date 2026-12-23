@@ -119,7 +119,7 @@ function cp_srch_notes($words, $crm, $max = 10) {
 		if (function_exists('cp_dact_t') && function_exists('cp_dact_db_ok') && cp_dact_db_ok()) {
 			$w = cp_srch_like('n.body', $words);
 			foreach ((array) $wpdb->get_results('SELECT n.deal_id, n.body, n.author, n.src, n.created_at, d.title FROM ' . cp_dact_t() . " n JOIN $D d ON d.id = n.deal_id WHERE n.deleted_at IS NULL AND d.deleted_at IS NULL AND $w ORDER BY n.created_at DESC LIMIT 8", ARRAY_A) as $r) {
-				$add('deal', $r['deal_id'], $r['src'] === 'sm' ? 'Deal-jegyzet (Salesmate)' : 'Deal-jegyzet', $r['title'], $r['body'], $r['author'], $r['created_at']);
+				$add('deal', $r['deal_id'], $r['src'] === 'sm' ? 'Deal-jegyzet' : 'Deal-jegyzet', $r['title'], $r['body'], $r['author'], $r['created_at']);
 			}
 		}
 		/* a deal saját megjegyzés-mezői (a Salesmate utolsó jegyzete is) */
@@ -214,7 +214,7 @@ function cp_srch_ajax_people_delete() {
 	if (!cp_srch_can('kapcsolatok')) { cp_el_err('Ehhez a fülhöz nincs hozzáférésed.', 403); }
 	cp_admin_need();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	if ((string) wp_unslash($_POST['ok'] ?? '') !== 'TÖRLÉS') { cp_el_err('Hibás megerősítés.'); }
 	$kind = ($_POST['kind'] ?? '') === 'co' ? 'co' : 'ct';
 	$ids = array_slice(array_values(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? '')))))), 0, 100);
@@ -236,20 +236,20 @@ function cp_srch_ajax_people_delete() {
 			$bad = false;
 			foreach ($dl as $did) {
 				$r = cp_sm_request('DELETE', '/apis/deal/v4/' . $did);
-				if (is_wp_error($r) || !$gone(cp_sm_request('GET', '/apis/deal/v4/' . $did))) { $out['err'][] = 'deal #' . $did . ': ' . (is_wp_error($r) ? $r->get_error_message() : 'a Salesmate nem törölte'); $bad = true; continue; }
+				if (is_wp_error($r) || !$gone(cp_sm_request('GET', '/apis/deal/v4/' . $did))) { $out['err'][] = 'deal #' . $did . ': ' . (is_wp_error($r) ? $r->get_error_message() : 'nem sikerült törölni'); $bad = true; continue; }
 				$wpdb->update($D, array('deleted_at' => gmdate('Y-m-d H:i:s')), array('id' => $did));
 				$wpdb->insert(cp_crm_t('history'), array('deal_id' => $did, 'field' => 'deleted', 'old_val' => '', 'new_val' => 'törölve (a kontakttal együtt)', 'by_user' => $who, 'at' => gmdate('Y-m-d H:i:s'), 'src' => 'panel'));
 				$out['deals']++;
 			}
 			if ($bad) { $out['skip'][] = ($row['name'] ?: $row['email']) . ' (egy deal-je nem törlődött)'; continue; }
 			$r = cp_sm_request('DELETE', '/apis/contact/v4/' . $id);
-			if (is_wp_error($r) || !$gone(cp_sm_request('GET', '/apis/contact/v4/' . $id))) { $out['err'][] = ($row['name'] ?: '#' . $id) . ': ' . (is_wp_error($r) ? $r->get_error_message() : 'a Salesmate nem törölte'); continue; }
+			if (is_wp_error($r) || !$gone(cp_sm_request('GET', '/apis/contact/v4/' . $id))) { $out['err'][] = ($row['name'] ?: '#' . $id) . ': ' . (is_wp_error($r) ? $r->get_error_message() : 'nem sikerült törölni'); continue; }
 			$wpdb->update($C, array('deleted_at' => gmdate('Y-m-d H:i:s')), array('id' => $id));
 		} else {
 			$row = $wpdb->get_row($wpdb->prepare("SELECT id, name FROM $CO WHERE id = %d AND deleted_at IS NULL", $id), ARRAY_A);
 			if (!$row) { continue; }
 			$r = cp_sm_request('DELETE', '/apis/company/v4/' . $id);
-			if (is_wp_error($r) || !$gone(cp_sm_request('GET', '/apis/company/v4/' . $id))) { $out['err'][] = ($row['name'] ?: '#' . $id) . ': ' . (is_wp_error($r) ? $r->get_error_message() : 'a Salesmate nem törölte'); continue; }
+			if (is_wp_error($r) || !$gone(cp_sm_request('GET', '/apis/company/v4/' . $id))) { $out['err'][] = ($row['name'] ?: '#' . $id) . ': ' . (is_wp_error($r) ? $r->get_error_message() : 'nem sikerült törölni'); continue; }
 			$wpdb->update($CO, array('deleted_at' => gmdate('Y-m-d H:i:s')), array('id' => $id));
 			/* a kapcsolódó kontaktok / deal-ek cég nélkül maradnak (a Salesmate is így teszi) */
 			$wpdb->query($wpdb->prepare("UPDATE $C SET company_id = NULL WHERE company_id = %d", $id));

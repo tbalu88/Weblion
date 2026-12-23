@@ -64,7 +64,7 @@ function cp_nt_on($uid, $kind, $ch) {
 function cp_ch_defs() {
 	$sec = function ($k) { return function_exists('cp_st_secret') ? (string) cp_st_secret($k) : ''; };
 	return array(
-		'newdeal' => array('Új deal → Pumble', 'Minden új dealről üzenet (cím, dátum, szolgáltatás, link) – a Salesmate „Új deal → Pumble értesítés” workflow utódja.', 'lead_hook', 'Ha üres: a közös értesítési csatornába megy.'),
+		'newdeal' => array('Új deal → Pumble', 'Minden új dealről üzenet (cím, dátum, szolgáltatás, link)', 'lead_hook', 'Ha üres: a közös értesítési csatornába megy.'),
 		'digest'  => array('Heti és havi összesítő, mérföldkövek', 'Bevétel, deal-ek és mérföldkövek összesítése (a részletek: Statisztika → Összesítők).', 'digest', ''),
 		'wl'      => array('Munkanapló-riport', 'A lezárt munkanaplók összefoglalója (munkaidő, feladatok, km, költségek).', 'wl', 'Ha üres: az összesítők csatornájába megy.'),
 		'setup'   => array('Kezelői setup-fotók', 'A kezelők rendezvény előtti setup-fotói és a kezelői adatlapok jelzései.', 'setup', ''),

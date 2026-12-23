@@ -69,7 +69,7 @@ function cp_claim_thread($thread_id, $sm_as = 0) {
 	if (!$sm || !$uid || !in_array($sm, cp_claim_pool(), true)) { return; }
 	$T = cp_mail_t('threads');
 	$n = $wpdb->query($wpdb->prepare("UPDATE $T SET assignee_uid = %d WHERE id = %d AND assignee_uid IS NULL", $uid, (int) $thread_id));
-	if ($n) { $wpdb->insert(cp_mail_t('events'), array('thread_id' => (int) $thread_id, 'kind' => 'assign', 'text' => 'Kiosztva: ' . $who . ' (első válasz' . ($sm_as ? ', a Salesmate-ből küldött levél aláírása alapján' : '') . ')', 'author_uid' => $uid, 'author' => $who, 'created_at' => gmdate('Y-m-d H:i:s'))); }
+	if ($n) { $wpdb->insert(cp_mail_t('events'), array('thread_id' => (int) $thread_id, 'kind' => 'assign', 'text' => 'Kiosztva: ' . $who . ' (első válasz' . ($sm_as ? ', a kiküldött levél aláírása alapján' : '') . ')', 'author_uid' => $uid, 'author' => $who, 'created_at' => gmdate('Y-m-d H:i:s'))); }
 }
 
 /* a figyelt műveletek: ajax-művelet => a deal azonosítójának POST-mezője */
@@ -148,6 +148,6 @@ function cp_claim_from_sm_mail($thread_id, $text) {
 	cp_claim_state();
 	global $wpdb;
 	$deal = (int) $wpdb->get_var($wpdb->prepare('SELECT deal_id FROM ' . cp_mail_t('threads') . ' WHERE id = %d', (int) $thread_id));
-	try { cp_claim_thread((int) $thread_id, $sm); if ($deal) { cp_claim_deal($deal, $sm, cp_claim_name_of($sm) . ' (Salesmate-levél)'); } } catch (\Throwable $e) { /* nem kritikus */ }
+	try { cp_claim_thread((int) $thread_id, $sm); if ($deal) { cp_claim_deal($deal, $sm, cp_claim_name_of($sm) . ' (régi levél)'); } } catch (\Throwable $e) { /* nem kritikus */ }
 }
 

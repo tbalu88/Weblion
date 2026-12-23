@@ -31,7 +31,7 @@ add_filter('cp_sx_sections', function ($S) {
 
 	/* ---------------- Salesmate-kapcsolat (Crazy CRM + a Foglaltsági panel Salesmate-része) */
 	if (function_exists('cp_crm_state')) {
-		$S['crm'] = array('n' => 'Salesmate-kapcsolat', 'wp' => 'cp-crm',
+		$S['crm'] = array('n' => 'CRM-adatok', 'wp' => 'cp-crm',
 			'd' => 'A panel 10 percenként a saját tábláiba másolja a Salesmate adatait, a fülek ezekből olvasnak. A hozzáférési kulcs a Salesmate → Beállítások → Access Key oldalon van.',
 			'info' => function () {
 				$st = cp_crm_state(); $o = array();
@@ -98,7 +98,7 @@ add_filter('cp_sx_sections', function ($S) {
 
 	/* ---------------- Kapacitás, szakaszok, hátterek (Foglaltsági panel) */
 	$S['core'] = array('n' => 'Kapacitás, szakaszok', 'wp' => 'cp-panel',
-		'd' => 'A Kapacitás fül és a foglaltság-számítás beállításai. A szakaszneveket pontosan úgy írd, ahogy a Salesmate-ben vannak, soronként egyet.',
+		'd' => 'A Kapacitás fül és a foglaltság-számítás beállításai. A szakaszneveket pontosan úgy írd, ahogy a panelben vannak, soronként egyet.',
 		'info' => function () {
 			$o = array(); $w = function_exists('cp_panel_web_bgs') ? cp_panel_web_bgs() : array();
 			if ($w) { $o[] = array('Háttérlista a weboldalról', (isset($w['list']) ? count((array) $w['list']) . ' háttér' : '–') . (!empty($w['at']) ? ' · ' . cp_sx_dt($w['at']) : ''), empty($w['err']) ? 'ok' : 'bad'); if (!empty($w['err'])) { $o[] = array('Hiba', (string) $w['err'], 'bad'); } }
@@ -112,7 +112,7 @@ add_filter('cp_sx_sections', function ($S) {
 			array('k' => 'pending_stages', 't' => 'area', 'l' => 'Függőben lévő szakaszok', 'g' => 'Szakaszok', 'opt' => $P, 'sub' => 'pending_stages', 'rows' => 3),
 			array('k' => 'signed_stages', 't' => 'area', 'l' => 'Aláírt szerződésnek számító szakaszok', 'g' => 'Szakaszok', 'opt' => $P, 'sub' => 'signed_stages', 'rows' => 4),
 			array('k' => 'bg_url', 't' => 'text', 'l' => 'Háttérlista oldala (weboldal)', 'g' => 'Hátterek', 'opt' => $P, 'sub' => 'bg_url', 'chk' => function ($v) { $u = esc_url_raw($v, array('https', 'http')); $h = strtolower((string) wp_parse_url($u, PHP_URL_HOST)); return $u !== '' && preg_match('/(^|\.)(eventcrazy|crazyphoto)\.hu$/', $h) ? $u : new WP_Error('cp_sx', 'Csak a saját weboldalaink (eventcrazy.hu, crazyphoto.hu) címe adható meg.'); }),
-			array('k' => 'bg_write', 't' => 'sw', 'l' => 'A háttérfoglalás a Salesmate-be is beíródik', 'g' => 'Hátterek', 'opt' => $P, 'sub' => 'bg_write'),
+			array('k' => 'bg_write', 't' => 'sw', 'l' => 'A háttérfoglalás a dealbe is beíródik', 'g' => 'Hátterek', 'opt' => $P, 'sub' => 'bg_write'),
 			array('k' => 'reply_sign', 't' => 'area', 'l' => 'Válasz-aláírás (Kapacitás fül gyors válaszaihoz)', 'g' => 'Egyéb', 'opt' => $P, 'sub' => 'reply_sign', 'rows' => 3),
 			array('k' => 'openai_key', 't' => 'secret', 'l' => 'OpenAI API-kulcs (képgenerálás)', 'g' => 'AI-képek (háttér-előnézet)', 'opt' => $P, 'sub' => 'openai_key', 'ph' => 'sk-…'),
 			array('k' => 'ai_model', 't' => 'text', 'l' => 'Képmodell', 'g' => 'AI-képek (háttér-előnézet)', 'opt' => $P, 'sub' => 'ai_model', 'strip' => '/[^A-Za-z0-9._-]/'),
@@ -239,8 +239,8 @@ add_filter('cp_sx_sections', function ($S) {
 			'fields' => array(
 				array('k' => 'calendar', 't' => 'text', 'l' => 'Naptár neve', 'opt' => $E, 'sub' => 'calendar'),
 				array('k' => 'origin', 't' => 'text', 'l' => 'Kiindulópont a kiszállási távolsághoz (szélesség,hosszúság)', 'opt' => $E, 'sub' => 'origin', 'chk' => function ($v) { return preg_match('/^\s*-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?\s*$/', $v) ? preg_replace('/\s+/', '', $v) : new WP_Error('cp_sx', 'A kiindulópont formája: 47.4577,19.0424'); }),
-				array('k' => 'gk_write', 't' => 'sw', 'l' => 'A gépkezelő a Salesmate-be is beíródik', 'opt' => $E, 'sub' => 'gk_write'),
-				array('k' => 'h_write', 't' => 'sw', 'l' => 'Az óraszám a Salesmate-be is beíródik', 'opt' => $E, 'sub' => 'h_write'),
+				array('k' => 'gk_write', 't' => 'sw', 'l' => 'A gépkezelő a dealbe is beíródik', 'opt' => $E, 'sub' => 'gk_write'),
+				array('k' => 'h_write', 't' => 'sw', 'l' => 'Az óraszám a dealbe is beíródik', 'opt' => $E, 'sub' => 'h_write'),
 				array('k' => 'pumble_setup', 't' => 'sw', 'l' => 'A kezelők setup fotói menjenek a Pumble-be', 'g' => 'Pumble', 'opt' => $E, 'sub' => 'pumble_setup'),
 				array('k' => 'pumble_url', 't' => 'secret', 'l' => 'Pumble webhook (setup fotók)', 'g' => 'Pumble', 'opt' => $E, 'sub' => 'pumble_url', 'ph' => 'https://api.pumble.com/…', 'chk' => 'cp_sx_pumble'),
 				array('k' => 'skip_stages', 't' => 'area', 'l' => 'Kihagyott szakaszok', 'g' => 'Listák (soronként egy)', 'opt' => $E, 'sub' => 'skip_stages', 'rows' => 3),
@@ -267,12 +267,12 @@ add_filter('cp_sx_sections', function ($S) {
 		$Q = CP_PORTAL_OPT;
 		$em = function ($v) { if ($v === '') { return ''; } $e = sanitize_email($v); return $e !== '' ? $e : new WP_Error('cp_sx', 'Érvénytelen e-mail-cím: ' . $v); };
 		$S['portal'] = array('n' => 'Ügyfélportál', 'wp' => 'cp-portal',
-			'd' => 'Az ügyfél a portálon tölti ki a rendezvény adatlapját. A Salesmate-webhook címe (benne a kulccsal) a WordPress-oldalon látható.',
+			'd' => 'Az ügyfél a portálon tölti ki a rendezvény adatlapját.',
 			'info' => function () {
 				$o = array(array('Működés', function_exists('cp_portal_mode') ? (cp_portal_mode() === 'on' ? 'bekapcsolva' : 'kikapcsolva') : '?', function_exists('cp_portal_mode') && cp_portal_mode() === 'on' ? 'ok' : 'bad'));
 				if (function_exists('cp_portal_db_ready')) { $o[] = array('Adatbázis', cp_portal_db_ready() ? 'rendben' : 'hiányzó táblák', cp_portal_db_ready() ? 'ok' : 'bad'); }
 				$o[] = array('Utolsó futás', cp_sx_dt(get_option('cp_portal_tick_last')), '');
-				$w = get_option('cp_portal_webhook_last'); if (is_array($w)) { $o[] = array('Utolsó Salesmate-webhook', cp_sx_dt($w['t'] ?? 0) . (!empty($w['deal']) ? ' · deal #' . (int) $w['deal'] : ''), ''); }
+				$w = get_option('cp_portal_webhook_last'); if (is_array($w)) { $o[] = array('Utolsó webhook', cp_sx_dt($w['t'] ?? 0) . (!empty($w['deal']) ? ' · deal #' . (int) $w['deal'] : ''), ''); }
 				$e = function_exists('cp_portal_errors') ? (array) cp_portal_errors() : array(); if ($e) { $z = end($e); $o[] = array('Hibák', count($e) . ' · legutóbb ' . cp_sx_dt($z['t'] ?? 0) . ': ' . (string) ($z['m'] ?? ''), 'bad'); }
 				return $o;
 			},
@@ -283,7 +283,7 @@ add_filter('cp_sx_sections', function ($S) {
 				array('k' => 'deals', 't' => 'area', 'l' => 'Kiválasztott dealek (soronként egy sorszám)', 'opt' => $Q, 'sub' => 'deals', 'rows' => 4, 'chk' => function ($v) { return function_exists('cp_portal_parse_ids') ? implode("\n", array_keys(cp_portal_parse_ids($v))) : $v; }),
 				array('k' => 'trigger_stage', 't' => 'text', 'l' => 'Kiváltó szakasz', 'opt' => $Q, 'sub' => 'trigger_stage'),
 				array('k' => 'sent_stage', 't' => 'text', 'l' => 'Kiküldés utáni szakasz', 'opt' => $Q, 'sub' => 'sent_stage'),
-				array('k' => 'sent_stage_write', 't' => 'sw', 'l' => 'Kiküldéskor a szakasz a Salesmate-ben is átáll', 'opt' => $Q, 'sub' => 'sent_stage_write'),
+				array('k' => 'sent_stage_write', 't' => 'sw', 'l' => 'Kiküldéskor a deal szakasza is átáll', 'opt' => $Q, 'sub' => 'sent_stage_write'),
 				array('k' => 'base_url', 't' => 'text', 'l' => 'A portál címe', 'g' => 'Megjelenés, levelek', 'opt' => $Q, 'sub' => 'base_url', 'chk' => function ($v) { $u = esc_url_raw($v, array('https')); $h = strtolower((string) wp_parse_url($u, PHP_URL_HOST)); return $u !== '' && preg_match('/(^|\.)(eventcrazy|crazyphoto)\.hu$/', $h) ? untrailingslashit($u) : new WP_Error('cp_sx', 'A portál címe csak https://…eventcrazy.hu vagy …crazyphoto.hu lehet, nem mentettem.'); }),
 				array('k' => 'mail_from_name', 't' => 'text', 'l' => 'Feladó neve', 'g' => 'Megjelenés, levelek', 'opt' => $Q, 'sub' => 'mail_from_name'),
 				array('k' => 'mail_from', 't' => 'text', 'l' => 'Feladó címe', 'g' => 'Megjelenés, levelek', 'opt' => $Q, 'sub' => 'mail_from', 'chk' => $em),
@@ -292,7 +292,7 @@ add_filter('cp_sx_sections', function ($S) {
 				array('k' => 'bg_exclude', 't' => 'area', 'l' => 'A portálon nem választható hátterek', 'g' => 'Megjelenés, levelek', 'opt' => $Q, 'sub' => 'bg_exclude', 'rows' => 3),
 				array('k' => 'pumble_url', 't' => 'secret', 'l' => 'Pumble webhook (hiányos / módosított adatlapok)', 'g' => 'Értesítések', 'opt' => $Q, 'sub' => 'pumble_url', 'ph' => 'https://api.pumble.com/…', 'chk' => 'cp_sx_pumble'),
 				array('k' => 'pumble_mention', 't' => 'text', 'l' => 'Megemlített kolléga a Pumble-ben', 'g' => 'Értesítések', 'opt' => $Q, 'sub' => 'pumble_mention'),
-				array('k' => 'sm_notes', 't' => 'sw', 'l' => 'Jegyzet a Salesmate-be is', 'g' => 'Értesítések', 'opt' => $Q, 'sub' => 'sm_notes'),
+				array('k' => 'sm_notes', 't' => 'sw', 'l' => 'Jegyzet a dealbe is', 'g' => 'Értesítések', 'opt' => $Q, 'sub' => 'sm_notes'),
 				array('k' => 'cron_fallback', 't' => 'sw', 'l' => 'Tartalék időzítés (ha a WordPress-cron nem fut)', 'g' => 'Értesítések', 'opt' => $Q, 'sub' => 'cron_fallback'),
 				array('k' => 'sm_f_venue', 't' => 'text', 'l' => 'Helyszín mező (üres = a panelé)', 'g' => 'Salesmate-mezők (belső mezőnevek)', 'opt' => $Q, 'sub' => 'sm_f_venue'),
 				array('k' => 'sm_f_status', 't' => 'text', 'l' => 'Adatlap-állapot mező', 'g' => 'Salesmate-mezők (belső mezőnevek)', 'opt' => $Q, 'sub' => 'sm_f_status'),
@@ -416,7 +416,7 @@ add_filter('cp_sx_sections', function ($S) {
 	/* ---------------- v2.9.49: új deal → Pumble (a Salesmate „Új deal → Pumble értesítés” workflow utódja) */
 	if (function_exists('cp_nt_hook_get')) {
 		$S['leadhook'] = array('n' => 'Új deal értesítés (Pumble)',
-			'd' => 'Minden új dealről (weboldal, Facebook, kézi felvétel) Pumble-üzenet megy ebbe a csatornába – ahová eddig a Salesmate küldte (pl. #new-leads). Pumble: a csatorna → Integrations / Incoming Webhooks → új webhook, a címét ide másold. Ha üres, az Értesítések közös csatornájába megy.',
+			'd' => 'Minden új dealről (weboldal, Facebook, kézi felvétel) Pumble-üzenet megy ebbe a csatornába (pl. #new-leads). Pumble: a csatorna → Integrations / Incoming Webhooks → új webhook, a címét ide másold. Ha üres, az Értesítések közös csatornájába megy.',
 			'info' => function () {
 				$own = cp_nt_hook_get('lead_hook') !== ''; $common = cp_nt_hook_get('notif_hook') !== '';
 				$f = function_exists('cp_flows') ? (cp_flows()['pumble']['mode'] ?? '') : '';
@@ -453,6 +453,22 @@ add_filter('cp_sx_sections', function ($S) {
 				array('k' => 'mdr_ai', 't' => 'sw', 'l' => 'Számlák kiolvasása AI-jal (a teljesítés dátuma és a kelte, a szállító, a számlaszám és az összeg); kikapcsolva csak a Google szövegfelismerése', 'opt' => 'cp_mdr_ai', 'def' => 1),
 			),
 		);
+	}
+		/* 12-23: a panel a fő rendszer – a Salesmate-hez kötött mezők, műveletek nem jelennek meg; a feliratokban sincs Salesmate */
+	if (function_exists('cp_crm_primary') && cp_crm_primary()) {
+		if (isset($S['crm'])) {
+			$S['crm']['n'] = 'CRM-adatok';
+			$S['crm']['d'] = 'A panel a fő rendszer: minden adat (deal, kontakt, cég, tevékenység, jegyzet) a panel saját tábláiban van.';
+			$S['crm']['info'] = function () { global $wpdb; $o = array(array('Fő rendszer', 'a panel (' . cp_sx_dt((int) get_option('cp_crm_primary_at')) . ' óta)', 'ok')); foreach (array('deals' => 'Deal-ek', 'contacts' => 'Kontaktok', 'companies' => 'Cégek', 'activities' => 'Tevékenységek') as $t => $l) { $o[] = array($l, (string) (int) $wpdb->get_var('SELECT COUNT(*) FROM ' . cp_crm_t($t) . ' WHERE deleted_at IS NULL'), ''); } return $o; };
+			$S['crm']['fields'] = array_values(array_filter($S['crm']['fields'], function ($f) { return in_array($f['k'], array('pipeline', 'cache_min'), true); }));
+			$S['crm']['acts'] = array();
+		}
+		$lbl = array('Salesmate-mezők (belső mezőnevek)' => null, ' a dealbe is beíródik' => ' a dealbe is beíródik', ' a Salesmate-ben is átáll' => ' a dealnél is átáll', 'Jegyzet a dealbe is' => 'Jegyzet a dealbe is', 'Utolsó webhook' => 'Utolsó webhook', ', ahogy a Salesmate-ben vannak' => ', ahogy a panelben vannak', ' – ahová eddig a Salesmate küldte' => '');
+		foreach ($S as $k => $sec) {
+			if (!empty($sec['fields'])) { $S[$k]['fields'] = array_values(array_filter($sec['fields'], function ($f) { return strpos((string) ($f['g'] ?? ''), 'Salesmate') === false; })); }
+			foreach (array('n', 'd') as $x) { if (isset($S[$k][$x]) && is_string($S[$k][$x])) { foreach ($lbl as $a => $b) { if ($b !== null) { $S[$k][$x] = str_replace($a, $b, $S[$k][$x]); } } } }
+			foreach ((array) ($S[$k]['fields'] ?? array()) as $i => $f) { foreach (array('l', 'h', 'ph') as $x) { if (isset($f[$x]) && is_string($f[$x])) { foreach ($lbl as $a => $b) { if ($b !== null) { $S[$k]['fields'][$i][$x] = str_replace($a, $b, $S[$k]['fields'][$i][$x]); } } } } }
+		}
 	}
 	return $S;
 });

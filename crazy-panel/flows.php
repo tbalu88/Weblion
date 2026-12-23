@@ -42,7 +42,7 @@ function cp_flow_db_ok() { return get_option('cp_flow_db_ver') === CP_FLOW_DB_VE
 function cp_flow_defaults() {
 	return array(
 		'fb_lead' => array('n' => 'Facebook lead → új deal', 'sm' => 'Aktív', 'folder' => 'Rendszer automatizálások', 'live_ok' => false,
-			'why' => 'A Facebook Lead Ads űrlap most a Salesmate-be köt; ennek átvételéhez az űrlapot közvetlenül a panelhez kell kötni.',
+			'why' => 'A Facebook Lead Ads űrlapot (Make) a panelhez kell kötni, ha a hirdetés újraindul.',
 			'def' => array('trigger' => array('type' => 'contact_tag', 'tag' => 'Facebook Lead Ads'), 'conds' => array(),
 				'steps' => array(array('a' => 'note', 't' => 'A rendezvény dátumát az eventcrazy.hu /crazy/v1/datum végpontja értelmezi (ha nem értelmezhető: 2099.12.31., cím: „DÁTUM PONTOSÍTANDÓ”)'),
 					array('a' => 'note', 't' => 'Deal létrehozása: „[Facebook Lead Ads] {név} | {dátum}”, felelős: Andrea Gyarmati, Crazyphoto megrendelés / Érdeklődő / Megrendelő, forrás: Facebook Lead Ads, szolgáltatás: Szelfigép, helyszín: a kontakt városa'),
@@ -54,7 +54,7 @@ function cp_flow_defaults() {
 			'def' => array('trigger' => array('type' => 'deal_created'), 'conds' => array(),
 				'steps' => array(array('a' => 'pumble', 'v' => "🆕 Új deal: {title}\n📅 Dátum: {event_date}\n🛠 Szolgáltatás: {services}\n📝 Megjegyzés: {note}\n🔗 {link}")))),
 		'calendar' => array('n' => 'Naptárba ceruzásan', 'sm' => 'Aktív', 'live_ok' => false,
-			'why' => 'A tevékenység a Salesmate-ből szinkronizálódik a Google Naptárba – amíg a naptár nincs átkötve, maradjon a Salesmate-ben.',
+			'why' => 'A naptárbejegyzést a panel Google Naptár-modulja kezeli.',
 			'def' => array('trigger' => array('type' => 'stage_enter', 'stage' => 'Szerződés kiküldve'), 'conds' => array(),
 				'steps' => array(array('a' => 'activity', 'v' => 'EC | {contact} | {event_date}', 'type' => 'Crazyphoto aktivitás', 'owner' => 'Tóth Balázs', 'due' => 'event_d')))),
 		't2' => array('n' => 'T-2 nap: ÉRKEZÜNK', 'sm' => 'Aktív', 'folder' => 'Automata emailek', 'live_ok' => true, /* 12-23: a panel küldi (Salesmate-lemondás) */
@@ -65,7 +65,7 @@ function cp_flow_defaults() {
 		'lement' => array('n' => 'Rendezvény lement', 'sm' => 'Aktív', 'live_ok' => true,
 			'def' => array('trigger' => array('type' => 'date', 'days' => 1, 'hour' => 7), 'conds' => array(array('f' => 'status', 'op' => 'eq', 'v' => 'Open'), array('f' => 'stage', 'op' => 'in', 'v' => array('Szerződés aláírva', 'Rendezvény felkészül'))),
 				'steps' => array(array('a' => 'set_stage', 'v' => 'Rendezvény lement (G&R)')))),
-		'teszt' => array('n' => 'TESZT – FB dátum konverzió', 'sm' => 'Publikált, csak kézzel indul', 'live_ok' => false, 'why' => 'Teszt folyamat, semmit nem módosít – a Salesmate-ben törölhető.',
+		'teszt' => array('n' => 'TESZT – FB dátum konverzió', 'sm' => 'Publikált, csak kézzel indul', 'live_ok' => false, 'why' => 'Régi teszt folyamat, nem használjuk.',
 			'def' => array('trigger' => array('type' => 'manual'), 'conds' => array(), 'steps' => array(array('a' => 'note', 't' => 'API-hívás egy nem létező végpontra, majd keresés – nincs írás')))),
 		'portal' => array('n' => 'Ügyfélportál meghívó', 'sm' => 'Piszkozat (nem fut)', 'live_ok' => false, 'why' => 'Levelet küld – élesben a panelből küldés bekötése után kapcsolható.',
 			'def' => array('trigger' => array('type' => 'stage_enter', 'stage' => 'Adatlap kiküldve'), 'conds' => array(array('f' => 'portal_link', 'op' => 'not_empty')),

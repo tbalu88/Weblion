@@ -145,7 +145,7 @@ function cp_cut_reconcile() {
 		$lid = (int) substr($r['ref'], 5);
 		$deal = (int) $wpdb->get_var($wpdb->prepare('SELECT deal_id FROM ' . cp_lead_t() . ' WHERE id = %d', $lid));
 		if (!$deal) {
-			if (strtotime($r['created_at'] . ' UTC') < time() - DAY_IN_SECONDS) { $wpdb->update($L, array('status' => 'missing', 'diff' => 'A Salesmate-ben 24 órán belül nem jött létre deal ehhez a beküldéshez.', 'checked_at' => gmdate('Y-m-d H:i:s')), array('id' => (int) $r['id'])); }
+			if (strtotime($r['created_at'] . ' UTC') < time() - DAY_IN_SECONDS) { $wpdb->update($L, array('status' => 'missing', 'diff' => '24 órán belül nem jött létre deal ehhez a beküldéshez.', 'checked_at' => gmdate('Y-m-d H:i:s')), array('id' => (int) $r['id'])); }
 			continue;
 		}
 		$d = $wpdb->get_row($wpdb->prepare('SELECT d.title, d.pipeline, d.stage, d.owner_id, d.source, d.event_d, d.venue, d.guests, d.hours, d.service, d.created_at, c.email c_email, c.name c_name FROM ' . cp_crm_t('deals') . ' d LEFT JOIN ' . cp_crm_t('contacts') . ' c ON c.id = d.contact_id WHERE d.id = %d', $deal), ARRAY_A);

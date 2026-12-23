@@ -74,7 +74,7 @@
 			if (r.role === 'note') return '<div class="sp-m n">' + esc(r.text) + '</div>';
 			return '<div class="sp-m a">' + md(r.text) + (r.fixes && r.fixes.length ? '<div class="sp-fx">' + r.fixes.map((f, k) => fixBtn(f, k, i === lastA, r.done)).join('') + '</div>' : '') + '<span class="sp-t">' + esc(r.at) + '</span></div>';
 		}).join('');
-		const empty = !S.rows.length ? '<div class="sp-e"><b>Miben segíthetek?</b><span>Írd le, mit csináltál és mi történt (pl. melyik deal, melyik levél). Megnézem, és ha a panel tud rajta javítani, felajánlom egy gombbal. Fejlesztést, Salesmate-módosítást és számlázást nem intézek – azt Balázsnak továbbítom.</span>' +
+		const empty = !S.rows.length ? '<div class="sp-e"><b>Miben segíthetek?</b><span>Írd le, mit csináltál és mi történt (pl. melyik deal, melyik levél). Megnézem, és ha a panel tud rajta javítani, felajánlom egy gombbal. Fejlesztést és számlázást nem intézek – azt Balázsnak továbbítom.</span>' +
 			'<div class="sp-sg">' + SUGG.map(s => '<button type="button" data-sg>' + esc(s) + '</button>').join('') + '</div></div>' : '';
 		m.innerHTML = '<div class="sp"><div class="sp-h"><div><h2>Segítség</h2><p>' + (S.ro ? esc(S.owner) + ' beszélgetése (csak olvasható).' : 'Kérdezz a panel használatáról, vagy írd le a hibát.') + '</p></div><div class="sp-ha">' +
 			(S.ro ? '' : '<button type="button" class="cpx-btn ghost" data-esc' + (S.rows.length && !S.busy ? '' : ' disabled') + ' title="A beszélgetés linkjét Balázs megkapja értesítésben">' + IC.fwd + 'Küldés Balázsnak</button>') +

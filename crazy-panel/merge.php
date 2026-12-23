@@ -209,7 +209,7 @@ function cp_mrg_ajax_merge() {
 	if (function_exists('cp_srch_can') && !cp_srch_can('kapcsolatok')) { cp_el_err('Ehhez a fülhöz nincs hozzáférésed.', 403); }
 	cp_admin_need();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	$kind = ($_POST['kind'] ?? '') === 'co' ? 'co' : 'ct';
 	$keep = (int) ($_POST['keep'] ?? 0);
 	$ids = array_values(array_diff(array_unique(array_filter(array_map('intval', explode(',', (string) ($_POST['ids'] ?? ''))))), array($keep)));
@@ -302,7 +302,7 @@ function cp_mrg_contact($kid, $lid) {
 	if ($bad) { $res['err'] = $ln . ': ' . $bad . ' deal-t nem sikerült áthelyezni, ezért ezt a kontaktot nem töröltem.'; return $res; }
 	/* 3. törlés */
 	$r = cp_sm_request('DELETE', '/apis/contact/v4/' . $lid);
-	if (is_wp_error($r) || !cp_mrg_gone(cp_sm_request('GET', '/apis/contact/v4/' . $lid))) { $res['err'] = $ln . ': a deal-jei átkerültek, de a régi kontaktot a Salesmate nem törölte' . (is_wp_error($r) ? ' (' . $r->get_error_message() . ')' : '') . ' – töröld kézzel.'; return $res; }
+	if (is_wp_error($r) || !cp_mrg_gone(cp_sm_request('GET', '/apis/contact/v4/' . $lid))) { $res['err'] = $ln . ': a deal-jei átkerültek, de a régi kontaktot nem sikerült törölni' . (is_wp_error($r) ? ' (' . $r->get_error_message() . ')' : '') . ' – töröld kézzel.'; return $res; }
 	$wpdb->update($C, array('deleted_at' => gmdate('Y-m-d H:i:s')), array('id' => $lid));
 	/* a statisztikák saját táblái */
 	if (function_exists('cp_st_t')) {
@@ -349,7 +349,7 @@ function cp_mrg_company($kid, $lid) {
 	}
 	if ($bad) { $res['err'] = $ln . ': ' . $bad . ' kapcsolódó kontaktot / deal-t nem sikerült áthelyezni, ezért ezt a céget nem töröltem.'; return $res; }
 	$r = cp_sm_request('DELETE', '/apis/company/v4/' . $lid);
-	if (is_wp_error($r) || !cp_mrg_gone(cp_sm_request('GET', '/apis/company/v4/' . $lid))) { $res['err'] = $ln . ': a kapcsolatai átkerültek, de a régi céget a Salesmate nem törölte' . (is_wp_error($r) ? ' (' . $r->get_error_message() . ')' : '') . ' – töröld kézzel.'; return $res; }
+	if (is_wp_error($r) || !cp_mrg_gone(cp_sm_request('GET', '/apis/company/v4/' . $lid))) { $res['err'] = $ln . ': a kapcsolatai átkerültek, de a régi céget nem sikerült törölni' . (is_wp_error($r) ? ' (' . $r->get_error_message() . ')' : '') . ' – töröld kézzel.'; return $res; }
 	$wpdb->update($CO, array('deleted_at' => gmdate('Y-m-d H:i:s')), array('id' => $lid));
 	cp_mrg_log('co', $kid, $lid);
 	if (function_exists('cp_audit_add')) { cp_audit_add('deal', 'merge', 'Cégek összevonása', 'company:' . $kid, $ln . ' (#' . $lid . ') → ' . $K['name'] . ' (#' . $kid . '), ' . $res['moved'] . ' deal áthelyezve'); }

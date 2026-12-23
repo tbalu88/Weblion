@@ -17,7 +17,7 @@ function cp_rep_period($from, $to) {
 	$D = cp_crm_t('deals'); $H = cp_crm_t('history'); $b = cp_rep_brand_sql(); $f = cp_rep_utc($from); $t = cp_rep_utc($to, true);
 	$o = array('from' => $from, 'to' => $to);
 	/* új dealek márkánként és a létrehozás módja szerint (weboldal-űrlap / kolléga a panelben / Salesmate) */
-	$o['new'] = $wpdb->get_results($wpdb->prepare("SELECT $b brand, COALESCE((SELECT CASE WHEN h.by_user = 'Weboldal-űrlap' THEN 'weboldal-űrlap' WHEN h.by_user = 'Crazy panel' THEN 'panel (automatikus)' ELSE 'kolléga (panel)' END FROM $H h WHERE h.deal_id = d.id AND h.field = 'created' LIMIT 1), CASE WHEN d.created_by = 999999 THEN 'weboldal-űrlap (Salesmate)' ELSE 'Salesmate' END) how, COUNT(*) n
+	$o['new'] = $wpdb->get_results($wpdb->prepare("SELECT $b brand, COALESCE((SELECT CASE WHEN h.by_user = 'Weboldal-űrlap' THEN 'weboldal-űrlap' WHEN h.by_user = 'Crazy panel' THEN 'panel (automatikus)' ELSE 'kolléga (panel)' END FROM $H h WHERE h.deal_id = d.id AND h.field = 'created' LIMIT 1), CASE WHEN d.created_by = 999999 THEN 'weboldal-űrlap' ELSE 'Salesmate' END) how, COUNT(*) n
 		FROM $D d WHERE d.created_at BETWEEN %s AND %s AND d.deleted_at IS NULL GROUP BY brand, how", $f, $t), ARRAY_A);
 	$o['won'] = $wpdb->get_results($wpdb->prepare("SELECT $b brand, COUNT(*) n, ROUND(SUM(value)) v FROM $D d WHERE status = 'Won' AND closed_at BETWEEN %s AND %s AND deleted_at IS NULL GROUP BY brand", $f, $t), ARRAY_A);
 	$o['lost'] = $wpdb->get_results($wpdb->prepare("SELECT $b brand, COALESCE(NULLIF(lost_reason,''),'(nincs megadva)') why, COUNT(*) n FROM $D d WHERE status = 'Lost' AND closed_at BETWEEN %s AND %s AND deleted_at IS NULL GROUP BY brand, why ORDER BY n DESC", $f, $t), ARRAY_A);

@@ -576,7 +576,7 @@
 	function view(main) {
 		S.main = main;
 		const seg = [['inbox', 'Postafiók'], ['compose', 'Új levél'], ['tpl', 'Sablonok']].map(x => '<button type="button" data-v="' + x[0] + '" class="' + (S.view === x[0] ? 'on' : '') + '">' + x[1] + '</button>').join('');
-		main.innerHTML = '<div class="ml v-' + S.view + '">' + (M.connected ? '' : (M.sync ? ((M.send && M.send.on) ? '' : '<p class="ml-note">A beérkező levelek 5 percenként ide is megérkeznek (csak olvasva). Válaszolni továbbra is a Salesmate Team Inboxban kell – az AI-piszkozatot onnan küldd el.</p>') : '<p class="ml-note">Előkészítés alatt: a postafiókok bekötéséig a leveleket a Salesmate Team Inboxban kezeld.</p>')) +
+		main.innerHTML = '<div class="ml v-' + S.view + '">' + (M.connected ? '' : (M.sync ? ((M.send && M.send.on) ? '' : '<p class="ml-note">A beérkező levelek 5 percenként ide is megérkeznek (csak olvasva).</p>') : '<p class="ml-note">Előkészítés alatt: a postafiókok még nincsenek bekötve.</p>')) +
 			/* v2.9.108: a Postafiók nézetben nincs felső menüsor (Új levél és Sablonok a bal oszlopban); a levélíróban és a sablonoknál marad, onnan vissza */
 			(S.view === 'inbox' ? '' : '<div class="ml-head"><div class="crm-seg ml-seg">' + seg + '</div></div>') + '<div class="ml-body"></div></div>';
 		main.querySelectorAll('[data-v]').forEach(b => b.addEventListener('click', () => { S.view = b.dataset.v; try { localStorage.setItem('cpmail_view', S.view); } catch (e) { /* privát mód */ } view(main); }));
@@ -1090,7 +1090,7 @@
 			(sel.some(t => t.st !== 'closed') ? B('close', '✓ Lezárás') : '') + (sel.some(t => t.st === 'closed') ? B('open', '↺ Újranyitás') : '') +
 			'<label class="ml-sb ml-sbas">👤 Kiosztás <select data-sas><option value="">– válassz –</option><option value="0">Kiosztatlan</option>' + PEOPLE.map(p => '<option value="' + p.id + '">' + esc(p.n) + '</option>').join('') + '</select></label>' +
 			B('snooze', '⏰ Szundi') + (inBin ? B('restore', S.folder === 'promo' || S.folder === 'system' ? '📥 Beérkezettbe' : '↩ Visszaállítás') : B('archive', '🗄 Archiválás')) + (S.folder !== 'spam' ? B('spam', '⚠ Spam') : '') + (S.folder !== 'trash' ? B('trash', '🗑 Kukába', 'bad') : '') + '</div>' +
-			'<p class="cpx-muted">Ezek csak a panelben hatnak: a postafiókban és a Salesmate-ben semmi nem változik, a Kukából bármikor visszaállítható.</p>' +
+			'<p class="cpx-muted">Ezek csak a panelben hatnak: a postafiókban semmi nem változik, a Kukából bármikor visszaállítható.</p>' +
 			'<button type="button" class="ml-link" data-scancel>Mégse</button></div>';
 		rd.querySelector('[data-scancel]').addEventListener('click', () => { S.sel.clear(); drawInbox(box); });
 		rd.querySelectorAll('[data-op]').forEach(b => b.addEventListener('click', () => {
@@ -1612,7 +1612,7 @@
 		if (bk) bk.addEventListener('click', () => { if (history.state && history.state.cpMailTh) history.back(); else S.closeTh(); });
 		/* v1.67.1: üzenetenkénti gombok – törlés (a szál a Kukába) és Továbbiak (továbbítás, olvasatlan, másolás, nyomtatás) */
 		rd.querySelectorAll('[data-mdel]').forEach(b => b.addEventListener('click', async () => {
-			if (!(await ask((tl.filter(i => i.m).length > 1 ? 'Ez a levél egy levélszál része – az egész szálat a Kukába teszed?' : 'A levelet a Kukába teszed?') + '\n\n(Csak a panelben – a postafiókban és a Salesmate-ben megmarad; a Kukából visszaállítható.)'))) return;
+			if (!(await ask((tl.filter(i => i.m).length > 1 ? 'Ez a levél egy levélszál része – az egész szálat a Kukába teszed?' : 'A levelet a Kukába teszed?') + '\n\n(Csak a panelben – a postafiókban megmarad; a Kukából visszaállítható.)'))) return;
 			S.th = null; S.reading = false; bulk(box, [t.id], 'trash', '');
 		}));
 		const forward = m => {
@@ -1671,14 +1671,14 @@
 		rd.querySelectorAll('[data-dmove]').forEach(b => b.addEventListener('click', async () => {
 			const st = b.dataset.dmove, name = d.title || ('Deal #' + d.id);
 			const what = st === 'Won' ? 'MEGNYERTNEK jelölöd' : st === 'Lost' ? 'ELVESZTETTNEK jelölöd' : 'újra NYITOTTNAK jelölöd';
-			if (!(await ask(name + '\n\nBiztosan ' + what + ' ezt a dealt?\n\nA Salesmate-ben is átírom, és a Salesmate automatizmusai lefutnak (pl. e-mail az ügyfélnek).'))) return;
+			if (!(await ask(name + '\n\nBiztosan ' + what + ' ezt a dealt?'))) return;
 			const p = { id: d.id, st: st };
 			if (st === 'Lost') { const w = window.CPXLostWhy ? await window.CPXLostWhy(name) : window.prompt('Az elvesztés oka:', ''); if (w === null || w === '') return; p.why = w; }
 			if (st === 'Won' && window.CPXWonWhy) { const w = await window.CPXWonWhy(name); if (w === null) return; p.why = w.why; p.note = w.note; }
 			rd.querySelectorAll('[data-dmove]').forEach(x2 => { x2.disabled = true; }); b.textContent = 'Mentés…';
 			try {
 				const r = await post('cp_crm_move', p);
-				toast(r.warn ? r.warn : (r.changed ? (st === 'Won' ? 'Megnyertnek jelölve' : st === 'Lost' ? 'Elvesztettnek jelölve' : 'Újranyitva') + ' – a Salesmate-ben is átírva.' : 'Nem kellett változtatni, már így volt.'), !!r.warn);
+				toast(r.warn ? r.warn : (r.changed ? (st === 'Won' ? 'Megnyertnek jelölve' : st === 'Lost' ? 'Elvesztettnek jelölve' : 'Újranyitva') + '.' : 'Nem kellett változtatni, már így volt.'), !!r.warn);
 				if (st === 'Lost' && window.CPXSlotStorno) window.CPXSlotStorno(d.id, name); /* v2.9.188: beosztás lemondása (rákérdez) */
 				if (r.row) x.deal = Object.assign({}, d, { status: r.row.status || st, stage: r.row.stage || d.stage }); else x.deal = Object.assign({}, d, { status: st });
 				drawThread(box, rd, x);
@@ -1998,7 +1998,7 @@
 		el.innerHTML = '<div class="ml-cph"><b>Kontakt hozzáadása</b><small>' + esc(e) + '</small><button type="button" class="ml-cpx" aria-label="Bezárás">×</button></div>' +
 			'<div class="crm-seg ml-cps"><button type="button" data-ct="new" class="on">Új kontakt</button><button type="button" data-ct="old">Meglévőhöz</button></div>' +
 			'<div data-cv="new"><label>Név<input type="text" data-cnm maxlength="120" value="' + esc(n0) + '" placeholder="Vezetéknév Keresztnév"></label><label>Telefon <small>(nem kötelező)</small><input type="tel" data-cp maxlength="40" placeholder="+36 …"></label>' +
-				(CE.sm ? '<button type="button" class="cpx-btn" data-cgo>Kontakt létrehozása</button><p class="ml-cpn">A Salesmate-ben is létrejön, ugyanúgy, mint új deal felvételekor.</p>' : '<p class="ml-cpn bad">A Salesmate-be írás a panel beállításaiban ki van kapcsolva, ezért új kontakt most nem hozható létre. A cím meglévő kontakthoz felvehető.</p>') + '</div>' +
+				(CE.sm ? '<button type="button" class="cpx-btn" data-cgo>Kontakt létrehozása</button><p class="ml-cpn"></p>' : '<p class="ml-cpn bad">Az írás a panel beállításaiban ki van kapcsolva, ezért új kontakt most nem hozható létre. A cím meglévő kontakthoz felvehető.</p>') + '</div>' +
 			'<div data-cv="old" hidden><input type="search" data-cq placeholder="Kontakt keresése (név vagy e-mail)" aria-label="Kontakt keresése"><div class="ml-cpl" data-cl></div><p class="ml-cpn">A cím a kiválasztott kontakt további e-mail-címe lesz – az ezekről jövő levelek is az ő dealjeihez kapcsolódnak.</p></div>';
 		document.body.appendChild(el);
 		const place = () => { const r = btn.getBoundingClientRect(), w = Math.min(320, window.innerWidth - 16); el.style.width = w + 'px'; el.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px'; const below = r.bottom + 6, h = el.offsetHeight; el.style.top = (below + h > window.innerHeight - 8 && r.top - h - 6 > 8 ? r.top - h - 6 : below) + 'px'; };
@@ -2108,7 +2108,7 @@
 			'<div class="ml-row" data-ccrow hidden><label>Rejtett</label><div class="ml-chips" data-bcc></div></div>' +
 			'<div class="ml-row ml-srow"><label>Tárgy</label><input type="text" data-subj placeholder="Tárgy" value="' + esc(draft ? draft.subject : '') + '"></div>' +
 			'<div data-ed></div>' +
-			'<div class="ml-send">' + ((M.send && M.send.on) ? '<button type="button" class="cpx-btn" data-send>Küldés</button><button type="button" class="cpx-btn ghost" data-test title="Ugyanez a levél csak neked, [PRÓBA] tárggyal – a szálba nem kerül be">Próbalevél magamnak</button>' : '<button type="button" class="cpx-btn" disabled title="A panelből küldés neked nincs bekapcsolva (próbaüzem) – küldj a Salesmate-ből">Küldés</button>') + /* v2.9.181: a nem működő „Ütemezés” gomb kikerült */ 
+			'<div class="ml-send">' + ((M.send && M.send.on) ? '<button type="button" class="cpx-btn" data-send>Küldés</button><button type="button" class="cpx-btn ghost" data-test title="Ugyanez a levél csak neked, [PRÓBA] tárggyal – a szálba nem kerül be">Próbalevél magamnak</button>' : '<button type="button" class="cpx-btn" disabled title="A panelből küldés neked nincs bekapcsolva">Küldés</button>') + /* v2.9.181: a nem működő „Ütemezés” gomb kikerült */ 
 			'<button type="button" class="cpx-btn ghost" data-prev>Előnézet</button><button type="button" class="cpx-btn ghost" data-save>Piszkozat mentése</button><button type="button" class="ml-link" data-clear>Elvetés</button><small class="ml-dst" data-dst></small>' +
 			/* v2.9.112: megnyitás-követés levelenként (alapból a Beállítások szerint; ha ott ki van kapcsolva, nem látszik) */
 			(M.px ? '<label class="ml-track" title="A levélbe egy láthatatlan kép kerül; a megnyitás ideje a levél alatt és a deal idővonalán látszik"><input type="checkbox" data-px checked> Megnyitás követése</label>' : '') + '</div>' +
@@ -2618,7 +2618,7 @@
 				/* nem került át (pl. a megkezdett levelet nem akartad lecserélni): előnézet a gombokkal */
 				out.innerHTML = notesH +
 					'<div class="ml-aisub"><small>Tárgy:</small> ' + esc(r.subject) + '</div><div class="ml-aibody ml-mb">' + r.html.replace(/\[KITÖLTENDŐ:([^\]]*)\]/g, '<mark>[KITÖLTENDŐ:$1]</mark>') + '</div>' +
-					'<div class="ml-aia"><button type="button" class="cpx-btn" data-copy title="A Salesmate-be beilleszthető formában">Szöveg másolása</button><button type="button" class="cpx-btn ghost" data-take>Átvétel a levélíróba</button><button type="button" class="cpx-btn ghost" data-again>Újraírás</button><small class="cpx-muted">Új kérést fent írhatsz, majd Újraírás.</small></div>';
+					'<div class="ml-aia"><button type="button" class="cpx-btn" data-copy title="Vágólapra másolás">Szöveg másolása</button><button type="button" class="cpx-btn ghost" data-take>Átvétel a levélíróba</button><button type="button" class="cpx-btn ghost" data-again>Újraírás</button><small class="cpx-muted">Új kérést fent írhatsz, majd Újraírás.</small></div>';
 				out.querySelector('[data-take]').addEventListener('click', takeIt);
 				out.querySelector('[data-again]').addEventListener('click', run);
 				/* a piszkozat vágólapra – formázva (HTML) és sima szövegként is, hogy a Salesmate szerkesztőjébe beilleszthető legyen */
@@ -2627,7 +2627,7 @@
 					try {
 						if (window.ClipboardItem && navigator.clipboard.write) await navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([r.html], { type: 'text/html' }), 'text/plain': new Blob([plain], { type: 'text/plain' }) })]);
 						else await navigator.clipboard.writeText(plain);
-						toast('Kimásolva – illeszd be a Salesmate válaszába (és nézd át a sárga [KITÖLTENDŐ] részeket).');
+						toast('Kimásolva – illeszd be a válaszba (és nézd át a sárga [KITÖLTENDŐ] részeket).');
 					} catch (e) { toast('A másolás nem sikerült – jelöld ki a szöveget kézzel.', true); }
 				});
 			} catch (e) { out.innerHTML = '<div class="ml-aierr">' + esc(e.message) + '</div>'; }

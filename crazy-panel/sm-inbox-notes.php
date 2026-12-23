@@ -280,7 +280,7 @@ function cp_smn_import_deal($dealId, $dry = false, &$ctx = null) {
 			if ($tid) {
 				$w = $wpdb->insert(cp_mail_t('notes'), array('thread_id' => $tid, 'deal_id' => $tdeal ?: $deal, 'body' => $text, 'author_uid' => $uid, 'author' => $name, 'mentions' => implode(',', cp_smn_mentions($text)), 'created_at' => $at));
 			} else {
-				$pre = 'Salesmate-levélszál: ' . ($subject !== '' ? cp_smn_subj($subject) : '(tárgy nélkül)') . ' – ';
+				$pre = 'Régi levélszál: ' . ($subject !== '' ? cp_smn_subj($subject) : '(tárgy nélkül)') . ' – ';
 				$w = $wpdb->insert(cp_dact_t(), array('deal_id' => $deal, 'sm_id' => null, 'body' => mb_substr($pre . $text, 0, 5000), 'author' => $name, 'author_uid' => $uid ?: null, 'src' => 'smi', 'created_at' => $at));
 			}
 			if ($w) { $wpdb->update(cp_smn_t(), array('row_id' => (int) $wpdb->insert_id), array('sm_note_id' => (int) $n['id'])); }
@@ -395,6 +395,7 @@ function cp_smn_status() {
 	return $s;
 }
 add_action('cp_imp_admin_after', function () {
+	if (function_exists('cp_crm_primary') && cp_crm_primary()) { return; } /* 12-23: Salesmate-lemondás */
 	if (!current_user_can('manage_options')) { return; }
 	$msg = '';
 	if (isset($_POST['cp_smn_do']) && check_admin_referer('cp_smn_do')) {

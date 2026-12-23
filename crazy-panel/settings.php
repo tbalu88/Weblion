@@ -53,7 +53,7 @@ function cp_set_data() {
 		'rot' => function_exists('cp_crm_rot_opts') ? cp_crm_rot_opts() : null, /* v2.9.124 */
 		'panel' => array('stage_write' => (int) !empty($po['stage_write']), 'backgrounds' => (string) $po['backgrounds'], 'bg_pairs' => (string) ($po['bg_pairs'] ?? ''), 'unknown' => function_exists('cp_panel_bg_pairs_unknown') ? cp_panel_bg_pairs_unknown() : array()),
 		'wp' => array(
-			array('n' => 'Salesmate-kapcsolat, kapacitások, szakaszok, ügyfélportál', 'u' => admin_url('options-general.php?page=cp-panel')),
+			array('n' => 'Kapacitások, szakaszok, ügyfélportál', 'u' => admin_url('options-general.php?page=cp-panel')),
 			array('n' => 'Crazy CRM – szinkron állapota', 'u' => admin_url('options-general.php?page=cp-crm')),
 			array('n' => 'Statisztikák és összesítők', 'u' => admin_url('options-general.php?page=cp-st')),
 			array('n' => 'Levelek importja, postafiók jelszava, sablonok betöltése', 'u' => admin_url('options-general.php?page=cp-mail-import')),

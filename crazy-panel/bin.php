@@ -109,7 +109,7 @@ function cp_bin_ajax_restore() {
 	cp_crm_ajax_guard(array('deals'));
 	cp_admin_need();
 	if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	$old = (int) ($_POST['id'] ?? 0);
 	$b = cp_bin_get();
 	if (!$old || empty($b[$old])) { cp_el_err('Ez a deal már nincs a Lomtárban (visszaállították, vagy letelt a 30 nap).', 404); }
@@ -125,10 +125,10 @@ function cp_bin_ajax_restore() {
 		$min = array_intersect_key($body, array_flip(array('title', 'pipeline', 'stage', 'primaryContact', 'owner', 'dealValue', 'currency')));
 		$dr = cp_sm_request('POST', '/apis/deal/v4', $min);
 		$partial = true;
-		if (is_wp_error($dr)) { $putBack(); cp_el_err('A Salesmate-ben nem sikerült létrehozni: ' . $dr->get_error_message(), 502); }
+		if (is_wp_error($dr)) { $putBack(); cp_el_err('Nem sikerült létrehozni: ' . $dr->get_error_message(), 502); }
 	}
 	$new = cp_crm_new_id($dr);
-	if (!$new) { $putBack(); cp_el_err('A deal létrejöhetett, de a Salesmate nem adta vissza az azonosítóját – nézd meg a Salesmate-ben, mielőtt újra próbálod.', 502); }
+	if (!$new) { $putBack(); cp_el_err('A deal létrejöhetett, de nem jött vissza az azonosítója – nézd meg a listában, mielőtt újra próbálod.', 502); }
 	global $wpdb;
 	if (function_exists('cp_crm_after_write')) { cp_crm_after_write($new); }
 	/* a panel saját adatai a régi azonosítóról az újra */

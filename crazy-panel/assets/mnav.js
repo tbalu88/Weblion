@@ -41,7 +41,7 @@
 		sh.innerHTML = '<div class="mn-bg" data-x></div><div class="mn-card"><div class="mn-me"><span class="mn-av">' + esc(who.trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()) + '</span><div><b>' + esc(who) + '</b><small>' + (C.role === 'iroda' ? 'Iroda' : 'Admin') + ' · Crazy panel</small></div></div>' +
 			'<div class="mn-acts">' + (has('beallitasok') ? '<button type="button" data-a="set" title="Beállítások">' + ico('beallitasok') + '</button>' : '') +
 			(bell ? '<button type="button" data-a="bell" title="Értesítések">' + I_BELL + (bn && !bn.hidden ? '<i></i>' : '') + '</button>' : '') +
-			'<button type="button" data-a="ref" title="Frissítés a Salesmate-ből">' + ico('refresh') + '</button>' +
+			'<button type="button" data-a="ref" title="Frissítés">' + ico('refresh') + '</button>' +
 			/* v2.7.11: éjszakai mód kapcsoló (nap / hold) */
 			(document.getElementById('cpx-theme') ? '<button type="button" data-a="theme" class="mn-theme" title="' + (dark() ? 'Világos mód' : 'Éjszakai mód') + '">' + (dark() ? I_SUN : I_MOON) + '</button>' : '') +
 			(C.logout ? '<a href="' + esc(C.logout) + '" title="Kilépés">' + ico('logout') + '</a>' : '') + '</div>' +

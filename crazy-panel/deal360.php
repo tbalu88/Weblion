@@ -254,7 +254,7 @@ add_action('wp_ajax_cp_crm_entity_save', 'cp_d360_ajax_entity_save');
 function cp_d360_ajax_entity_save() {
 	cp_crm_ajax_guard();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	global $wpdb;
 	$k = sanitize_key(wp_unslash($_POST['k'] ?? ''));
 	$id = (int) ($_POST['id'] ?? 0);
@@ -285,11 +285,11 @@ function cp_d360_ajax_entity_save() {
 	if (!$b) { cp_el_err('Nincs mit menteni.'); }
 	$path = '/apis/' . ($k === 'ct' ? 'contact' : 'company') . '/v4/' . $id;
 	$put = cp_sm_request('PUT', $path, $b);
-	if (is_wp_error($put)) { cp_el_err('A Salesmate nem fogadta a módosítást: ' . $put->get_error_message(), 502); }
+	if (is_wp_error($put)) { cp_el_err('A rendszer nem fogadta a módosítást: ' . $put->get_error_message(), 502); }
 	$g = cp_sm_request('GET', $path);
 	$d = is_wp_error($g) ? null : (isset($g['Data']) ? $g['Data'] : $g);
 	$warn = array();
-	if (!is_array($d)) { $warn[] = 'a Salesmate-be beírtam, de a visszaolvasás nem sikerült – frissíts egy perc múlva'; }
+	if (!is_array($d)) { $warn[] = 'elmentettem, de a visszaolvasás nem sikerült – frissíts egy perc múlva'; }
 	else {
 		$L = array('name' => 'név', 'email' => 'e-mail', 'mobile' => 'mobil', 'phone' => 'telefon', 'billingCity' => 'város', 'website' => 'weboldal');
 		foreach ($chk as $x => $v) { $got = trim(cp_panel_str(isset($d[$x]) ? $d[$x] : '')); if ($got !== $v && !($x === 'website' && rtrim($got, '/') === rtrim($v, '/'))) { $warn[] = ($L[$x] ?? $x) . ' nem úgy maradt meg, ahogy beírtad'; } }

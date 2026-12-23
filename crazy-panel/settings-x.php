@@ -135,7 +135,7 @@ function cp_sx_ajax_act() {
    A régi oldalak a Beállítások menüből kikerülnek, de a címük változatlanul működik (a tartalmuk és a mentésük ugyanaz),
    és mindegyik tetején ugyanaz a fülsor látszik. */
 function cp_sx_wp_tabs() {
-	return array('cp-settings' => 'Áttekintés', 'cp-panel' => 'Foglaltsági panel', 'cp-crm' => 'Salesmate CRM', 'cp-panel-users' => 'Felhasználók', 'cp-mail-import' => 'Levelezés', 'cp-gcal' => 'Google Naptár', 'cp-billingo' => 'Számlázás', 'cp-ai' => 'AI', 'cp-el' => 'Kezelői elszámolás', 'cp-portal' => 'Ügyfélportál', 'cp-st' => 'Statisztikák', 'cp-st-dg' => 'Összesítők');
+	return array('cp-settings' => 'Áttekintés', 'cp-panel' => 'Foglaltsági panel', 'cp-panel-users' => 'Felhasználók', 'cp-mail-import' => 'Levelezés', 'cp-gcal' => 'Google Naptár', 'cp-billingo' => 'Számlázás', 'cp-ai' => 'AI', 'cp-el' => 'Kezelői elszámolás', 'cp-portal' => 'Ügyfélportál', 'cp-st' => 'Statisztikák', 'cp-st-dg' => 'Összesítők');
 }
 add_action('admin_menu', function () {
 	foreach (array_keys(cp_sx_wp_tabs()) as $slug) { if ($slug !== 'cp-settings') { remove_submenu_page('options-general.php', $slug); } }
@@ -154,13 +154,13 @@ add_action('all_admin_notices', function () {
 function cp_sx_wp_hub() {
 	if (!current_user_can('manage_options')) { return; }
 	$panel = home_url('/' . (function_exists('cp_panel_opts') ? (cp_panel_opts()['slug'] ?? 'crazy-panel') : 'crazy-panel') . '/#beallitasok');
-	echo '<div class="wrap"><p style="font-size:14px;max-width:760px">A beállítások nagy része már a <b>Crazy panelben</b> van (Beállítások fül, adminoknak): felhasználók, láthatóság, értesítések, Salesmate-kapcsolat, levelezés, Google Naptár, AI, számlázás, kapacitás és szakaszok, kezelői elszámolás, ügyfélportál, statisztikák, összesítők.</p>';
+	echo '<div class="wrap"><p style="font-size:14px;max-width:760px">A beállítások nagy része már a <b>Crazy panelben</b> van (Beállítások fül, adminoknak): felhasználók, láthatóság, értesítések, levelezés, Google Naptár, AI, számlázás, kapacitás és szakaszok, kezelői elszámolás, ügyfélportál, statisztikák, összesítők.</p>';
 	echo '<p><a class="button button-primary button-hero" href="' . esc_url($panel) . '" target="_blank" rel="noopener">Beállítások megnyitása a Crazy panelben ↗</a></p>';
 	echo '<h2>Ami csak itt, a WordPressben állítható</h2><ul style="list-style:disc;margin-left:20px;font-size:14px">';
 	echo '<li><a href="' . esc_url(cp_sx_wp_url('cp-mail-import')) . '">Levelezés</a> – a postafiók- és a kimenő levelezőszerver címe, a régi levelek importja, sablonok betöltése</li>';
-	echo '<li><a href="' . esc_url(cp_sx_wp_url('cp-panel')) . '">Foglaltsági panel</a> – a közös admin/irodai jelszó, a panel címe, Salesmate-diagnosztika</li>';
+	echo '<li><a href="' . esc_url(cp_sx_wp_url('cp-panel')) . '">Foglaltsági panel</a> – a közös admin/irodai jelszó, a panel címe</li>';
 	echo '<li><a href="' . esc_url(cp_sx_wp_url('cp-st')) . '">Statisztikák</a> – a Google Ads-szkript és új kulcsa</li>';
 	echo '<li><a href="' . esc_url(cp_sx_wp_url('cp-el')) . '">Kezelői elszámolás</a> – a kezelői naptár Google Apps Script kódja</li>';
-	echo '<li><a href="' . esc_url(cp_sx_wp_url('cp-portal')) . '">Ügyfélportál</a> – a Salesmate-webhook címe</li>';
+	echo '<li><a href="' . esc_url(cp_sx_wp_url('cp-portal')) . '">Ügyfélportál</a> – a portál részletes beállításai</li>';
 	echo '</ul><p style="color:#646970">A többi fül ugyanazt mutatja, mint a panel – tartaléknak maradt itt, ha a panel nem érhető el.</p></div>';
 }

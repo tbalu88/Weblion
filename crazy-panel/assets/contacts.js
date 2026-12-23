@@ -36,7 +36,7 @@
 		const F = ct ? [['name', 'Név', 'pl. Kiss Anna', 1], ['email', 'E-mail', 'nev@ceg.hu', 0, 'email'], ['phone', 'Telefonszám', '+36 30 123 4567', 0, 'tel'], ['company', 'Cég (nem kötelező)', 'pl. Gála Kft. – ha nincs még ilyen, létrehozom', 0]] : [['name', 'Cégnév', 'pl. Gála Eseményszervező Kft.', 1], ['web', 'Weboldal (nem kötelező)', 'https://…', 0, 'url']];
 		const w = document.createElement('div'); w.className = 'cpx-ask pp-new'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true');
 		w.innerHTML = '<div><form><h3>' + (ct ? 'Új kontakt' : 'Új cég') + '</h3>' + F.map(f => '<label><span>' + esc(f[1]) + (f[3] ? ' <b aria-hidden="true">*</b>' : '') + '</span><input name="' + f[0] + '" type="' + (f[4] || 'text') + '" placeholder="' + esc(f[2]) + '"' + (f[3] ? ' required' : '') + ' autocomplete="off"></label>').join('') +
-			'<p class="pp-newn">A Salesmate-ben is létrejön.' + (ct ? ' Ha már van kontakt ezzel az e-mail-címmel, azt nyitom meg.' : ' Ha már van ilyen nevű cég, azt nyitom meg.') + '</p><p class="pp-newe" data-err hidden></p>' +
+			'<p class="pp-newn">' + (ct ? ' Ha már van kontakt ezzel az e-mail-címmel, azt nyitom meg.' : ' Ha már van ilyen nevű cég, azt nyitom meg.') + '</p><p class="pp-newe" data-err hidden></p>' +
 			'<div class="ab"><button type="button" data-no>Mégse</button><button type="submit" class="ok">Létrehozás</button></div></form></div>';
 		document.body.appendChild(w);
 		const fm = w.querySelector('form'), er = w.querySelector('[data-err]'), ok = w.querySelector('.ok');
@@ -132,7 +132,7 @@
 		if (!n) return;
 		const withD = ct ? L.filter(x => Number(x.n) > 0) : [], dn = withD.reduce((a, x) => a + Number(x.n), 0);
 		const names = L.slice(0, 8).map(x => '• ' + (x.name || x.email || '#' + x.id)).join('\n') + (n > 8 ? '\n… és még ' + (n - 8) : '');
-		if (!window.confirm('Törlöd a kijelölt ' + n + ' ' + what + 'ot?\n\n' + names + '\n\nA Salesmate-ből is törlődnek (ott a Lomtárból 30 napig visszaállíthatók).' + (!ct ? '\nA hozzájuk tartozó kontaktok és deal-ek megmaradnak, csak cég nélkül.' : ''))) return;
+		if (!window.confirm('Törlöd a kijelölt ' + n + ' ' + what + 'ot?\n\n' + names + '' + (!ct ? '\nA hozzájuk tartozó kontaktok és deal-ek megmaradnak, csak cég nélkül.' : ''))) return;
 		let deals = false;
 		if (withD.length) {
 			deals = window.confirm(withD.length + ' kijelölt kontakthoz összesen ' + dn + ' deal tartozik.\n\nOK = a deal-jeik is törlődnek.\nMégse = ezek a kontaktok kimaradnak (a deal nélküliek törlődnek).');
@@ -207,7 +207,7 @@
 				'<div class="pd-what"><b>Mi történik?</b><ul>' +
 				'<li>' + (moved ? (ct ? moved + ' deal' : (others.reduce((a, x) => a + x.n, 0) + ' deal és ' + others.reduce((a, x) => a + (x.cts || 0), 0) + ' kontakt')) + ' átkerül a megmaradó ' + whatHoz + '.' : 'A beleolvadó ' + whatHoz + ' nem tartozik deal' + (ct ? '' : ' vagy kontakt') + '.') + '</li>' +
 				'<li>A megmaradó ' + what + ' üres mezőit (' + (ct ? 'e-mail, telefon, cég, város' : 'weboldal, telefon') + ') a többiből tölti ki; az eltérő ' + (ct ? 'e-mail-cím és telefonszám' : 'weboldal és telefon') + ' a leírásba kerül, nem vész el.</li>' +
-				'<li>A beleolvadó ' + what + ' törlődik (a Salesmate-ben a Lomtárból 30 napig visszaállítható). Ha valamit nem sikerül áthelyezni, nem törlöm.</li></ul></div>' +
+				'<li>A beleolvadó ' + what + ' törlődik. Ha valamit nem sikerül áthelyezni, nem törlöm.</li></ul></div>' +
 				'<div class="pd-b"><button type="button" class="cpx-btn ghost" data-x>Mégse</button><button type="button" class="cpx-btn" data-go>⇄ Összevonás</button></div></div>';
 			m.hidden = false;
 			m.querySelectorAll('[data-x]').forEach(b => b.addEventListener('click', closeDlg));

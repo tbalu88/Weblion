@@ -139,6 +139,7 @@ add_action('admin_init', function () {
 	exit;
 });
 add_action('cp_imp_admin_after', function () {
+	if (function_exists('cp_crm_primary') && cp_crm_primary()) { return; } /* 12-23: Salesmate-lemondás után nincs mit átvenni */
 	$msg = '';
 	if (isset($_POST['cp_smh_json']) && current_user_can('manage_options') && check_admin_referer('cp_smh_do')) {
 		@set_time_limit(120);
@@ -155,7 +156,7 @@ add_action('cp_imp_admin_after', function () {
 	$n = count(cp_smh_deals());
 	echo '<h2>Salesmate-levelek átvétele (régi levelezés)</h2>';
 	if ($msg !== '') { echo '<div class="notice notice-info"><p>' . esc_html($msg) . '</p></div>'; }
-	echo '<p>A Salesmate-ből küldött leveleket a Salesmate nem teszi a postafiókba, és nem is exportálja. A Chrome-bővítményben futó Claude dealenként kigyűjti őket; a kapott JSON-t ide illeszd be (egyszerre akár 20–50 deal). Ami már megvan a panelben, nem kerül be kétszer. A Salesmate-et nem érinti.</p>';
+	echo '<p>A Salesmate-ből küldött leveleket a Salesmate nem teszi a postafiókba, és nem is exportálja. A Chrome-bővítményben futó Claude dealenként kigyűjti őket; a kapott JSON-t ide illeszd be (egyszerre akár 20–50 deal). Ami már megvan a panelben, nem kerül be kétszer.</p>';
 	echo '<p><a class="button" href="' . esc_url(wp_nonce_url(admin_url('options-general.php?page=cp-mail-import&cp_smh_list=1'), 'cp_smh_list')) . '">Deal-lista letöltése (' . (int) $n . ' deal, CSV)</a></p>';
 	echo '<form method="post">' . wp_nonce_field('cp_smh_do', '_wpnonce', true, false) . '<textarea name="cp_smh_json" rows="10" class="large-text code" placeholder="[ { &quot;deal&quot;: 23346, &quot;emails&quot;: [ { &quot;dir&quot;: &quot;out&quot;, &quot;from&quot;: &quot;EventCrazy <info@eventcrazy.hu>&quot;, &quot;to&quot;: &quot;…&quot;, &quot;date&quot;: &quot;2026-11-02 12:18&quot;, &quot;subject&quot;: &quot;…&quot;, &quot;body&quot;: &quot;…&quot; } ] } ]"></textarea><p><button class="button button-primary">Levelek átvétele</button></p></form>';
 	echo '<p><b>A program által letöltött fájlok</b> (salesmate-levelek-01.json, -02.json …): <input type="file" id="cp-smh-files" accept=".json,application/json" multiple> <button type="button" class="button button-primary" id="cp-smh-go">Fájlok betöltése</button></p><pre id="cp-smh-out" style="background:#f6f7f7;padding:8px;max-height:260px;overflow:auto;display:none"></pre>';

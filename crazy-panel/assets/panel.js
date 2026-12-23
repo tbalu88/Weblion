@@ -166,7 +166,7 @@
       '<nav class="cpx-tabs">' + menuHtml(MN) +
       '</nav><div class="cpx-top-r"><span class="cpx-status" id="cpx-status"></span>' +
       '<button type="button" class="cpx-theme" id="cpx-theme" role="switch" aria-checked="' + (document.documentElement.getAttribute('data-theme') === 'dark') + '" title="Éjszakai mód be / ki"><span class="cpx-tg"><svg class="tg-s" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg><svg class="tg-m" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg><i></i></span><span>Éjszakai mód</span></button>' +
-      '<button class="cpx-btn ghost" id="cpx-refresh" title="Frissítés a Salesmate-ből">' + ico('refresh') + '<span>Frissítés</span></button>' +
+      '<button class="cpx-btn ghost" id="cpx-refresh" title="Frissítés">' + ico('refresh') + '<span>Frissítés</span></button>' +
       '<a class="cpx-btn ghost" href="https://claude.ai/artifact/HfLeD1Sh5MPMqhaxW4JMvd" target="_blank" rel="noopener" title="Felhasználói útmutató (új lapon)">' + ico('help') + '<span>Súgó</span></a>' +
       '<a class="cpx-btn ghost" href="' + esc(C.logout) + '" title="Kilépés">' + ico('logout') + '<span>Kilépés' + (C.user ? ' <small>(' + esc(C.user) + ')</small>' : (C.role ? ' <small>(' + (C.role === 'iroda' ? 'iroda' : 'admin') + ')</small>' : '')) + '</span></a></div></div>';
     app.appendChild(top);
@@ -1485,7 +1485,7 @@
     main.appendChild(head);
     const kp = el('div', { class: 'cpx-kpis', id: 'tk-kpi' });
     main.appendChild(kp);
-    main.appendChild(el('p', { class: 'cpx-help' }, 'A rendezvény-követő táblázat: minden <b>szerződéses</b> rendezvény ebben a hónapban. A pipákat bárki átállíthatja, mindenki ugyanazt látja (percenként frissül). A <b>Szerződés</b> magától bepipálódik, ha a deal a Salesmate-ben már „Szerződés aláírva” vagy későbbi szakaszban van' + (C.stageWrite ? '; ha itt pipálod be, a deal a Salesmate-ben is átkerül ebbe a szakaszba (az automatizációk lefutnak)' : '') + '. A <b>Galéria</b> csak a rendezvény után számít hiánynak, a <b>Hosszabbítás</b> pedig csak információ. Hátteret a háttér nevére vagy a <b>Választ ✎</b> gombra kattintva lehet választani: a választás azonnal bekerül a Salesmate-be, és az aznap már foglalt hátteret nem engedi kiválasztani. <b>Piros</b> sor = 7 napon belüli rendezvény, amiről még hiányzik valami.'));
+    main.appendChild(el('p', { class: 'cpx-help' }, 'A rendezvény-követő táblázat: minden <b>szerződéses</b> rendezvény ebben a hónapban. A pipákat bárki átállíthatja, mindenki ugyanazt látja (percenként frissül). A <b>Szerződés</b> magától bepipálódik, ha a deal már „Szerződés aláírva” vagy későbbi szakaszban van' + (C.stageWrite ? '; ha itt pipálod be, a deal átkerül ebbe a szakaszba' : '') + '. A <b>Galéria</b> csak a rendezvény után számít hiánynak, a <b>Hosszabbítás</b> pedig csak információ. Hátteret a háttér nevére vagy a <b>Választ ✎</b> gombra kattintva lehet választani: a választás azonnal bekerül a dealbe, és az aznap már foglalt hátteret nem engedi kiválasztani. <b>Piros</b> sor = 7 napon belüli rendezvény, amiről még hiányzik valami.'));
     const wrap = el('div', { class: 'cpx-trk-wrap' });
     main.appendChild(wrap);
 
@@ -1531,12 +1531,12 @@
         if (C.stageWrite && C.signFirst && !e.won) {
           const inSigned = SIGNED.includes(norm(e.stage));
           if (!k.sz && !inSigned) {
-            if (confirm('Megjött az aláírt szerződés?\n\nA deal a Salesmate-ben átkerül a(z) „' + C.signFirst + '” szakaszba (most: „' + e.stage + '”). A szakaszhoz tartozó Salesmate automatizációk lefutnak.')) setStage(e, 'sign');
+            if (confirm('Megjött az aláírt szerződés?\n\nA deal átkerül a(z) „' + C.signFirst + '” szakaszba (most: „' + e.stage + '”).')) setStage(e, 'sign');
             return;
           }
           if (k.sz && k.szAuto && norm(e.stage) === norm(C.signFirst)) {
             const back = k.t.sp || C.bookedFirst;
-            if (confirm('Visszavonod a „Szerződés” pipát?\n\nA deal a Salesmate-ben visszakerül a(z) „' + back + '” szakaszba.')) setStage(e, 'revert');
+            if (confirm('Visszavonod a „Szerződés” pipát?\n\nA deal visszakerül a(z) „' + back + '” szakaszba.')) setStage(e, 'revert');
             return;
           }
         }
@@ -1574,9 +1574,9 @@
     else if (k.bk === 'client') bgCell = '<span class="bgn ' + (k.t.bg === '1' ? '' : 'bad') + '">' + bgName.toUpperCase() + '</span>' + '<button type="button" class="bgst ' + (k.t.bg === '1' ? 'on' : '') + '" data-f="bg">' + (k.t.bg === '1' ? '✓ megérkezett' : 'még nincs nálunk') + '</button>';
     else if (k.bk === 'missing') bgCell = (k.t.bg === '1' ? '<span class="bgn mu">– nem kell</span>' : '<span class="bgn bad">' + (e.bg ? bgName : 'Nincs választva') + '</span>') + '<button type="button" class="bgst ' + (k.t.bg === '1' ? 'on' : '') + '" data-f="bg">' + (k.t.bg === '1' ? 'visszaállít' : 'nem kell háttér') + '</button>';
     else if (k.bk === 'na') bgCell = '<span class="bgn mu">– (spinner)</span>';
-    else bgCell = C.bgWrite ? '<button type="button" class="bgn bgname" data-pick title="Másik háttér választása – mentés a Salesmate-be">' + bgName + ' <i>✎</i></button>' : '<span class="bgn">' + bgName + '</span>';
+    else bgCell = C.bgWrite ? '<button type="button" class="bgn bgname" data-pick title="Másik háttér választása">' + bgName + ' <i>✎</i></button>' : '<span class="bgn">' + bgName + '</span>';
     if (!k.clash && (k.bk === 'ok' || k.bk === 'other')) { const sh = bgShare(e); if (sh.length) bgCell += '<small class="mu" title="Ugyanez a háttér aznap egy másik rendezvényen is szerepel – legalább 2 óra különbséggel, így nem ütközik.">◐ aznap még: ' + esc(sh.map(x => who(x) + ' ' + winTxt(x.win)).join(', ')) + '</small>'; }
-    if (C.bgWrite && k.bk !== 'ok' && k.bk !== 'other') bgCell += '<button type="button" class="bgpick" data-pick title="Háttér kiválasztása – mentés a Salesmate-be">' + (k.bk === 'missing' || k.bk === 'na' ? 'Választ ✎' : '✎') + '</button>';
+    if (C.bgWrite && k.bk !== 'ok' && k.bk !== 'other') bgCell += '<button type="button" class="bgpick" data-pick title="Háttér kiválasztása">' + (k.bk === 'missing' || k.bk === 'na' ? 'Választ ✎' : '✎') + '</button>';
     const djSel = '<select class="tsel ' + (k.djOk ? 'ok' : '') + '" data-f="dj" aria-label="Díjbekérő">' + DJ.map(o => '<option value="' + o[0] + '"' + (k.dj === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' + (k.paidAuto && !k.dj ? '<small class="okt">utalás bejött (SM)</small>' : '');
     const stTxt = k.st === 'done' ? '✓ Kész' : (k.st === 'urgent' ? '⚠ ' : '') + k.miss.join(', ');
     const sub = [e.time, kindLabel(e)].filter(Boolean).join(' · ');
@@ -1584,7 +1584,7 @@
       '<td class="td-d" data-l="Dátum"><b>' + dn + '</b><small>' + HU_DAYS[(d.getDay() + 6) % 7] + (k.dleft >= 0 && k.dleft <= 7 ? ' · ' + (k.dleft === 0 ? 'ma' : k.dleft + ' nap') : '') + '</small></td>' +
       '<td class="td-n" data-l="Megrendelő"><div class="nm"><a href="#deals:' + Number(dealOf(e)) + '" data-pdeal="' + Number(dealOf(e)) + '" title="Deal megnyitása">' + esc(who(e)) + '</a>' + dayTag(e) +
       '<button type="button" class="nt ' + (k.t.note ? 'has' : '') + '" data-note title="' + esc(k.t.note || 'Megjegyzés hozzáadása') + '">' + (k.t.note ? '📝' : '+ megj.') + '</button></div><small>' + esc(sub) + (norm(e.stage) === 'szerződés kiküldve' ? ' · <span class="mut">szerződés kiküldve</span>' : '') + '</small>' + (k.t.note ? '<small class="ntx">' + esc(k.t.note) + '</small>' : '') + '</td>' +
-      '<td class="td-c" data-l="Szerződés">' + tick('sz', k.sz, k.szAuto ? 'auto' : '', k.szAuto ? 'Salesmate szerint aláírva (' + e.stage + ')' : '') + '</td>' +
+      '<td class="td-c" data-l="Szerződés">' + tick('sz', k.sz, k.szAuto ? 'auto' : '', k.szAuto ? 'Aláírva (' + e.stage + ')' : '') + '</td>' +
       '<td class="td-c" data-l="Template">' + tick('tp', k.tp) + (lzHas('sablon') ? '<button type="button" class="sbgo" data-sb title="Sablon elkészítése a Sablonkészítőben (lyukasztott PNG)">✎ sablon</button>' : '') + '</td>' +
       '<td class="td-bg" data-l="Háttér">' + bgCell + '</td>' +
       '<td class="td-c" data-l="Díjbekérő">' + djSel + '</td>' +
@@ -1599,7 +1599,7 @@
 
   /* szakaszváltás a Salesmate-ben (Szerződés pipa) */
   async function setStage(e, dir) {
-    toast(dir === 'sign' ? 'Szakaszváltás a Salesmate-ben…' : 'Visszaállítás a Salesmate-ben…');
+    toast(dir === 'sign' ? 'Szakaszváltás…' : 'Visszaállítás…');
     try {
       const fd = new FormData();
       fd.append('action', 'cp_panel_setstage'); fd.append('t', C.t); fd.append('id', dealOf(e)); fd.append('dir', dir); fd.append('d', e.date);
@@ -1608,7 +1608,7 @@
       if (!j.success) throw new Error(j.data && j.data.msg === 'auth' ? 'Lejárt a belépés – töltsd újra az oldalt.' : (j.data && j.data.msg) || 'Mentési hiba');
       Object.keys(S.cache).forEach(mm => S.cache[mm].events.forEach(x => { if (dealOf(x) === dealOf(e)) x.stage = j.data.stage; })); /* v2.9.70: a deal minden napja */
       S.track[dealOf(e)] = j.data.track || {};
-      toast(j.data.changed ? 'Salesmate szakasz: ' + j.data.stage : 'A deal már ebben a szakaszban volt: ' + j.data.stage);
+      toast(j.data.changed ? 'Szakasz: ' + j.data.stage : 'A deal már ebben a szakaszban volt: ' + j.data.stage);
     } catch (x) {
       alert('Nem sikerült: ' + x.message);
     }
@@ -1630,7 +1630,7 @@
       const j = await r.json();
       if (!j.success) throw new Error(j.data && j.data.msg === 'auth' ? 'Lejárt a belépés – töltsd újra az oldalt.' : (j.data && j.data.msg) || 'Mentési hiba');
       S.track[key] = j.data.track || {};
-      if (f === 'hx' && C.hxSm && key === dealOf(e)) { eachEv(e.id, x => { x.hx = v; }); toast('Hosszabbítás mentve a Salesmate-be: ' + (hxLabel(v) || '–')); }
+      if (f === 'hx' && C.hxSm && key === dealOf(e)) { eachEv(e.id, x => { x.hx = v; }); toast('Hosszabbítás mentve: ' + (hxLabel(v) || '–')); }
     } catch (x) {
       S.track[key] = prev;
       alert('Nem sikerült menteni: ' + x.message);
@@ -1663,7 +1663,7 @@
     const web = bs.list.filter(b => imgOf[norm(b.name)]), rest = bs.list.filter(b => !imgOf[norm(b.name)]);
     const dlg = document.getElementById('cpx-modal');
     dlg.innerHTML = '<div class="cpx-sheet wide"><div class="cpx-sheet-h"><h3>Háttér – ' + esc(who(e)) + '</h3><button class="cpx-x" data-close aria-label="Bezárás">×</button></div>' +
-      '<p class="cpx-muted">' + esc(huDate(e.date)) + (e.dof ? ' · ' + esc(dayTxt(e)) : '') + ' · jelenleg: <b>' + esc(e.bg || 'nincs megadva') + '</b><br>' + (e.dof ? 'Többnapos rendezvény: a választás csak erre a napra szól, a panelben marad (a Salesmate-be nem kerül).' : 'A választás azonnal mentődik a Salesmate dealbe.') + ' A szürke (foglalt) háttereket erre a napra már másik szerződés kérte.</p>' +
+      '<p class="cpx-muted">' + esc(huDate(e.date)) + (e.dof ? ' · ' + esc(dayTxt(e)) : '') + ' · jelenleg: <b>' + esc(e.bg || 'nincs megadva') + '</b><br>' + (e.dof ? 'Többnapos rendezvény: a választás csak erre a napra szól.' : 'A választás azonnal mentődik a dealbe.') + ' A szürke (foglalt) háttereket erre a napra már másik szerződés kérte.</p>' +
       '<input type="search" id="pk-q" class="pk-q" placeholder="Keresés a hátterek között…">' +
       '<div class="pgrid" id="pk-grid">' + web.map(card).join('') + '</div>' +
       (rest.length ? '<h4>További hátterek (a weboldalon nem szerepelnek)</h4><div class="pgrid small">' + rest.map(card).join('') + '</div>' : '') +
@@ -1673,7 +1673,7 @@
     dlg.hidden = false;
     const msg = dlg.querySelector('#pk-msg');
     const save = async (name, force) => {
-      msg.textContent = e.dof ? 'Mentés…' : 'Mentés a Salesmate-be…'; msg.className = 'cpx-muted';
+      msg.textContent = e.dof ? 'Mentés…' : 'Mentés…'; msg.className = 'cpx-muted';
       dlg.querySelectorAll('.pcard,.pk-other button').forEach(b => { b.disabled = true; });
       try {
         const fd = new FormData();
@@ -1691,7 +1691,7 @@
         }
         Object.keys(S.cache).forEach(mm => S.cache[mm].events.forEach(x => { if (x.id === e.id) x.bg = j.data.bg; }));
         closeModal();
-        toast((j.data.day ? 'Háttér mentve erre a napra: ' : 'Háttér mentve a Salesmate-be: ') + (j.data.bg || '–'));
+        toast((j.data.day ? 'Háttér mentve erre a napra: ' : 'Háttér mentve: ') + (j.data.bg || '–'));
         if (S.trackDraw && S.tab === 'kovetes') S.trackDraw();
       } catch (x) {
         msg.textContent = 'Hiba: ' + x.message; msg.className = 'err';
@@ -1735,11 +1735,11 @@
   function exportCsv() {
     const clashes = bgClashes(S.month);
     const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-    const lines = [['Dátum', 'Kezdés', 'Megrendelő', 'Szolgáltatás', 'Szerződés', 'Template', 'Háttér', 'Háttér rendben', 'Díjbekérő', 'Galéria', 'Hosszabbítás', 'Állapot', 'Megjegyzés', 'Salesmate'].map(q).join(';')];
+    const lines = [['Dátum', 'Kezdés', 'Megrendelő', 'Szolgáltatás', 'Szerződés', 'Template', 'Háttér', 'Háttér rendben', 'Díjbekérő', 'Galéria', 'Hosszabbítás', 'Állapot', 'Megjegyzés', 'Deal'].map(q).join(';')];
     trackEvents().forEach(e => {
       const k = chk(e, clashes);
       const dj = (DJ.find(o => o[0] === k.dj) || ['', ''])[1].replace('✓ ', '');
-      lines.push([e.date.replace(/-/g, '.') + '.', e.time, who(e) + (e.dof ? ' (' + dayTxt(e) + ')' : ''), kindLabel(e), k.sz ? 'igen' : 'nem', k.tp ? 'igen' : 'nem', e.bg, k.bgOk ? 'igen' : 'nem', k.dj ? dj : (k.paidAuto ? 'utalás bejött' : ''), k.gl ? 'igen' : (k.after ? 'nem' : ''), hxOf(e) ? hxLabel(hxOf(e)) : '', k.st === 'done' ? 'Kész' : 'Hiányzik: ' + k.miss.join(', '), k.t.note || '', C.sm + dealOf(e) + '/detail'].map(q).join(';'));
+      lines.push([e.date.replace(/-/g, '.') + '.', e.time, who(e) + (e.dof ? ' (' + dayTxt(e) + ')' : ''), kindLabel(e), k.sz ? 'igen' : 'nem', k.tp ? 'igen' : 'nem', e.bg, k.bgOk ? 'igen' : 'nem', k.dj ? dj : (k.paidAuto ? 'utalás bejött' : ''), k.gl ? 'igen' : (k.after ? 'nem' : ''), hxOf(e) ? hxLabel(hxOf(e)) : '', k.st === 'done' ? 'Kész' : 'Hiányzik: ' + k.miss.join(', '), k.t.note || '', location.origin + location.pathname + '#deals:' + dealOf(e)].map(q).join(';'));
     });
     const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = el('a', { href: URL.createObjectURL(blob), download: 'rendezveny-kovetes-' + S.month + '.csv' });
@@ -2223,7 +2223,7 @@ function viewEl(main) {
 	}
 	const m = S.month;
 	if (!EL.cache[m]) {
-		main.innerHTML = '<div class="cpx-empty">Elszámolás betöltése a Salesmate-ből…</div>';
+		main.innerHTML = '<div class="cpx-empty">Elszámolás betöltése…</div>';
 		elLoad(m).then(() => { if (S.tab === 'elszamolas' && S.month === m) viewEl(main); })
 			.catch(() => { if (S.tab !== 'elszamolas') return; main.innerHTML = '<div class="cpx-empty err">' + esc(S.err) + '<br><button class="cpx-btn" id="el-retry">Újra</button></div>'; main.querySelector('#el-retry').onclick = () => viewEl(main); });
 		return;
@@ -2247,7 +2247,7 @@ function viewEl(main) {
 	twEnsureEl().then(twBadgeDraw);
 	const kp = el('div', { class: 'cpx-kpis', id: 'el-kpi' });
 	main.appendChild(kp);
-	main.appendChild(el('p', { class: 'cpx-help' }, 'Kezelői elszámolás: minden rendezvény a hónapban (Salesmate, napok szerint), soronként egy kezelő. A <b>fő kezelő</b> és az <b>egész órás óraszám</b> oda-vissza szinkronban van a Salesmate-tel (Gépkezelő asszisztens, Rendelkezésreállás hossza). Egy rendezvényhez a <b>+ kezelő</b> gombbal több kezelő is felvehető. A <b>hosszabbítás</b> ugyanaz, mint a Követés fülön. A kiszállás: Budapest fix díj, vidéken km × 2 × Ft/km + raktárba jutási támogatás. A <b>Link</b> gombbal másolható a kezelő adatlapja (parkolás, jatt, papír, elégedettség, megjegyzés, fotó) – amit ott kitölt, azonnal ide kerül. A sorra kattintva (✎) minden részlet szerkeszthető. A narancs <b>Ma</b> vonal alatti sorok még nem zajlottak le, ezért az összegük csak becsült. A <b>Kezelőnként</b> kártyán nyomtatható kimutatás készíthető, és ott zárható le a hónap. A <b>lezajlott</b> rendezvényeknél a kezelő, az óraszám, a helyszín és az időpont a <b>Google Naptárból</b> jön (📅), a jövőbelieknél a Salesmate-ből.'));
+	main.appendChild(el('p', { class: 'cpx-help' }, 'Kezelői elszámolás: minden rendezvény a hónapban (napok szerint), soronként egy kezelő. A <b>fő kezelő</b> és az <b>egész órás óraszám</b> a deal mezőibe is beíródik (Gépkezelő asszisztens, Rendelkezésreállás hossza). Egy rendezvényhez a <b>+ kezelő</b> gombbal több kezelő is felvehető. A <b>hosszabbítás</b> ugyanaz, mint a Követés fülön. A kiszállás: Budapest fix díj, vidéken km × 2 × Ft/km + raktárba jutási támogatás. A <b>Link</b> gombbal másolható a kezelő adatlapja (parkolás, jatt, papír, elégedettség, megjegyzés, fotó) – amit ott kitölt, azonnal ide kerül. A sorra kattintva (✎) minden részlet szerkeszthető. A narancs <b>Ma</b> vonal alatti sorok még nem zajlottak le, ezért az összegük csak becsült. A <b>Kezelőnként</b> kártyán nyomtatható kimutatás készíthető, és ott zárható le a hónap. A <b>lezajlott</b> rendezvényeknél a kezelő, az óraszám, a helyszín és az időpont a <b>Google Naptárból</b> jön (📅), a jövőbelieknél a dealből.'));
 	const note = el('div', { id: 'el-note' });
 	main.appendChild(note);
 	const wrap = el('div', { class: 'el-wrap' });
@@ -2259,7 +2259,7 @@ function viewEl(main) {
 	const fillKf = lines => {
 		const seen = {};
 		const opts = [];
-		lines.forEach(L => { const k = elKeyOf(L); if (k && !seen[k]) { seen[k] = 1; opts.push([k, elKezName(L) + (L.unk ? ' (Salesmate)' : '')]); } });
+		lines.forEach(L => { const k = elKeyOf(L); if (k && !seen[k]) { seen[k] = 1; opts.push([k, elKezName(L) + (L.unk ? '' : '')]); } });
 		opts.sort((a, b) => a[1].localeCompare(b[1], 'hu'));
 		if (EL.kf && !seen[EL.kf] && EL.kf !== '-') EL.kf = '';
 		kfSel.innerHTML = '<option value="">Minden kezelő</option>' + opts.map(o => '<option value="' + esc(o[0]) + '"' + (EL.kf === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>').join('') + '<option value="-"' + (EL.kf === '-' ? ' selected' : '') + '>– nincs kezelő –</option>';
@@ -2302,9 +2302,9 @@ function viewEl(main) {
 		}
 		const csy = c.calSync && c.calSync.t ? c.calSync : null;
 		const csAge = csy ? Date.now() / 1000 - csy.t : null;
-		if (!csy || csAge > 3 * 3600) nh += '<div class="el-lockbar">📅 ' + (!csy ? 'A naptár-szinkron még nem futott' : 'A naptár-szinkron ' + Math.floor(csAge / 3600) + ' órája nem futott') + ' – a lezajlott rendezvények addig a Salesmate adataival számolódnak. (Google Apps Script: linkekFrissitese, óránként fut.)</div>';
+		if (!csy || csAge > 3 * 3600) nh += '<div class="el-lockbar">📅 ' + (!csy ? 'A naptár-szinkron még nem futott' : 'A naptár-szinkron ' + Math.floor(csAge / 3600) + ' órája nem futott') + ' – a lezajlott rendezvények addig a deal adataival számolódnak. (Google Apps Script: linkekFrissitese, óránként fut.)</div>';
 		const locL = new Set(all.filter(L => L.locWarn).map(L => L.d.id));
-		if (locL.size) nh += '<div class="el-alert">⚠ Helyszín ellenőrzése: ' + locL.size + ' rendezvénynél a Salesmate kiszállási díja vidéki helyszínre utal, de a helyszín mező szerint Budapest.' + (EL.only !== 'miss' ? '<button type="button" class="cpx-btn ghost sm" data-miss>Hiányosak mutatása</button>' : '') + '</div>';
+		if (locL.size) nh += '<div class="el-alert">⚠ Helyszín ellenőrzése: ' + locL.size + ' rendezvénynél a deal kiszállási díja vidéki helyszínre utal, de a helyszín mező szerint Budapest.' + (EL.only !== 'miss' ? '<button type="button" class="cpx-btn ghost sm" data-miss>Hiányosak mutatása</button>' : '') + '</div>';
 		note.innerHTML = nh;
 		let h = '<table class="el-t"><thead><tr><th class="c-d">Dátum</th><th class="c-n">Ügyfél</th><th>Kezelő</th><th>Óra</th><th>Hossz.</th><th class="r">Munkadíj</th><th class="r">Kiszállás</th><th>Adatlap</th><th class="r">Összesen</th><th>Ell.</th><th>Fizetve</th></tr></thead><tbody>';
 		let lastD = '', g = 1;
@@ -2426,7 +2426,7 @@ function elRowHtml(L, g, locked) {
 	
 	const act = elKez().filter(k => k.act !== 0 && k.act !== '0' || k.id === L.kid).slice().sort((a, b) => a.name.localeCompare(b.name, 'hu'));
 	let ko = '<option value="">– válassz –</option>';
-	if (L.unk) ko += '<option value="__unk" selected>? ' + esc(L.unk) + ' (Salesmate)</option>';
+	if (L.unk) ko += '<option value="__unk" selected>? ' + esc(L.unk) + '</option>';
 	ko += act.map(k => {
 		const ot = k.id === L.kid ? [] : elDayOthers(L, k.id);
 		const bad = ot.filter(o => o.t === 'x');
@@ -2436,15 +2436,15 @@ function elRowHtml(L, g, locked) {
 		return '<option value="' + esc(k.id) + '"' + (k.id === L.kid ? ' selected' : '') + (bad.length ? ' style="color:#9AA0AE"' : '') + '>' + esc(k.name + bw) + '</option>';
 	}).join('');
 	ko += '<option value="__new">+ Új kezelő…</option>';
-	const warnK = L.unk ? ' title="A Salesmate-ben „' + esc(L.unk) + '” szerepel, ami nincs a panel kezelői között – vedd fel a Kezelők gombbal, vagy válassz mást."' : (row.kf && !row.im ? ' title="Csak a panelben mentve – a Salesmate listában nincs ilyen név."' : (row.im ? ' title="A régi táblázatból átvezetve (a Salesmate-be nem íródott vissza)"' : ''));
+	const warnK = L.unk ? ' title="A dealben „' + esc(L.unk) + '” szerepel, ami nincs a panel kezelői között – vedd fel a Kezelők gombbal, vagy válassz mást."' : (row.kf && !row.im ? ' title="Csak a panelben mentve – a kezelőlistában nincs ilyen név."' : (row.im ? ' title="A régi táblázatból átvezetve"' : ''));
 	const kSel = '<select class="tsel el-k ' + (L.kid ? 'ok' : '') + (L.unk || (row.kf && !row.im) ? ' warn' : '') + '" data-ef="k" aria-label="Kezelő"' + warnK + dis + '>' + ko + '</select>';
 	// óra
-	const hIn = '<input class="el-in' + (L.hOver ? ' over' : '') + (!L.hN ? ' bad' : '') + '" data-ef="h" inputmode="decimal" value="' + esc(L.row.i === 'r0' ? L.h : (row.h != null ? row.h : '')) + '" placeholder="' + esc(L.row.i === 'r0' ? '' : L.h) + '" aria-label="Óraszám"' + (L.row.i === 'r0' && (L.hOver || L.useCal) ? ' title="' + esc((L.useCal && L.calH ? 'Naptár: ' + L.calH + ' óra' + (elHas(L.row.hc) ? ' (kézzel felülírva)' : '') + '\n' : '') + 'Salesmate: ' + (L.smh || '–') + ' óra') + '"' : '') + dis + '>';
+	const hIn = '<input class="el-in' + (L.hOver ? ' over' : '') + (!L.hN ? ' bad' : '') + '" data-ef="h" inputmode="decimal" value="' + esc(L.row.i === 'r0' ? L.h : (row.h != null ? row.h : '')) + '" placeholder="' + esc(L.row.i === 'r0' ? '' : L.h) + '" aria-label="Óraszám"' + (L.row.i === 'r0' && (L.hOver || L.useCal) ? ' title="' + esc((L.useCal && L.calH ? 'Naptár: ' + L.calH + ' óra' + (elHas(L.row.hc) ? ' (kézzel felülírva)' : '') + '\n' : '') + 'Deal: ' + (L.smh || '–') + ' óra') + '"' : '') + dis + '>';
 	// hosszabbítás (dealszintű)
 	const hxSel = (first ? '<select class="tsel hx ' + (L.dhx ? 'set' : '') + '" data-ef="hx" aria-label="Hosszabbítás"' + dis + '>' + (C.hxSm && C.hxInt ? HX8.filter(o => !/\./.test(o[0])) : HX8).map(o => '<option value="' + o[0] + '"' + (String(L.dhx) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>' : (elHas(row.rhx) ? '' : '<span class="mu">' + (L.hxN ? '+' + String(L.hx).replace('.', ',') + ' ó' : '') + '</span>')) + (elHas(row.rhx) ? '<small class="mu" title="A kezelő adatlapja szerint">kezelő: ' + (L.hxN ? '+' + String(L.hx).replace('.', ',') + ' ó' : 'nem volt') + '</small>' : '');
 	// képletek a tooltipben, a kezelő saját tarifájával
 	const munkaTip = L.tbL ? L.tbL + ' – fix díj (telepítés ' + ft(L.tbTel) + ', bontás ' + ft(L.tbBon) + '), nem a deal óraszáma szerint' : (L.hN ? (String(L.h).replace('.', ',') + ' ó × ' + ft(elNum(L.R.rate)) + ' + pakolás ' + ft(L.pack) + (L.hxN ? ' + hossz. ' + String(L.hx).replace('.', ',') + ' ó × ' + ft(elNum(L.R.hxr)) : '') + (L.minA ? ' → minimum ' + ft(elNum(L.R.min)) : '')) + ' = ' + ft(L.munka) : 'Hiányzik az óraszám') + '\n' + L.tar;
-	const locTip = L.locWarn ? '⚠ A Salesmate kiszállási díja ' + ft(elNum(d.kd)) + ' – ez vidéki helyszínre utal, de a helyszín mező: „' + (d.loc || '') + '”. Javítsd a „Rendezvény helyszíne” mezőt a Salesmate-ben, vagy add meg a km-t (✎ → Km egy irányba).\n\n' : '';
+	const locTip = L.locWarn ? '⚠ A deal kiszállási díja ' + ft(elNum(d.kd)) + ' – ez vidéki helyszínre utal, de a helyszín mező: „' + (d.loc || '') + '”. Javítsd a „Rendezvény helyszíne” mezőt a dealben, vagy add meg a km-t (✎ → Km egy irányba).\n\n' : '';
 	const kiszTip = locTip + (L.kiszMiss ? L.kiszTxt : L.kiszTxt + '\n' + L.kiszTip + '\n' + L.tar + ' (beállítás: Kezelők → ✎)');
 	// adatlap: parkolás/jatt, papír, elégedettség, gép, megjegyzés, korrekció, fotók – egy oszlopban
 	const ph = Array.isArray(row.ph) ? row.ph.length : 0;
@@ -2468,7 +2468,7 @@ function elRowHtml(L, g, locked) {
 	let who;
 	if (first) {
 		who = '<div class="nm">' + (d.manual ? '<b>' + esc(d.who) + '</b><span class="el-tag">kézi</span>' : '<a href="#deals:' + Number(dealOf(d)) + '" data-pdeal="' + Number(dealOf(d)) + '" title="Deal megnyitása">' + esc(d.who) + '</a>' + dayTag(d)) + '</div>' +
-			'<small>' + esc(sub) + '</small>' + (PORTAL && !d.manual ? window.CPPortal.flags(((EL.cache[S.month] || {}).portal || {})[dealOf(d)], 'elszamolas') : '') + (locS ? '<small class="el-loc" title="' + esc(locS + (locFromCal ? '\n(naptár szerint; Salesmate: ' + (d.loc || '–') + ')' : '')) + '">' + (locFromCal ? '📅 ' : '') + esc(locS.length > 46 ? locS.slice(0, 44) + '…' : locS) + '</small>' : '') +
+			'<small>' + esc(sub) + '</small>' + (PORTAL && !d.manual ? window.CPPortal.flags(((EL.cache[S.month] || {}).portal || {})[dealOf(d)], 'elszamolas') : '') + (locS ? '<small class="el-loc" title="' + esc(locS + (locFromCal ? '\n(naptár szerint; deal: ' + (d.loc || '–') + ')' : '')) + '">' + (locFromCal ? '📅 ' : '') + esc(locS.length > 46 ? locS.slice(0, 44) + '…' : locS) + '</small>' : '') +
 			'<div class="el-acts"><button type="button" class="el-a" data-act="det" title="Részletek – minden adat szerkesztése">✎</button><button type="button" class="el-a" data-act="link" title="Kezelői adatlap linkjének másolása">Link ⧉</button>' + (locked ? '' : '<button type="button" class="el-a" data-act="add" title="Még egy kezelő ehhez a rendezvényhez">+ kezelő</button>' + (((EL.cache[S.month] || {}).store || {})[d.id] && EL.cache[S.month].store[d.id].hid ? '<button type="button" class="el-a" data-act="unhide" title="Visszakerül az elszámolásba">↺ visszaállítás</button>' : '<button type="button" class="el-a" data-act="hide" title="Kivétel az elszámolásból (pl. ha nem a mi kezelőnk dolgozott rajta) – a dealt nem érinti">× sor törlése</button>') +
 			(d.manual ? '<button type="button" class="el-a" data-act="medit">✎ tétel</button><button type="button" class="el-a" data-act="mdel">törlés</button>' : '')) + '</div>';
 	} else {
@@ -2484,7 +2484,7 @@ function elRowHtml(L, g, locked) {
 	const myBad = myOt.filter(o => o.t === 'x');
 	const busyTxt = myBad.length ? '<small class="el-busy bad" title="Kevesebb mint ' + (EL_GAP / 60) + ' óra szünet a két rendezvény között">⚠ ütközik: ' + esc(myBad.map(o => elWinTxt(o.L.win) + ' ' + o.L.d.who).join(', ')) + '</small>' : (myOt.length ? '<small class="el-busy" title="Ugyanaz a kezelő aznap még">aznap még: ' + esc(myOt.map(o => elWinTxt(o.L.win) + ' ' + o.L.d.who).join(', ')) + '</small>' : '');
 	const unkN = first && L.useCal && L.cal && Array.isArray(L.cal.g) ? L.cal.g.filter(x => !x.k).map(x => x.n) : [];
-	const unkG = unkN.length ? '<small class="el-busy" title="A naptárban meghívott, de nincs a panel kezelői között – vedd fel a Kezelők gombbal (a Salesmate-névvel egyezően)">📅 meghívott: ' + esc(unkN.join(', ')) + '</small>' : '';
+	const unkG = unkN.length ? '<small class="el-busy" title="A naptárban meghívott, de nincs a panel kezelői között – vedd fel a Kezelők gombbal (a dealben szereplő névvel egyezően)">📅 meghívott: ' + esc(unkN.join(', ')) + '</small>' : '';
 	const soonD = L.days === 0 ? 'ma' : L.days === 1 ? 'holnap' : L.days + ' nap múlva';
 	const soonTxt = soon ? '<small class="el-soon s' + soon + '" title="Nincs kezelő – a rendezvény ' + soonD + ' lesz">' + (soon === 3 ? '⚠ ' : '') + soonD + '</small>' : '';
 	return '<tr class="g' + g + ' st-' + st + (first ? '' : ' el-extra') + (L.past ? '' : ' fut') + (soon ? ' soon' + soon : '') + '" data-id="' + esc(d.id) + '" data-i="' + esc(row.i) + '">' +
@@ -2507,7 +2507,7 @@ function elSummaryHtml(all) {
 	const g = {};
 	all.forEach(L => {
 		const k = elKeyOf(L) || '-';
-		const x = g[k] = g[k] || { key: k, name: k === '-' ? '– nincs kezelő –' : elKezName(L) + (L.unk ? ' (Salesmate)' : ''), n: 0, h: 0, munka: 0, kisz: 0, pj: 0, tot: 0, paid: 0, open: 0, nOpen: 0, fut: 0 };
+		const x = g[k] = g[k] || { key: k, name: k === '-' ? '– nincs kezelő –' : elKezName(L) + (L.unk ? '' : ''), n: 0, h: 0, munka: 0, kisz: 0, pj: 0, tot: 0, paid: 0, open: 0, nOpen: 0, fut: 0 };
 		x.n++; x.h += L.hN + L.hxN; x.munka += L.munka; x.kisz += L.kisz; x.pj += L.pk + L.jt + L.corr; x.tot += L.tot;
 		if (L.paid) x.paid += L.tot; else { x.open += L.tot; x.nOpen++; if (!L.past) x.fut += L.tot; }
 	});
@@ -2544,12 +2544,12 @@ async function elSave(L, fields, quiet) {
 	const body = { action: 'cp_el_save', id: d.id, i: L.row.i, d: d.date, fields: JSON.stringify(fields) };
 	if (fields.h !== undefined && L.row.i === 'r0') body.smv = d.hours == null ? '' : d.hours;
 	const slow = (fields.k !== undefined || fields.h !== undefined) && L.row.i === 'r0' && !d.manual && !d.dof; /* v2.9.70: többnapos: csak a panelben */
-	if (slow) toast('Mentés a Salesmate-be…');
+	if (slow) toast('Mentés…');
 	try {
 		const res = await elPost(body);
 		elApply(d.id, res);
 		if (res.warn) alert(res.warn);
-		else if (!quiet) toast(slow ? 'Mentve a Salesmate-be is' : 'Mentve');
+		else if (!quiet) toast(slow ? 'Mentve' : 'Mentve');
 	} catch (e) {
 		alert('Nem sikerült menteni: ' + e.message);
 	}
@@ -2669,12 +2669,12 @@ function elDetail(L) {
 	const dlg = document.getElementById('cpx-modal');
 	dlg.innerHTML = '<div class="cpx-sheet wide el-dlg"><div class="cpx-sheet-h"><h3>' + esc(d.who) + (elKezName(L) ? ' – ' + esc(elKezName(L)) : '') + '</h3><button class="cpx-x" data-close aria-label="Bezárás">×</button></div>' +
 		'<p class="cpx-muted">' + esc(huDate(d.date)) + (d.time ? ' · ' + esc(d.time) : '') + (d.svc ? ' · ' + esc(d.svc) : '') + (d.loc ? '<br>' + esc(d.loc) : '') + '</p>' +
-		(L.cal ? '<p class="el-calinfo">📅 <b>Naptár:</b> ' + esc(elWinTxt(elWin(d, L.cal, 0))) + (L.cal.loc || L.cal.hl ? ' · ' + esc(L.cal.loc || L.cal.hl) : '') + (Array.isArray(L.cal.g) && L.cal.g.length ? ' · meghívott: ' + esc(L.cal.g.map(x => x.n + (x.k ? '' : ' (?)')).join(', ')) : ' · nincs meghívott') + (L.cal.h ? ' · rendelkezésre állás: ' + esc(String(L.cal.h).replace('.', ',')) + ' óra' : '') + '<br><small>' + (L.useCal ? 'Lezajlott rendezvény – a kezelő, az óraszám, a helyszín és az időpont a naptár szerint számít (a panelben kézzel felülírható).' : 'Jövőbeli rendezvény – a Salesmate adatai számítanak, a naptár időpontja az ütközés-ellenőrzéshez kell.') + '</small></p>' : '') + '<h4>Munkadíj</h4><div class="el-grid">' +
-		inp('ed-h', 'Óraszám' + (row.i === 'r0' && !d.manual ? ' <small>(' + (L.useCal && L.calH ? 'naptár: ' + esc(L.calH) + ', ' : '') + 'Salesmate: ' + esc(L.smh || '–') + ')</small>' : ''), row.i === 'r0' ? L.h : (row.h != null ? row.h : ''), row.i === 'r0' ? '' : L.h, 'decimal') +
+		(L.cal ? '<p class="el-calinfo">📅 <b>Naptár:</b> ' + esc(elWinTxt(elWin(d, L.cal, 0))) + (L.cal.loc || L.cal.hl ? ' · ' + esc(L.cal.loc || L.cal.hl) : '') + (Array.isArray(L.cal.g) && L.cal.g.length ? ' · meghívott: ' + esc(L.cal.g.map(x => x.n + (x.k ? '' : ' (?)')).join(', ')) : ' · nincs meghívott') + (L.cal.h ? ' · rendelkezésre állás: ' + esc(String(L.cal.h).replace('.', ',')) + ' óra' : '') + '<br><small>' + (L.useCal ? 'Lezajlott rendezvény – a kezelő, az óraszám, a helyszín és az időpont a naptár szerint számít (a panelben kézzel felülírható).' : 'Jövőbeli rendezvény – a deal adatai számítanak, a naptár időpontja az ütközés-ellenőrzéshez kell.') + '</small></p>' : '') + '<h4>Munkadíj</h4><div class="el-grid">' +
+		inp('ed-h', 'Óraszám' + (row.i === 'r0' && !d.manual ? ' <small>(' + (L.useCal && L.calH ? 'naptár: ' + esc(L.calH) + ', ' : '') + 'Deal: ' + esc(L.smh || '–') + ')</small>' : ''), row.i === 'r0' ? L.h : (row.h != null ? row.h : ''), row.i === 'r0' ? '' : L.h, 'decimal') +
 		inp('ed-p', 'Raktári pakolás (Ft)', row.p, String(elNum(R.pack))) +
 		inp('ed-c', 'Korrekció (Ft, + / −)', row.c, '0', 'text') +
 		'<label class="wide">Korrekció oka<input id="ed-cn" value="' + esc(row.cn || '') + '" maxlength="200" placeholder="pl. külön építési díj, 2 órabér"></label></div>' +
-		'<h4>Kiszállás</h4><p class="cpx-muted">Helyszín: <b>' + esc(geoTxt) + '</b>' + (L.geo && L.geo.manual ? ' (kézzel megadva)' : '') + ' · ' + esc(ROLE_L[R.role] || 'Kezelő') + ': Budapest ' + ft(elNum(R.bp)) + ', vidék km × 2 × ' + ft(elNum(R.km)) + (elNum(R.sup) ? ' + ' + ft(elNum(R.sup)) + ' raktárba jutási támogatás' : '') + '</p>' + (L.locWarn ? '<p class="el-locwarn">⚠ A Salesmate kiszállási díja <b>' + ft(elNum(d.kd)) + '</b>, ami vidéki helyszínre utal, de a „Rendezvény helyszíne” mező: <b>' + esc(d.loc || '–') + '</b>. Javítsd a Salesmate-ben, vagy add meg lent a km-t.</p>' : (d.kd != null && !d.manual ? '<p class="cpx-muted">Salesmate kiszállási díj (ügyfélnek): ' + ft(elNum(d.kd)) + '</p>' : '')) + '<div class="el-grid">' +
+		'<h4>Kiszállás</h4><p class="cpx-muted">Helyszín: <b>' + esc(geoTxt) + '</b>' + (L.geo && L.geo.manual ? ' (kézzel megadva)' : '') + ' · ' + esc(ROLE_L[R.role] || 'Kezelő') + ': Budapest ' + ft(elNum(R.bp)) + ', vidék km × 2 × ' + ft(elNum(R.km)) + (elNum(R.sup) ? ' + ' + ft(elNum(R.sup)) + ' raktárba jutási támogatás' : '') + '</p>' + (L.locWarn ? '<p class="el-locwarn">⚠ A deal kiszállási díja <b>' + ft(elNum(d.kd)) + '</b>, ami vidéki helyszínre utal, de a „Rendezvény helyszíne” mező: <b>' + esc(d.loc || '–') + '</b>. Javítsd a dealben, vagy add meg lent a km-t.</p>' : (d.kd != null && !d.manual ? '<p class="cpx-muted">Kiszállási díj (ügyfélnek): ' + ft(elNum(d.kd)) + '</p>' : '')) + '<div class="el-grid">' +
 		inp('ed-km', 'Km egy irányba (az egész rendezvényre; 0 = Budapest)', st.km, L.geo && L.geo.km ? String(L.geo.km) : '') +
 		inp('ed-kx', 'Kiszállási díj kézzel (Ft, csak ennél a kezelőnél)', row.kx, String(L.kiszMiss ? '' : L.kisz)) +
 		(d.loc && !(L.geo && L.geo.manual) ? '<div class="el-geo-re"><button type="button" class="cpx-btn ghost sm" id="ed-geo">Távolság újraszámolása</button></div>' : '') + '</div>' +
@@ -2899,7 +2899,7 @@ const EL_PRN = ['DS620', 'RX1', 'QW410', 'Kodak'];
 const EL_FL = { k: 'Kezelő', h: 'Óraszám', p: 'Pakolás', kx: 'Kiszállás (kézi)', c: 'Korrekció', cn: 'Korrekció oka', pk: 'Parkolás', jt: 'Jatt', pa: 'Papír', pt: 'Nyomtató', sa: 'Elégedettség', no: 'Megjegyzés', ok: 'Ellenőrizve', rhx: 'Hosszabbítás (kezelő)', sv: 'Szolgáltatás', gm: 'Gép működése', gmn: 'Gép megjegyzés', km: 'Km', hx: 'Hosszabbítás', pay: 'Kifizetés', row: 'Kezelő-sor', ko: 'Kezelő (kézi, a naptár helyett)', hc: 'Óraszám (kézi, a naptár helyett)' };
 function elHistHtml(st, row) {
 	const lg = (Array.isArray(st.lg) ? st.lg : []).filter(x => x.i === row.i || !x.i || x.f === 'row');
-	if (!lg.length) return '<h4>Előzmények</h4><p class="cpx-muted">Még nincs rögzített változás. A napló az 1.5-ös verziótól rögzíti a panelben és a kezelői adatlapon végzett módosításokat (a Salesmate-ben közvetlenül végzett változásokat nem).</p>';
+	if (!lg.length) return '<h4>Előzmények</h4><p class="cpx-muted">Még nincs rögzített változás. A napló az 1.5-ös verziótól rögzíti a panelben és a kezelői adatlapon végzett módosításokat.</p>';
 	const v = (f, x) => {
 		if (x === '' || x == null) return '–';
 		if (f === 'k') { const k = kezById(x); return k ? k.name : x; }
@@ -2918,9 +2918,9 @@ function kezListModal() {
 	const dlg = document.getElementById('cpx-modal');
 	const list = elKez().slice().sort((a, b) => (b.act - a.act) || a.name.localeCompare(b.name, 'hu'));
 	dlg.innerHTML = '<div class="cpx-sheet wide"><div class="cpx-sheet-h"><h3>Kezelők és díjak</h3><button class="cpx-x" data-close aria-label="Bezárás">×</button></div>' +
-		'<p class="cpx-muted">A <b>Salesmate név</b> az, ami a Salesmate „Gépkezelő asszisztens” listájában szerepel – a panel ezen a néven olvassa és írja vissza a fő kezelőt. Új kezelőt a Salesmate listába is fel kell venni.</p>' +
+		'<p class="cpx-muted">A <b>név a dealben</b> az, ami a deal „Gépkezelő asszisztens” listájában szerepel – a panel ezen a néven olvassa és írja vissza a fő kezelőt.</p>' +
 		'<div class="cpx-sheet-f" style="margin:0 0 12px"><button class="cpx-btn" id="kz-new">+ Új kezelő</button></div>' +
-		'<div class="el-sumwrap"><table class="el-sum el-kz"><thead><tr><th>Név</th><th>Salesmate név</th><th>Szerep</th><th class="r">Óradíj</th><th class="r">Pakolás</th><th class="r">Hossz./ó</th><th class="r">Bp</th><th class="r">Ft/km</th><th class="r">Raktár tám.</th><th class="r">Minimum</th><th></th></tr></thead><tbody>' +
+		'<div class="el-sumwrap"><table class="el-sum el-kz"><thead><tr><th>Név</th><th>Név a dealben</th><th>Szerep</th><th class="r">Óradíj</th><th class="r">Pakolás</th><th class="r">Hossz./ó</th><th class="r">Bp</th><th class="r">Ft/km</th><th class="r">Raktár tám.</th><th class="r">Minimum</th><th></th></tr></thead><tbody>' +
 		list.map(k => '<tr class="' + (k.act ? '' : 'off') + '"><td><b>' + esc(k.name) + '</b>' + (k.act ? '' : ' <small class="mu">(inaktív)</small>') + '</td><td>' + esc(k.sm) + (k.em ? '<small class="mu" style="display:block">📅 ' + esc(k.em) + '</small>' : '') + '</td><td>' + esc(ROLE_L[k.role] || k.role) + '</td><td class="r">' + ft(k.rate) + '</td><td class="r">' + ft(k.pack) + '</td><td class="r">' + ft(k.hxr) + '</td><td class="r">' + ft(k.bp) + '</td><td class="r">' + esc(k.km) + '</td><td class="r">' + ft(k.sup) + '</td><td class="r">' + ft(k.min) + '</td><td><button type="button" class="el-a" data-kz="' + esc(k.id) + '">✎</button></td></tr>').join('') +
 		'</tbody></table></div></div>';
 	dlg.hidden = false;
@@ -2937,7 +2937,7 @@ function kezModal(k, done) {
 	dlg.innerHTML = '<div class="cpx-sheet narrow"><div class="cpx-sheet-h"><h3>' + (isNew ? 'Új kezelő' : esc(k.name)) + '</h3><button class="cpx-x" data-close aria-label="Bezárás">×</button></div>' +
 		'<div class="el-grid">' +
 		'<label class="wide">Név (a panelen)<input id="kz-name" value="' + esc(k ? k.name : '') + '" maxlength="60" placeholder="pl. Kiss Peti"></label>' +
-		'<label class="wide">Salesmate név (Gépkezelő asszisztens)<input id="kz-sm" value="' + esc(k ? k.sm : '') + '" maxlength="80" placeholder="ha üres, ugyanaz, mint a név"></label>' +
+		'<label class="wide">Név a dealben (Gépkezelő asszisztens)<input id="kz-sm" value="' + esc(k ? k.sm : '') + '" maxlength="80" placeholder="ha üres, ugyanaz, mint a név"></label>' +
 		'<label class="wide">Naptár e-mail <small>(amivel a naptárbejegyzésekbe meg van hívva; több is lehet, vesszővel)</small><input id="kz-em" value="' + esc(k && k.em ? k.em : '') + '" maxlength="200" placeholder="pl. kiss.peti@gmail.com" inputmode="email" autocomplete="off"></label>' +
 		'<label class="wide">Szerep<select id="kz-role">' + Object.keys(ROLE_L).map(r => '<option value="' + r + '"' + (r === role ? ' selected' : '') + '>' + ROLE_L[r] + '</option>').join('') + '</select></label>' +
 		f('kz-rate', 'Óradíj (Ft)', R.rate) + f('kz-pack', 'Raktári pakolás (Ft)', R.pack) + f('kz-hxr', 'Hosszabbítás (Ft/óra)', R.hxr) + f('kz-min', 'Minimum (Ft)', R.min) +
@@ -2978,7 +2978,7 @@ function manualModal(d) {
 	const def = monthKey(today()) === S.month ? today() : S.month + '-01';
 	const act = elKez().filter(k => k.act).sort((a, b) => a.name.localeCompare(b.name, 'hu'));
 	dlg.innerHTML = '<div class="cpx-sheet narrow"><div class="cpx-sheet-h"><h3>' + (d ? 'Kézi tétel szerkesztése' : 'Új kézi tétel') + '</h3><button class="cpx-x" data-close aria-label="Bezárás">×</button></div>' +
-		'<p class="cpx-muted">Olyan munkához, ami nincs a Salesmate-ben (pl. raktári munka, beugrás, külsős rendezvény).</p><div class="el-grid">' +
+		'<p class="cpx-muted">Olyan munkához, amihez nincs deal (pl. raktári munka, beugrás, külsős rendezvény).</p><div class="el-grid">' +
 		'<label>Dátum<input type="date" id="mn-date" value="' + esc(d ? d.date : def) + '"></label>' +
 		'<label>Óraszám<input id="mn-h" inputmode="decimal" value="' + esc(d ? d.hours : '') + '"></label>' +
 		'<label class="wide">Ügyfél / megnevezés<input id="mn-title" maxlength="120" value="' + esc(d ? d.title : '') + '"></label>' +
@@ -3024,10 +3024,10 @@ async function elManualDel(d) {
 /* ---- export */
 function elCsv() {
 	const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-	const lines = [['Dátum', 'Kezelő', 'Ügyfél', 'Helyszín', 'Szolgáltatás', 'Óraszám', 'Óradíj', 'Raktár pakolás', 'Hosszabbítás (óra)', 'Munkadíj', 'Település / km', 'Kiszállási díj', 'Parkolás', 'Jatt', 'Korrekció', 'Összesen', 'Papír fogyasztás', 'Nyomtató típusa', 'Ügyfél elégedettség', 'Szolgáltatás (eszköz)', 'Gép működése', 'Gép megjegyzés', 'Megjegyzés', 'Ellenőrizve', 'Fizetve', 'Ki fizette', 'Kifizetett összeg', 'Salesmate', 'Fizetés módja'].map(q).join(';')];
+	const lines = [['Dátum', 'Kezelő', 'Ügyfél', 'Helyszín', 'Szolgáltatás', 'Óraszám', 'Óradíj', 'Raktár pakolás', 'Hosszabbítás (óra)', 'Munkadíj', 'Település / km', 'Kiszállási díj', 'Parkolás', 'Jatt', 'Korrekció', 'Összesen', 'Papír fogyasztás', 'Nyomtató típusa', 'Ügyfél elégedettség', 'Szolgáltatás (eszköz)', 'Gép működése', 'Gép megjegyzés', 'Megjegyzés', 'Ellenőrizve', 'Fizetve', 'Ki fizette', 'Kifizetett összeg', 'Deal', 'Fizetés módja'].map(q).join(';')];
 	elLines(S.month).forEach(L => {
 		const r = L.row;
-		lines.push([L.d.date.replace(/-/g, '.') + '.', elKezName(L), L.d.who + (L.d.dof ? ' (' + dayTxt(L.d) + ')' : ''), L.d.loc, L.d.svc, String(L.h).replace('.', ','), elNum(L.R.rate), L.pack, String(L.hx || '').replace('.', ','), Math.round(L.munka), L.kiszTxt, Math.round(L.kisz), L.pk || '', L.jt || '', L.corr || '', Math.round(L.tot), r.pa || '', r.pt || '', r.sa || '', r.sv || '', r.gm || '', r.gmn || '', [r.no, r.cn].filter(Boolean).join(' | '), L.ok ? 'igen' : '', r.pd || '', r.pb || '', r.pv || '', L.d.manual ? 'kézi tétel' : C.sm + dealOf(L.d) + '/detail', r.pm === 'keszpenz' ? 'készpénz' : r.pm === 'atutalas' ? 'átutalás' : ''].map(q).join(';'));
+		lines.push([L.d.date.replace(/-/g, '.') + '.', elKezName(L), L.d.who + (L.d.dof ? ' (' + dayTxt(L.d) + ')' : ''), L.d.loc, L.d.svc, String(L.h).replace('.', ','), elNum(L.R.rate), L.pack, String(L.hx || '').replace('.', ','), Math.round(L.munka), L.kiszTxt, Math.round(L.kisz), L.pk || '', L.jt || '', L.corr || '', Math.round(L.tot), r.pa || '', r.pt || '', r.sa || '', r.sv || '', r.gm || '', r.gmn || '', [r.no, r.cn].filter(Boolean).join(' | '), L.ok ? 'igen' : '', r.pd || '', r.pb || '', r.pv || '', L.d.manual ? 'kézi tétel' : location.origin + location.pathname + '#deals:' + dealOf(L.d), r.pm === 'keszpenz' ? 'készpénz' : r.pm === 'atutalas' ? 'átutalás' : ''].map(q).join(';'));
 	});
 	const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
 	const a = el('a', { href: URL.createObjectURL(blob), download: 'kezeloi-elszamolas-' + S.month + '.csv' });
@@ -3182,7 +3182,7 @@ function elCsv() {
 		main.appendChild(aam);
 		const wrap = el('div', { class: 'el-wrap tw-wrap' });
 		main.appendChild(wrap);
-		main.appendChild(el('p', { class: 'cpx-help' }, 'Ákos készpénzes tárcája. Az egyenleg három forrásból áll: a <b>kézi tételekből</b> (+ Bevétel / − Kiadás), az <b>Elszámolás fül kifizetéseiből</b> (ha Ákos fizette, és nem átutalással – ezek itt nem szerkeszthetők, a kifizetést az Elszámolás fülön lehet visszavonni), valamint a <b>tárcába került AAM-befizetésekből</b>. A „Kezelőknél lévő AAM-befizetések” a Salesmate-ből jönnek (Szerződés EV/KFT = EV és Választott fizetési mód = Helyszínen készpénz, lezajlott rendezvény – a Beállításokban kérhető, hogy az üres fizetési módú EV-s dealek is ide kerüljenek) – amikor a kezelő leadja a pénzt Ákosnak, nyomd meg a „Tárcába került” gombot. A <b>várható egyenleg</b> = tárca + kezelőknél lévő AAM-készpénz − a még ki nem fizetett, már lezajlott kezelői bérek (előző és aktuális hónap, az Elszámolás fül alapján). Ha negatív, Ákosnak pénz kell a bérekhez.'));
+		main.appendChild(el('p', { class: 'cpx-help' }, 'Ákos készpénzes tárcája. Az egyenleg három forrásból áll: a <b>kézi tételekből</b> (+ Bevétel / − Kiadás), az <b>Elszámolás fül kifizetéseiből</b> (ha Ákos fizette, és nem átutalással – ezek itt nem szerkeszthetők, a kifizetést az Elszámolás fülön lehet visszavonni), valamint a <b>tárcába került AAM-befizetésekből</b>. A „Kezelőknél lévő AAM-befizetések” a dealekből jönnek (Szerződés EV/KFT = EV és Választott fizetési mód = Helyszínen készpénz, lezajlott rendezvény – a Beállításokban kérhető, hogy az üres fizetési módú EV-s dealek is ide kerüljenek) – amikor a kezelő leadja a pénzt Ákosnak, nyomd meg a „Tárcába került” gombot. A <b>várható egyenleg</b> = tárca + kezelőknél lévő AAM-készpénz − a még ki nem fizetett, már lezajlott kezelői bérek (előző és aktuális hónap, az Elszámolás fül alapján). Ha negatív, Ákosnak pénz kell a bérekhez.'));
 		const mSel = tools.querySelector('#tw-m'), cSel = tools.querySelector('#tw-c');
 
 		const draw = () => {
@@ -3201,11 +3201,11 @@ function elCsv() {
 			let nh = '';
 			if (!x.live) nh += '<div class="el-lockbar">A 2026-os táblázat importja még nem futott – addig az Elszámolás kifizetései nem számítanak bele a tárcába.</div>';
 			if (x.exp < 0) nh += '<div class="el-alert">⚠ Ákosnak még ' + ft(-x.exp) + ' kell a kezelők kifizetéséhez (várható egyenleg).</div>';
-			if (d.aamErr) nh += '<div class="el-lockbar">Az AAM-lista most nem frissült a Salesmate-ből: ' + esc(d.aamErr) + '</div>';
+			if (d.aamErr) nh += '<div class="el-lockbar">Az AAM-lista most nem frissült: ' + esc(d.aamErr) + '</div>';
 			note.innerHTML = nh;
 
 			const al = d.aam || [];
-			aam.innerHTML = '<h3>Kezelőknél lévő AAM- és KFT KP-befizetések <small class="cpx-muted">(Salesmate: ' + (d.aamMode === 'loose' ? 'EV, helyszíni készpénz vagy üres fizetési mód; KFT + helyszíni készpénz' : 'EV vagy KFT + helyszínen készpénz') + ', ' + esc(String(d.aamFrom || '').replace(/-/g, '.')) + '. óta: ' + (+d.aamTotal || 0) + ' deal, ebből ' + Math.max(0, (+d.aamTotal || 0) - al.length) + ' már rendezve)</small></h3>' +
+			aam.innerHTML = '<h3>Kezelőknél lévő AAM- és KFT KP-befizetések <small class="cpx-muted">(' + (d.aamMode === 'loose' ? 'EV, helyszíni készpénz vagy üres fizetési mód; KFT + helyszíni készpénz' : 'EV vagy KFT + helyszínen készpénz') + ', ' + esc(String(d.aamFrom || '').replace(/-/g, '.')) + '. óta: ' + (+d.aamTotal || 0) + ' deal, ebből ' + Math.max(0, (+d.aamTotal || 0) - al.length) + ' már rendezve)</small></h3>' +
 				(al.length ? '<div class="tw-aamwrap"><table class="el-t tw-at"><thead><tr><th>Dátum</th><th>Ügyfél</th><th>Kezelő</th><th class="r">Deal értéke</th><th class="r">Kiszállás</th><th class="r">Hosszabbítás</th><th class="r">Várható</th><th></th></tr></thead><tbody>' +
 					al.map((a, n) => {
 						const kz = kezBySm(a.gk);
@@ -3225,7 +3225,7 @@ function elCsv() {
 			vis.forEach(r => {
 				const m = r.d.slice(0, 7);
 				if (m !== lastM) { lastM = m; h += '<tr class="tw-m"><td colspan="8"><span class="tw-ml">' + esc(twMonthLbl(m)) + '</span><span class="tw-mr">be: +' + ft(mt[m].i) + ' · ki: −' + ft(-mt[m].o) + '</span></td></tr>'; }
-				const src = r.src === 'el' ? '<span class="tw-src el" title="Az Elszámolás fülön rögzített kifizetés">Elszámolás</span>' : r.src === 'aam' ? '<span class="tw-src aam" title="Salesmate AAM-befizetés">AAM</span>' : '';
+				const src = r.src === 'el' ? '<span class="tw-src el" title="Az Elszámolás fülön rögzített kifizetés">Elszámolás</span>' : r.src === 'aam' ? '<span class="tw-src aam" title="AAM-befizetés">AAM</span>' : '';
 				h += '<tr><td class="td-d">' + twDot(r.d) + '</td><td class="r tw-a ' + (r.a < 0 ? 'neg' : 'pos') + '">' + esc(twSign(r.a)) + '</td><td class="r tw-run' + (r.run < 0 ? ' neg' : '') + '">' + esc(elFt(r.run)) + '</td>' +
 					'<td class="tw-cat"><span class="tw-chip ' + twCatCls(r.c) + '">' + esc(r.c) + '</span></td><td class="tw-k">' + esc(r.k || '') + '</td><td class="tw-tt">' + esc(r.t) + src + '</td><td class="tw-nn">' + esc(r.n || '') + (r.sz ? ' <span class="tw-sz" title="Számla / bizonylat leadva">✓ számla</span>' : '') + '</td>' +
 					'<td class="tw-acts">' + (r.src === 'el' ? '<button class="cpx-btn ghost sm" data-goel="' + esc(r.em || r.d) + '" title="Megnyitás az Elszámolás fülön">→</button>' : '<button class="cpx-btn ghost sm" data-ed="' + esc(r.id) + '" aria-label="Szerkesztés">✎</button>') + '</td></tr>';
@@ -3299,7 +3299,7 @@ function elCsv() {
 			'<label class="wide">Megjegyzés<input id="tw-n" maxlength="300" value="' + esc(cur.n || '') + '"></label>' +
 			'<label class="chk wide"><input type="checkbox" id="tw-sz"' + (cur.sz ? ' checked' : '') + '> Számla / bizonylat leadva</label>' +
 			'</div>' + twKezList('tw-kl') +
-			(x && x.src === 'aam' ? '<p class="cpx-muted">Salesmate AAM-befizetésből rögzítve. Ha törlöd, a deal visszakerül a „Kezelőknél” listába.</p>' : '') +
+			(x && x.src === 'aam' ? '<p class="cpx-muted">AAM-befizetésből rögzítve. Ha törlöd, a deal visszakerül a „Kezelőknél” listába.</p>' : '') +
 			(isNew ? '<p class="cpx-muted">A kezelői béreket az Elszámolás fülön fizesd ki (Ákos + Készpénz) – azok maguktól levonódnak innen. Ide a többi mozgás jön: befizetés a tárcába, tankolás, parkolás, raktár, törlesztés stb.</p>' : '') +
 			'<div class="cpx-sheet-f"><button class="cpx-btn" id="tw-go">Mentés</button><button class="cpx-btn ghost" data-close>Mégse</button>' + (isNew ? '' : '<button class="cpx-btn ghost tw-del" id="tw-del">Törlés</button>') + '</div></div>';
 		dlg.hidden = false;
@@ -3379,7 +3379,7 @@ function elCsv() {
 		const dlg = document.getElementById('cpx-modal');
 		const f = '=IMPORTDATA("' + d.feed + '")';
 		dlg.innerHTML = '<div class="cpx-sheet narrow"><div class="cpx-sheet-h"><h3>Tárca – beállítások</h3><button class="cpx-x" data-close aria-label="Bezárás">×</button></div>' +
-			'<h4>Mi számít bele a tárcába?</h4><p class="cpx-muted">• kézi tételek (bevétel / kiadás) és a 2026-os táblázatból importált sorok<br>• az Elszámolás fül kifizetései, ha <b>' + esc(d.payer) + '</b> fizette, és nem átutalással' + (d.liveFrom ? ' (' + esc(d.liveFrom.replace(/-/g, '.')) + '. napi vagy későbbi kifizetési dátummal)' : '') + '<br>• a „Tárcába került” AAM-befizetések (Salesmate: Választott fizetési mód = ' + esc(d.payVal) + ', Szerződés EV/KFT = ' + esc(d.evVal) + ')</p>' +
+			'<h4>Mi számít bele a tárcába?</h4><p class="cpx-muted">• kézi tételek (bevétel / kiadás) és a 2026-os táblázatból importált sorok<br>• az Elszámolás fül kifizetései, ha <b>' + esc(d.payer) + '</b> fizette, és nem átutalással' + (d.liveFrom ? ' (' + esc(d.liveFrom.replace(/-/g, '.')) + '. napi vagy későbbi kifizetési dátummal)' : '') + '<br>• a „Tárcába került” AAM-befizetések (Választott fizetési mód = ' + esc(d.payVal) + ', Szerződés EV/KFT = ' + esc(d.evVal) + ')</p>' +
 			'<div class="el-grid">' + (d.live ? '<label>Elszámolás-kifizetések ettől a kifizetési naptól<input type="date" id="ts-live" value="' + esc(d.liveFrom || '') + '"></label>' : '') + '<label>AAM-dealek figyelése ettől a rendezvénydátumtól<input type="date" id="ts-from" value="' + esc(d.aamFrom) + '"></label><label>Mi számít AAM-befizetésnek?<select id="ts-mode"><option value="strict"' + (d.aamMode !== 'loose' ? ' selected' : '') + '>EV + Helyszínen készpénz</option><option value="loose"' + (d.aamMode === 'loose' ? ' selected' : '') + '>EV + Helyszínen készpénz vagy üres fizetési mód</option></select></label></div>' +
 			(Object.keys(d.aamStats || {}).length ? '<p class="cpx-muted">EV-s rendezvények ' + esc(String(d.aamFrom).replace(/-/g, '.')) + '. óta, „Választott fizetési mód” szerint: ' + Object.keys(d.aamStats).map(k => esc(k) + ': ' + d.aamStats[k]).join(' · ') + '</p>' : '') +
 			(d.skipped ? '<p><button class="cpx-btn ghost sm" id="ts-unskip">„Nem kell”-lel kivett AAM-dealek visszaállítása (' + d.skipped + ')</button></p>' : '') +
@@ -3408,7 +3408,7 @@ function elCsv() {
 	function twCsv() {
 		if (!TW.data) return;
 		const qq = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
-		const lbl = { el: 'Elszámolás', aam: 'Salesmate AAM', import: 'Táblázat (import)', kezi: 'Kézi' };
+		const lbl = { el: 'Elszámolás', aam: 'AAM', import: 'Táblázat (import)', kezi: 'Kézi' };
 		const lines = [['Dátum', 'Összeg', 'Tárca egyenleg', 'Kategória', 'Kezelő', 'Megnevezés', 'Megjegyzés', 'Számla leadva', 'Forrás'].map(qq).join(';')];
 		twRows().forEach(r => lines.push([r.d.replace(/-/g, '.') + '.', r.a, r.run, r.c, r.k || '', r.t, r.n || '', r.sz ? 'igen' : '', lbl[r.src] || r.src || ''].map(qq).join(';')));
 		const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });

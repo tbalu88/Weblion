@@ -230,7 +230,7 @@ function cp_wf_mail($def, $pairs, $deal, $page, $shadow = false) {
 	$em = sanitize_email((string) ($pairs['Contact.email'] ?? ''));
 	$ret = function_exists('cp_ret_by_email') ? cp_ret_by_email($em, (int) $deal) : null;
 	$top = '<p style="margin:0 0 6px"><a href="' . esc_url($link) . '" style="display:inline-block;background:#E8894A;color:#1A1F2B;padding:8px 16px;border-radius:999px;text-decoration:none;font-weight:700">' . ($deal ? 'Deal megnyitása a Crazy panelben' : 'Megkeresések a Crazy panelben') . '</a></p>'
-		. ($deal ? '' : ($shadow ? '<p style="margin:0 0 6px;color:#5B6275">A deal a Salesmate-ből érkezik a panelbe pár percen belül.</p>' : '<p style="margin:0 0 6px;color:#B4432F">A deal még készül (a panel újrapróbálja).</p>'))
+		. ($deal ? '' : ($shadow ? '<p style="margin:0 0 6px;color:#5B6275">A deal pár percen belül megjelenik a panelben.</p>' : '<p style="margin:0 0 6px;color:#B4432F">A deal még készül (a panel újrapróbálja).</p>'))
 		. ($ret ? '<p style="margin:0 0 6px">🔁 <b>Visszatérő ügyfél:</b> ' . (int) $ret['n'] . ' korábbi deal' . ($ret['won'] ? ', ebből ' . (int) $ret['won'] . ' megnyert' . ($ret['last_ev'] ? ' (utoljára ' . $e(substr($ret['last_ev'], 0, 10)) . ')' : '') : '') . '</p>' : '')
 		. '<p style="margin:0 0 6px;color:#5B6275">Válaszolj erre a levélre: a válasz az ügyfélnek megy.</p>';
 	$html = '<div style="font:14px/1.5 Arial,sans-serif;color:#222;max-width:640px">' . $top . '<hr style="border:0;border-top:1px solid #e5e5e5;margin:14px 0">' . $rows
@@ -282,7 +282,7 @@ function cp_wf_create($lid) {
 		$cr = cp_sm_request('POST', '/apis/contact/v4', array_filter($cb, function ($v) { return $v !== ''; }));
 		if (is_wp_error($cr)) { return $fail('A kontaktot nem sikerült létrehozni: ' . $cr->get_error_message()); }
 		$cid = cp_crm_new_id($cr);
-		if (!$cid) { return $fail('A kontakt létrejött, de a Salesmate nem adta vissza az azonosítóját.'); }
+		if (!$cid) { return $fail('A kontakt létrejött, de nem jött vissza az azonosítója.'); }
 		$cg0 = cp_sm_request('GET', '/apis/contact/v4/' . $cid);
 		if (!is_wp_error($cg0)) { cp_crm_store('contact', array(isset($cg0['Data']) ? $cg0['Data'] : $cg0), 'get'); }
 	}
@@ -313,7 +313,7 @@ function cp_wf_create($lid) {
 		if (is_wp_error($dr)) { return $fail('A deal-t nem sikerült létrehozni: ' . $dr->get_error_message()); }
 		$id = cp_crm_new_id($dr);
 	}
-	if (!$id) { return $fail('A deal létrejött, de a Salesmate nem adta vissza az azonosítóját.'); }
+	if (!$id) { return $fail('A deal létrejött, de nem jött vissza az azonosítója.'); }
 	$wpdb->update(cp_lead_t(), array('deal_id' => $id), array('id' => $lid));
 	if (function_exists('cp_crm_rev_bump')) { cp_crm_rev_bump(); }
 	cp_wf_queue_del($lid);

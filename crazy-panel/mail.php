@@ -467,7 +467,7 @@ function cp_mail_ajax_deal_suggest() {
 	}
 	/* v2.9.73: régi Salesmate-sablon „|| ID: <kontakt>” */
 	$smid = function_exists('cp_dl_smid') ? cp_dl_smid((string) $t['subject']) : 0;
-	if ($smid) { $add($wpdb->get_results($wpdb->prepare($sel . 'c.id = %d', $smid) . $ord, ARRAY_A), 'Salesmate-azonosító a tárgyban'); }
+	if ($smid) { $add($wpdb->get_results($wpdb->prepare($sel . 'c.id = %d', $smid) . $ord, ARRAY_A), 'Deal-azonosító a tárgyban'); }
 	$doms = array();
 	foreach ($parts as $e) { $d = substr(strrchr($e, '@'), 1); if ($d !== '' && !cp_imp_ours($e) && !(function_exists('cp_cos_free') && cp_cos_free($d)) && !in_array($d, $doms, true)) { $doms[] = $d; } }
 	foreach (array_slice($doms, 0, 3) as $d) {

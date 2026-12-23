@@ -395,7 +395,7 @@ function cp_crm_ajax_move() {
 	$curSt = cp_panel_str(cp_panel_get($d, 'status'));
 	$body = array();
 	if ($to !== '') {
-		if (cp_panel_lc($curSt) === 'lost') { cp_el_err('Ez a deal a Salesmate-ben elvesztettként van jelölve – előbb nyisd újra.', 409); }
+		if (cp_panel_lc($curSt) === 'lost') { cp_el_err('Ez a deal elvesztettként van jelölve – előbb nyisd újra.', 409); }
 		if (cp_panel_lc($cur) === cp_panel_lc($to)) { wp_send_json_success(array('row' => cp_crm_row_out($id), 'changed' => false)); }
 		$body['stage'] = $to;
 		$pl = cp_panel_get($d, 'pipeline');
@@ -408,9 +408,9 @@ function cp_crm_ajax_move() {
 	$put = cp_sm_put_deal($id, $body);
 	if (is_wp_error($put)) { cp_el_err($put->get_error_message(), 502); }
 	$chk = cp_sm_get_deal($id);
-	if (is_wp_error($chk)) { cp_el_err('A Salesmate-be beírtam, de a visszaolvasás nem sikerült – frissíts egy perc múlva.', 502); }
+	if (is_wp_error($chk)) { cp_el_err('Elmentettem, de a visszaolvasás nem sikerült – frissíts egy perc múlva.', 502); }
 	$ok = $to !== '' ? cp_panel_lc(cp_panel_str(cp_panel_get($chk, 'stage'))) === cp_panel_lc($to) : cp_panel_lc(cp_panel_str(cp_panel_get($chk, 'status'))) === cp_panel_lc($st);
-	if (!$ok) { cp_el_err('A Salesmate nem fogadta el a változást (jelenleg: „' . cp_panel_str(cp_panel_get($chk, $to !== '' ? 'stage' : 'status')) . '”).', 502); }
+	if (!$ok) { cp_el_err('A rendszer nem fogadta el a változást (jelenleg: „' . cp_panel_str(cp_panel_get($chk, $to !== '' ? 'stage' : 'status')) . '”).', 502); }
 	/* a saját táblát és a változásnaplót a cp_sm_request() írás utáni kampója frissítette (crm-source.php) */
 	/* v2.9.448: megnyerés oka + megjegyzés deal-jegyzetként (Salesmate + panel), mint a kézi jegyzet */
 	if ($st === 'Won' && ($why !== '' || $note !== '')) {
@@ -509,7 +509,7 @@ add_action('wp_ajax_cp_crm_set', 'cp_crm_ajax_set');
 function cp_crm_ajax_set() {
 	cp_crm_ajax_guard();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	$id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
 	$f = isset($_POST['f']) ? sanitize_key(wp_unslash($_POST['f'])) : '';
 	$v = isset($_POST['v']) ? trim(sanitize_text_field(wp_unslash($_POST['v']))) : '';
@@ -528,7 +528,7 @@ function cp_crm_ajax_set() {
 	if (is_wp_error($chk)) { cp_el_err('Beírtam, de a visszaolvasás nem sikerült.', 502); }
 	$now = cp_panel_get($chk, $sm);
 	$nowS = is_array($now) ? (isset($now['id']) ? (string) $now['id'] : cp_panel_str($now)) : cp_panel_str($now);
-	if ($nowS !== (string) $val) { cp_el_err('A Salesmate nem fogadta el az értéket (jelenleg: „' . $nowS . '”).', 502); }
+	if ($nowS !== (string) $val) { cp_el_err('A rendszer nem fogadta el az értéket (jelenleg: „' . $nowS . '”).', 502); }
 	if (function_exists('cp_panel_flush_cache')) { cp_panel_flush_cache(); }
 	wp_send_json_success(array('row' => cp_crm_row_out($id)));
 }
@@ -539,7 +539,7 @@ function cp_crm_ajax_delete() {
 	cp_crm_ajax_guard(array('deals'));
 	cp_admin_need(); /* v1.63: végleges törlés a Salesmate-ben – csak admin */
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	$id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
 	if ($id <= 0 || (isset($_POST['ok']) ? (string) wp_unslash($_POST['ok']) : '') !== 'TÖRLÉS') { cp_el_err('Hibás kérés.'); }
 	$plan = cp_crm_del_plan($id); /* v2.9.19: a deallel együtt törlendők (a Salesmate-törlés előtt, amíg az adatok megvannak) */
@@ -549,7 +549,7 @@ function cp_crm_ajax_delete() {
 	$chk = cp_sm_get_deal($id);
 	/* v2.1.2: a Salesmate a törölt deal-t „isDeleted / deletedAt” jelöléssel még visszaadja */
 	$gone = is_wp_error($chk) || empty($chk) || !cp_panel_get($chk, 'id') || !empty($chk['isDeleted']) || !empty($chk['deletedAt']);
-	if (!$gone) { if (function_exists('cp_bin_drop')) { cp_bin_drop($id); } cp_el_err('A Salesmate nem törölte a dealt.', 502); }
+	if (!$gone) { if (function_exists('cp_bin_drop')) { cp_bin_drop($id); } cp_el_err('Nem sikerült törölni a dealt.', 502); }
 	global $wpdb;
 	$wpdb->update(cp_crm_t('deals'), array('deleted_at' => gmdate('Y-m-d H:i:s')), array('id' => $id));
 	cp_crm_rev_bump();
@@ -722,7 +722,7 @@ add_action('wp_ajax_cp_crm_save', 'cp_crm_ajax_save');
 function cp_crm_ajax_save() {
 	cp_crm_ajax_guard();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	$id = isset($_POST['id']) ? (int) $_POST['id'] : 0;
 	$f = json_decode(isset($_POST['f']) ? (string) wp_unslash($_POST['f']) : '', true);
 	$c = json_decode(isset($_POST['c']) ? (string) wp_unslash($_POST['c']) : '', true);
@@ -768,7 +768,7 @@ function cp_crm_save_data($id, $f, $c) {
 		$put = cp_sm_put_deal($id, $body);
 		if (is_wp_error($put)) { return new WP_Error('cp_crm', $put->get_error_message(), 502); }
 		$g = cp_sm_get_deal($id);
-		if (is_wp_error($g)) { return new WP_Error('cp_crm', 'A Salesmate-be beírtam, de a visszaolvasás nem sikerült – frissíts egy perc múlva.', 502); }
+		if (is_wp_error($g)) { return new WP_Error('cp_crm', 'Elmentettem, de a visszaolvasás nem sikerült – frissíts egy perc múlva.', 502); }
 		$lbl = array();
 		foreach (array_keys($F) as $col) { $lbl[cp_crm_sm_field($col)] = $col; }
 		foreach ($body as $k => $v) { if (!cp_crm_sm_same($types[$k], $v, cp_panel_get($g, $k))) { $warn[] = (isset($lbl[$k]) ? $lbl[$k] : $k) . ' nem úgy maradt meg, ahogy beírtad'; } }
@@ -813,7 +813,7 @@ function cp_crm_contact_new($name, $email, $phone) {
 	$cr = cp_sm_request('POST', '/apis/contact/v4', array_filter(array('firstName' => '', 'lastName' => $name, 'email' => $email, 'mobile' => $phone), function ($v) { return $v !== ''; }));
 	if (is_wp_error($cr)) { cp_el_err('A kontaktot nem sikerült létrehozni: ' . $cr->get_error_message(), 502); }
 	$cid = cp_crm_new_id($cr);
-	if (!$cid) { cp_el_err('A kontakt létrejött, de a Salesmate nem adta vissza az azonosítóját: ' . mb_substr(wp_json_encode($cr), 0, 200), 502); }
+	if (!$cid) { cp_el_err('A kontakt létrejött, de nem jött vissza az azonosítója: ' . mb_substr(wp_json_encode($cr), 0, 200), 502); }
 	/* v2.0.1: a kontakt azonnal a saját táblába is – ha a folytatás elakad, az újrapróbálás ne hozzon létre második kontaktot */
 	$cg0 = cp_sm_request('GET', '/apis/contact/v4/' . $cid);
 	if (!is_wp_error($cg0)) { cp_crm_store('contact', array(isset($cg0['Data']) ? $cg0['Data'] : $cg0), 'get'); }
@@ -824,7 +824,7 @@ function cp_crm_ajax_create() {
 	cp_crm_ajax_guard();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
 	$o = cp_panel_opts();
-	if (empty($o['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty($o['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	$in = json_decode(isset($_POST['d']) ? (string) wp_unslash($_POST['d']) : '', true);
 	if (!is_array($in)) { cp_el_err('Hibás kérés.'); }
 	$g = function ($k) use (&$in) { return isset($in[$k]) && is_scalar($in[$k]) ? trim(sanitize_textarea_field((string) $in[$k])) : ''; }; /* v2.9.223: hivatkozással – a „csak hónap” dátum utólag kerül bele */
@@ -864,7 +864,7 @@ function cp_crm_ajax_create() {
 	$dr = cp_sm_request('POST', '/apis/deal/v4', $body);
 	if (is_wp_error($dr)) { cp_el_err('A deal-t nem sikerült létrehozni: ' . $dr->get_error_message(), 502); }
 	$id = cp_crm_new_id($dr);
-	if (!$id) { cp_el_err('A deal létrejött, de a Salesmate nem adta vissza az azonosítóját – 10 percen belül megjelenik a listában.', 502); }
+	if (!$id) { cp_el_err('A deal létrejött, de nem jött vissza az azonosítója – 10 percen belül megjelenik a listában.', 502); }
 	/* saját tábla: azonnal (a kontakt is) */
 	$cg = cp_sm_request('GET', '/apis/contact/v4/' . $cid);
 	if (!is_wp_error($cg)) { cp_crm_store('contact', array(isset($cg['Data']) ? $cg['Data'] : $cg), 'get'); }

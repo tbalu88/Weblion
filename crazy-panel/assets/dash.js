@@ -95,9 +95,9 @@
 			const li = i => '<li class="dh-ti' + (S.tsel.has(i.k + ':' + i.id) ? ' sel' : '') + '"><label class="dh-ck" title="Kijelölés"><input type="checkbox" data-tsel="' + i.k + ':' + i.id + '"' + (S.tsel.has(i.k + ':' + i.id) ? ' checked' : '') + '></label><button type="button" data-todo="' + i.k + ':' + i.id + ':' + (i.deal || 0) + '"><b>' + esc(i.t) + '</b><small>' + (i.k === 'act' ? esc(i.ty || 'Tevékenység') + (i.dt ? ' · ' + esc(i.dt) : '') : 'Feladat · ' + esc(i.bn)) + (i.due ? ' · ' + dueTxt(i.due) : '') + '</small></button></li>';
 			const grp = g => { const open = g[0] !== 'old' || S.oldOpen; return '<li class="dh-tg"><label><input type="checkbox" data-tall="' + g[0] + '"' + (g[2].every(i => S.tsel.has(i.k + ':' + i.id)) ? ' checked' : '') + ' title="Mind kijelölése"></label><button type="button" data-tgo="' + g[0] + '">' + esc(g[1]) + ' <em>' + g[2].length + '</em>' + (g[0] === 'old' ? ' <span>' + (open ? '▾' : '▸') + '</span>' : '') + '</button></li>' + (open ? g[2].slice(0, g[0] === 'old' ? 300 : 100).map(li).join('') : ''); };
 			S.groups = {}; G.forEach(g => { S.groups[g[0]] = g[2].map(i => i.k + ':' + i.id); });
-			const bar = '<div class="dh-bulk"' + (S.tsel.size ? '' : ' hidden') + '><b>' + S.tsel.size + ' kijelölve</b><button type="button" data-bop="done">✓ Kész</button><span class="dh-later"><button type="button" data-blater>Későbbre ▾</button><span class="dh-lpop" hidden><button type="button" data-bop="later" data-days="1">holnapra</button><button type="button" data-bop="later" data-days="7">1 héttel később</button><button type="button" data-bop="later" data-days="30">1 hónappal később</button></span></span><button type="button" data-bop="hide" title="Csak a Kezdőlapról tűnik el – a Salesmate-ben / a Feladatokban megmarad">Elrejtés</button><button type="button" class="dh-x" data-bclr>Mégse</button></div>';
+			const bar = '<div class="dh-bulk"' + (S.tsel.size ? '' : ' hidden') + '><b>' + S.tsel.size + ' kijelölve</b><button type="button" data-bop="done">✓ Kész</button><span class="dh-later"><button type="button" data-blater>Későbbre ▾</button><span class="dh-lpop" hidden><button type="button" data-bop="later" data-days="1">holnapra</button><button type="button" data-bop="later" data-days="7">1 héttel később</button><button type="button" data-bop="later" data-days="30">1 hónappal később</button></span></span><button type="button" data-bop="hide" title="Csak a Kezdőlapról tűnik el – a Feladatokban megmarad">Elrejtés</button><button type="button" class="dh-x" data-bclr>Mégse</button></div>';
 			html += card('dh-todo', 'Teendőim', ico('kovetes'), bar + (t.length ? '<ul class="dh-list">' + G.map(grp).join('') + '</ul>' : empty('Nincs nyitott teendőd.')) +
-				(x.todo_need_sm ? '<p class="dh-hint">A Salesmate-tevékenységeid akkor jelennek meg itt, ha a fiókodhoz hozzá van rendelve a Salesmate-felhasználód (WordPress admin → Panel-felhasználók).</p>' : ''), '<span class="dh-n">' + t.length + '</span>');
+				(x.todo_need_sm ? '<p class="dh-hint">A tevékenységeid akkor jelennek meg itt, ha a fiókodhoz hozzá van rendelve a Deal-felelősd (WordPress admin → Panel-felhasználók).</p>' : ''), '<span class="dh-n">' + t.length + '</span>');
 		}
 		/* új ajánlatkérések */
 		if (x.new && !x.nosales) {
@@ -146,7 +146,7 @@
 			/* v2.9.60 (P3): a Feladatok modul igény szerint töltődik */
 			if (k === 'card' && (window.CPKanban || (window.CPXHas && window.CPXHas('kanban')))) (window.CPXNeed ? window.CPXNeed('kanban') : Promise.resolve()).then(() => window.CPKanban.openCard(Number(id), () => load(true)), e => toast(e.message, true));
 			else if (k === 'act' && Number(deal) && window.CPCrm) window.CPCrm.open(Number(deal));
-			else if (k === 'act') toast('Ez a tevékenység nincs dealhez kötve – a Salesmate-ben látod.');
+			else if (k === 'act') toast('Ez a tevékenység nincs dealhez kötve – a Feladatokban látod.');
 		}));
 		/* v1.68: kijelölés és tömeges műveletek (15-ösével a szerverre) */
 		const upBar = () => { const b = m.querySelector('.dh-bulk'); if (!b) return; b.hidden = !S.tsel.size; b.querySelector('b').textContent = S.tsel.size + ' kijelölve'; };
@@ -160,7 +160,7 @@
 		m.querySelectorAll('[data-bop]').forEach(b => b.addEventListener('click', async () => {
 			const op = b.dataset.bop, days = b.dataset.days || '', all = Array.from(S.tsel), acts = all.filter(k => k.indexOf('act:') === 0).length;
 			const what = op === 'done' ? 'Késznek jelölsz' : op === 'later' ? 'Későbbre teszel' : 'Elrejtesz a Kezdőlapról';
-			if (!window.confirm(what + ' ' + all.length + ' teendőt?' + (op !== 'hide' && acts ? '\n\n' + acts + ' Salesmate-tevékenység a Salesmate-ben is ' + (op === 'done' ? 'lezárul' : 'új határidőt kap') + '.' : '\n\nA Salesmate-ben és a Feladatokban megmaradnak.'))) return;
+			if (!window.confirm(what + ' ' + all.length + ' teendőt?' + (op !== 'hide' && acts ? '\n\n' + acts + ' tevékenység ' + (op === 'done' ? 'lezárul' : 'új határidőt kap') + '.' : '\n\nA Feladatokban megmaradnak.'))) return;
 			const bar = m.querySelector('.dh-bulk'); bar.querySelectorAll('button').forEach(x => { x.disabled = true; });
 			let ok = 0, bad = 0;
 			for (let i = 0; i < all.length; i += 15) {

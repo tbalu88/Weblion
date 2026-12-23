@@ -148,7 +148,7 @@ function cp_portal_create($deal_id, $snap = null, $source = 'panel', $flow = 'v1
 	update_option('cp_portal_created_last', array('t' => time(), 'deal' => $deal_id, 'src' => (string) $source), false);
 	if (!$welcome) { return $portal; }
 	if ($snap['email'] === '') {
-		cp_portal_error_add($deal_id, 'üdvözlő levél', 'A deal kapcsolattartójának nincs e-mail-címe a Salesmate-ben – a linket a panelből lehet kimásolni.');
+		cp_portal_error_add($deal_id, 'üdvözlő levél', 'A deal kapcsolattartójának nincs e-mail-címe – a linket a panelből lehet kimásolni.');
 	} else {
 		cp_portal_notify_once($portal, 'welcome', 'email', function () use ($portal) { return cp_portal_send_client_mail($portal, 'welcome'); });
 	}
@@ -166,7 +166,7 @@ function cp_portal_send($deal_id, $type = '') {
 	$deal_id = (string) $deal_id;
 	$snap = cp_portal_sm_snapshot($deal_id);
 	if (is_wp_error($snap)) { return $snap; }
-	if ($snap['email'] === '') { return new WP_Error('no_email', 'A deal kapcsolattartójának nincs e-mail-címe a Salesmate-ben – előbb ott add meg.'); }
+	if ($snap['email'] === '') { return new WP_Error('no_email', 'A deal kapcsolattartójának nincs e-mail-címe – előbb add meg a kontaktnál.'); }
 	$portal = cp_portal_get_by_deal($deal_id);
 	$created = false;
 	if (!$portal) {
@@ -195,17 +195,17 @@ function cp_portal_send($deal_id, $type = '') {
 	if (!empty($o['sent_stage_write']) && $target !== '' && cp_panel_lc($cur) !== cp_panel_lc($target)) {
 		$pending = array_map('cp_panel_lc', cp_panel_lines($p['pending_stages']));
 		if ($snap['status'] === 'won' || !in_array(cp_panel_lc($cur), $pending, true)) {
-			$stage_msg = 'A Salesmate-szakasz marad („' . $cur . '”), mert már nem ajánlati szakasz.';
+			$stage_msg = 'A szakasz marad („' . $cur . '”), mert már nem ajánlati szakasz.';
 		} else {
 			$body = array('stage' => $target);
 			if ($snap['pipeline'] !== '') { $body['pipeline'] = $snap['pipeline']; }
 			$put = cp_sm_put_deal($deal_id, $body);
 			if (is_wp_error($put)) {
-				$stage_msg = 'A Salesmate-szakaszt nem sikerült átállítani („' . $target . '”): ' . $put->get_error_message();
+				$stage_msg = 'A szakaszt nem sikerült átállítani („' . $target . '”): ' . $put->get_error_message();
 				cp_portal_error_add($deal_id, 'szakaszváltás', $put->get_error_message());
 			} else {
 				$cur = $target;
-				$stage_msg = 'Salesmate-szakasz: ' . $target;
+				$stage_msg = 'Szakasz: ' . $target;
 				if (function_exists('cp_panel_flush_cache')) { cp_panel_flush_cache(); }
 			}
 		}
@@ -319,7 +319,7 @@ function cp_portal_smq_run() {
 		$r = cp_portal_sm_do($job);
 		$tries = (int) $job['tries'];
 		$final = is_wp_error($r) && $tries >= count($delays);
-		if ($final) { cp_portal_error_add($job['deal'], 'Salesmate ' . $job['kind'], $r->get_error_message()); }
+		if ($final) { cp_portal_error_add($job['deal'], 'Deal ' . $job['kind'], $r->get_error_message()); }
 		// közben érkezhetett újabb érték ugyanarra a kulcsra: a friss sort olvassuk újra (v2.9.58: zár alatt)
 		$q = cp_portal_smq_mutate(function ($q2) use ($k, $job, $r, $tries, $delays, $final, &$next_due) {
 			$changed = isset($q2[$k]) && wp_json_encode($q2[$k]['payload']) !== wp_json_encode($job['payload']);

@@ -613,7 +613,7 @@ function cp_crm_tick_run() {
 /* ------------------------------------------------------------ admin: Beállítások › Crazy CRM */
 
 add_action('admin_menu', function () {
-	add_options_page('Crazy CRM', 'Crazy CRM', 'manage_options', 'cp-crm', 'cp_crm_admin_page');
+	if (!cp_crm_primary()) { add_options_page('Crazy CRM', 'Crazy CRM', 'manage_options', 'cp-crm', 'cp_crm_admin_page'); } /* 12-23: a panel a fő rendszer – a Salesmate-áthozatal oldala rejtve */
 });
 
 function cp_crm_admin_page() {

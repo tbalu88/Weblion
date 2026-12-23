@@ -158,14 +158,14 @@ function cp_audit_summary($action, $p) {
 		return array('', $x . ($ls ? ' · ' . implode(', ', $ls) : ''));
 	}
 	if ($action === 'cp_set_admin') {
-		$secn = array('user' => 'Felhasználók', 'vis' => 'Láthatóság', 'shared' => 'Közös jelszavak', 'notif' => 'Értesítések', 'mail' => 'Levelezés', 'smtp' => 'SMTP-ellenőrzés', 'ai' => 'AI', 'panel' => 'Salesmate és hátterek', 'sig' => 'Aláírás')[$p['sec'] ?? ''] ?? ($p['sec'] ?? '');
+		$secn = array('user' => 'Felhasználók', 'vis' => 'Láthatóság', 'shared' => 'Közös jelszavak', 'notif' => 'Értesítések', 'mail' => 'Levelezés', 'smtp' => 'SMTP-ellenőrzés', 'ai' => 'AI', 'panel' => 'Hátterek', 'sig' => 'Aláírás')[$p['sec'] ?? ''] ?? ($p['sec'] ?? '');
 		$x = $secn;
 		if (($p['sec'] ?? '') === 'user') { $x .= ' · ' . (array('add' => 'új: ', 'save' => 'mentés: ', 'off' => 'letiltás: ', 'on' => 'engedélyezés: ', 'invite' => 'link küldése: ', 'del' => 'törlés: ')[$p['op'] ?? ''] ?? '') . mb_substr((string) ($p['n'] ?? ''), 0, 60) . (!empty($p['r']) ? ' (' . $p['r'] . ')' : ''); }
 		if (($p['sec'] ?? '') === 'sig' && function_exists('cp_pu_get')) { $uu = cp_pu_get((int) ($p['uid'] ?? 0)); $x .= ' · ' . ($uu ? $uu['n'] : '#' . (int) ($p['uid'] ?? 0)); }
 		if (($p['sec'] ?? '') === 'shared') { $x .= !empty($p['off']) ? ' · kikapcsolva' : ' · bekapcsolva'; }
 		if (($p['sec'] ?? '') === 'mail') { $x .= ' · beérkezés ' . (!empty($p['sync_on']) ? 'be' : 'ki') . ', küldés ' . (!empty($p['send_on']) ? 'be' : 'ki'); }
 		if (($p['sec'] ?? '') === 'ai') { $x .= ' · ' . (!empty($p['on']) ? 'be' : 'ki') . (!empty($p['key']) ? ', új kulcs' : '') . (!empty($p['key_clear']) ? ', kulcs törölve' : ''); }
-		if (($p['sec'] ?? '') === 'panel') { $x .= ' · Salesmate-be írás ' . (!empty($p['stage_write']) ? 'be' : 'ki'); }
+		if (($p['sec'] ?? '') === 'panel') { $x .= ' · Írás ' . (!empty($p['stage_write']) ? 'be' : 'ki'); }
 		return array('', $x);
 	}
 	if ($action === 'cp_flow_set') { return array('flow:' . sanitize_key((string) ($p['id'] ?? '')), ($p['id'] ?? '') . ' → ' . (array('off' => 'Ki', 'shadow' => 'Árnyék', 'live' => 'Élő')[$p['mode'] ?? ''] ?? '')); }

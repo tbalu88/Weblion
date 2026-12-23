@@ -216,7 +216,7 @@
     if (d.mode === 'off') return '<p class="cpx-muted">Az ügyfélportál ki van kapcsolva (WP admin → Beállítások → Ügyfélportál).</p>';
     return '<div class="pp-send"><label>Megrendelő<select data-type><option value="">az ügyfél választja</option><option value="magan">magánszemély</option><option value="ceg">cég</option></select></label>' +
       '<button type="button" class="cpx-btn" data-act="send">' + (again ? 'Ügyfélportál újraküldése' : 'Ügyfélportál kiküldése') + '</button></div>' +
-      '<p class="cpx-muted pp-small">' + (again ? 'Új belépőlinket küld e-mailben (a régi is él tovább).' : 'Létrehozza a portált, elküldi a meghívó levelet a belépőlinkkel' + (d.sentStage ? ', és a dealt a Salesmate-ben a „' + esc(d.sentStage) + '” szakaszba teszi (csak ajánlati szakaszból)' : '') + '.') + '</p>';
+      '<p class="cpx-muted pp-small">' + (again ? 'Új belépőlinket küld e-mailben (a régi is él tovább).' : 'Létrehozza a portált, elküldi a meghívó levelet a belépőlinkkel' + (d.sentStage ? ', és a dealt a „' + esc(d.sentStage) + '” szakaszba teszi (csak ajánlati szakaszból)' : '') + '.') + '</p>';
   }
 
   function draw(msg) {
@@ -301,7 +301,7 @@
         const sel = b.parentNode.querySelector('[data-type]');
         const type = sel ? sel.value : '';
         const to = (p && p.sm && p.sm.email) || 'a deal kapcsolattartójának e-mail-címére';
-        if (!confirm((p ? 'Újraküldöd az ügyfélportált (' + to + ')?\n\nÚj belépőlink megy ki e-mailben.' : 'Kiküldöd az ügyfélportált?\n\nAz ügyfél e-mailben megkapja a belépőlinket' + (M.data.sentStage ? ', a deal pedig a Salesmate-ben a „' + M.data.sentStage + '” szakaszba kerül (ha még ajánlati szakaszban van)' : '') + '.'))) return;
+        if (!confirm((p ? 'Újraküldöd az ügyfélportált (' + to + ')?\n\nÚj belépőlink megy ki e-mailben.' : 'Kiküldöd az ügyfélportált?\n\nAz ügyfél e-mailben megkapja a belépőlinket' + (M.data.sentStage ? ', a deal pedig a „' + M.data.sentStage + '” szakaszba kerül (ha még ajánlati szakaszban van)' : '') + '.'))) return;
         b.disabled = true;
         const d = await call('cp_portal_p_send', { id: M.id, type: type });
         if (my !== M.seq) return;

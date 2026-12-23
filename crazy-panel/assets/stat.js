@@ -94,7 +94,7 @@
 		if (S.loading) { s.textContent = 'Betöltés…'; s.className = 'cpx-status'; return; }
 		if (S.err) { s.textContent = S.err; s.className = 'cpx-status err'; return; }
 		const y = S.data && S.data.sync;
-		if (y && y.last) { const d = new Date(y.last * 1000); s.textContent = 'Salesmate-szinkron: ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); s.className = 'cpx-status'; }
+		if (y && y.last) { const d = new Date(y.last * 1000); s.textContent = 'Adatfrissítés: ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); s.className = 'cpx-status'; }
 		else s.textContent = '';
 	}
 
@@ -299,7 +299,7 @@
 			(S.edit ? '' : '<nav class="st-jump" id="st-jump" aria-label="Ugrás szekcióhoz"></nav>') + '</div>';
 		h += '<div class="st-note">' + (d.partial ? 'Folyamatban lévő időszak (' + dshort(d.from) + '–' + dshort(d.curTo) + '); az összevetés azonos hosszúságú szakaszokkal: előző ' + dshort(d.prev[0]) + '–' + dshort(d.prev[1]) + ', tavaly ' + dshort(d.yoy[0]) + '–' + dshort(d.yoy[1]) + '.' : 'Előző időszak: ' + dshort(d.prev[0]) + '–' + dshort(d.prev[1]) + ' · tavalyi azonos időszak: ' + dshort(d.yoy[0]) + '–' + dshort(d.yoy[1]) + '.') + ' Megkeresés = beérkezett deal (létrehozás napja), új deal = aláírt szerződés (aláírás napja).</div>';
 		const y = d.sync;
-		if (y.busy) h += '<div class="st-warn"><b>Az első Salesmate-beolvasás folyamatban</b> (' + num(y.deals) + ' deal eddig) – a számok még hiányosak lehetnek.</div>';
+		if (y.busy) h += '<div class="st-warn"><b>Az első beolvasás folyamatban</b> (' + num(y.deals) + ' deal eddig) – a számok még hiányosak lehetnek.</div>';
 		if (y.err) h += '<div class="st-warn err"><b>Szinkronhiba:</b> ' + esc(y.err) + '</div>';
 		if (y.last && Date.now() / 1000 - y.last > 3 * 3600) h += '<div class="st-warn">A legutóbbi sikeres szinkron ' + Math.round((Date.now() / 1000 - y.last) / 3600) + ' órája volt – a WP-Cron valószínűleg nem fut rendszeresen.</div>';
 
@@ -409,7 +409,7 @@
 		const box = document.getElementById('st-alerts');
 		if (!box) return;
 		const a = S.al;
-		let h = '<div class="st-card-h"><h3>Figyelmeztetések</h3><small>' + (a ? 'élő · frissítve ' + hm(a.at) + (a.quick ? ' · Salesmate: ' + hm(a.quick) : '') : '') + '</small></div>';
+		let h = '<div class="st-card-h"><h3>Figyelmeztetések</h3><small>' + (a ? 'élő · frissítve ' + hm(a.at) + (a.quick ? ' · CRM: ' + hm(a.quick) : '') : '') + '</small></div>';
 		if (S.alErr && !a) { box.innerHTML = h + '<div class="st-warn err">' + esc(S.alErr) + '</div>'; return; }
 		if (!a) { box.innerHTML = h + '<div class="st-sub">Betöltés…</div>'; return; }
 		const act = a.alerts.filter(x => x.sev !== 'ok'), ok = a.alerts.filter(x => x.sev === 'ok');
@@ -790,7 +790,7 @@
 		});
 		b += '</tbody></table></div>';
 		const li = d.sync && d.sync.li;
-		b += '<div class="st-sub" style="margin-top:8px">Lead = a hirdetési rendszer saját lead-konverziója (LinkedIn: one-click lead űrlap), nem a Salesmate-megkeresés. CPL = költés / lead.' + (li && sd.linkedin && sd.linkedin.eur ? ' A LinkedIn EUR-ban költ, forintra ' + dec(li.rate) + ' Ft/EUR árfolyamon számolva.' : '') + '</div>';
+		b += '<div class="st-sub" style="margin-top:8px">Lead = a hirdetési rendszer saját lead-konverziója (LinkedIn: one-click lead űrlap), nem a panelbe érkezett megkeresés. CPL = költés / lead.' + (li && sd.linkedin && sd.linkedin.eur ? ' A LinkedIn EUR-ban költ, forintra ' + dec(li.rate) + ' Ft/EUR árfolyamon számolva.' : '') + '</div>';
 		return card('Hirdetési platformok', 'költés, megjelenés, kattintás, lead a kiválasztott időszakban', b + costMiss(d), true);
 	}
 
@@ -815,7 +815,7 @@
 			b += '<div class="st-bars" style="margin:10px 0">' + [[1, '1 órán belül'], [4, '4 órán belül'], [24, '24 órán belül']].map(w => '<div class="st-bar"><span class="t">' + w[1] + '</span><span class="b"><span class="g" style="width:' + (x.within[w[0]] / x.n * 100) + '%"></span></span><span class="v">' + pct(x.within[w[0]], x.n) + '</span></div>').join('') + '</div>';
 			if (x.ch.length) b += '<div class="st-tw"><table class="st-t"><thead><tr><th>Csatorna</th><th class="r">Mért</th><th class="r">Medián</th></tr></thead><tbody>' + x.ch.map(r => '<tr><td>' + chName(L, r.k) + '</td><td class="r">' + r.n + '</td><td class="r">' + hrs(r.med) + '</td></tr>').join('') + '</tbody></table></div>';
 		}
-		b += miss('Az első kimenő e-mail a Salesmate API-n nem kérhető le visszamenőleg: a panel ' + (x.mailFrom ? 'a szinkron indulása (' + esc(x.mailFrom.slice(0, 10).replace(/-/g, '.')) + '.) óta' : 'a szinkron indulásától') + ' óránként figyeli a kontakt „utolsó küldött e-mail” idejét (az automatikus e-mailek is beszámíthatnak). Korábbra csak a lezárt aktivitások és a rögzített hívások számítanak – az aktivitásokat a Salesmate-ben ritkán zárjátok le, ezért ott kevés a mérhető adat.');
+		b += miss('Az első kimenő e-mail visszamenőleg nem mérhető: a panel ' + (x.mailFrom ? 'a szinkron indulása (' + esc(x.mailFrom.slice(0, 10).replace(/-/g, '.')) + '.) óta' : 'a szinkron indulásától') + ' óránként figyeli a kontakt „utolsó küldött e-mail” idejét (az automatikus e-mailek is beszámíthatnak). Korábbra csak a lezárt aktivitások és a rögzített hívások számítanak – az aktivitásokat ritkán zárjátok le, ezért ott kevés a mérhető adat.');
 		return card('3. Reakcióidő', 'megkeresés → első kimenő e-mail, hívás vagy aktivitás', b);
 	}
 
@@ -870,7 +870,7 @@
 			b = '<div class="st-sub" style="margin-bottom:6px">Kapacitás: ' + c.capSelfie + ' fotóautomata, ' + c.capSpin + ' spinner · teltházas nap: <b>' + c.full + '</b></div>';
 			b += '<div class="st-tw"><table class="st-t"><thead><tr><th>Nap</th><th class="r">Fotóautomata</th><th class="r">Spinner</th><th class="r">Egyéb</th><th class="r">Rendezvény</th></tr></thead><tbody>' + c.top.map(x => '<tr><td>' + dshort(x.d) + '</td><td class="r' + (x.selfie >= c.capSelfie ? ' st-bad' : '') + '">' + x.selfie + ' / ' + c.capSelfie + '</td><td class="r' + (x.spin >= c.capSpin ? ' st-bad' : '') + '">' + x.spin + ' / ' + c.capSpin + '</td><td class="r">' + (x.other || 0) + '</td><td class="r">' + x.n + '</td></tr>').join('') + '</tbody></table></div>';
 		}
-		b += d.miss.includes('busy') ? miss('Foglaltság miatt elutasított megkeresés nem mérhető: a Salesmate-ben nincs ilyen elvesztési ok. Vegyél fel egy „Foglalt – nincs szabad gép” okot (Beállítások → Deal → Lost reasons), és azt jelöld elvesztéskor.') : '<div class="st-sub" style="margin-top:8px">Foglaltság miatt elutasított megkeresés: <b>' + c.busy + '</b></div>';
+		b += d.miss.includes('busy') ? miss('Foglaltság miatt elutasított megkeresés nem mérhető: nincs ilyen elvesztési ok. Vegyél fel egy „Foglalt – nincs szabad gép” okot (Beállítások → Deal → Lost reasons), és azt jelöld elvesztéskor.') : '<div class="st-sub" style="margin-top:8px">Foglaltság miatt elutasított megkeresés: <b>' + c.busy + '</b></div>';
 		return card('7. Kapacitás', 'foglalt gépek a csúcsnapokon (rendezvénydátum szerint)', b);
 	}
 
@@ -1011,7 +1011,7 @@
 		const sp = d.spendInfo || {};
 		const it = (name, ok, txt) => '<div><b class="' + (ok === true ? 'st-ok' : ok === false ? 'st-bad' : 'st-off') + '">' + name + '</b>' + txt + '</div>';
 		let b = '<div class="st-src">' +
-			it('Salesmate', y.err ? false : !!y.last, y.err ? esc(y.err) : 'utolsó szinkron: ' + t(y.last) + ' · ' + num(y.deals) + ' deal') +
+			it('CRM-adatok', y.err ? false : !!y.last, y.err ? esc(y.err) : 'utolsó szinkron: ' + t(y.last) + ' · ' + num(y.deals) + ' deal') +
 			it('Google Ads', y.gads.at ? true : null, y.gads.at ? 'utolsó adat: ' + t(y.gads.at) : (y.gads.on ? 'kulcs kész, a szkript még nem küldött adatot' : 'nincs beállítva')) +
 			it('Meta', y.meta.err ? false : (y.meta.ok ? true : null), y.meta.err ? esc(y.meta.err) : (y.meta.ok ? 'utolsó lekérés: ' + t(y.meta.ok) : (y.meta.on ? 'beállítva, lekérésre vár' : 'nincs beállítva'))) +
 			it('LinkedIn', y.li && y.li.err ? false : (y.li && y.li.ok ? true : (sp.linkedin ? true : null)), y.li && y.li.err ? esc(y.li.err) : (y.li && y.li.ok ? 'Windsor.ai, utolsó lekérés: ' + t(y.li.ok) : (y.li && y.li.on ? 'Windsor.ai beállítva, lekérésre vár' : (sp.linkedin ? 'kézi tételek: ' + dshort(sp.linkedin.f) + '–' + dshort(sp.linkedin.t) : 'nincs beállítva')))) +

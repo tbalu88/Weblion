@@ -333,9 +333,9 @@ function cp_pu_admin_page() {
 	$smSel = function ($cur, $f = '') use ($sm) { $h = '<select name="sm"' . ($f ? ' form="' . $f . '"' : '') . '><option value="0">–</option>'; foreach ($sm as $id => $x) { $h .= '<option value="' . (int) $id . '"' . selected((int) $cur, (int) $id, false) . '>' . esc_html($x['n'] . ($x['a'] ? '' : ' (inaktív)')) . '</option>'; } return $h . '</select>'; };
 	$roleSel = function ($cur, $f = '') { $h = '<select name="r"' . ($f ? ' form="' . $f . '"' : '') . '>'; foreach (cp_pu_roles() as $k => $l) { $h .= '<option value="' . esc_attr($k) . '"' . selected($cur, $k, false) . '>' . esc_html($l) . '</option>'; } return $h . '</select>'; };
 	echo '<div class="wrap"><h1>Crazy panel – felhasználók</h1>';
-	echo '<p>Mindenki saját e-mail-címmel és jelszóval lép be a panelbe (' . esc_html(cp_pu_panel_url()) . '). Az <b>admin</b> mindent lát, az <b>iroda</b> a Statisztikák fület nem. A változásnaplóban a felhasználó neve szerepel. A „Salesmate-felhasználó” összekötés a későbbi levelezéshez és a „saját deal-jeim” nézethez kell.</p>';
+	echo '<p>Mindenki saját e-mail-címmel és jelszóval lép be a panelbe (' . esc_html(cp_pu_panel_url()) . '). Az <b>admin</b> mindent lát, az <b>iroda</b> a Statisztikák fület nem. A változásnaplóban a felhasználó neve szerepel. A „Deal-felelős” összekötés a későbbi levelezéshez és a „saját deal-jeim” nézethez kell.</p>';
 	if ($msg !== '') { echo '<div class="notice notice-info"><p>' . esc_html($msg) . ($link !== '' ? '<br><input type="text" readonly value="' . esc_attr($link) . '" style="width:100%;max-width:820px" onclick="this.select()">' : '') . '</p></div>'; }
-	echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>Név</th><th>E-mail</th><th>Szerepkör</th><th>Salesmate-felhasználó</th><th>Állapot</th><th>Utolsó belépés</th><th></th></tr></thead><tbody>';
+	echo '<table class="widefat striped" style="max-width:1100px"><thead><tr><th>Név</th><th>E-mail</th><th>Szerepkör</th><th>Deal-felelős</th><th>Állapot</th><th>Utolsó belépés</th><th></th></tr></thead><tbody>';
 	if (!$d['list']) { echo '<tr><td colspan="7">Még nincs felhasználó.</td></tr>'; }
 	$forms = '';
 	foreach ($d['list'] as $id => $u) {
@@ -351,7 +351,7 @@ function cp_pu_admin_page() {
 	echo '</tbody></table>' . $forms;
 	echo '<h2>Új felhasználó</h2><form method="post">' . wp_nonce_field('cp_pu_do', '_wpnonce', true, false) . '<input type="hidden" name="cp_pu_do" value="add"><table class="form-table" style="max-width:820px">';
 	echo '<tr><th>Név</th><td><input type="text" name="n" class="regular-text" required></td></tr><tr><th>E-mail</th><td><input type="email" name="e" class="regular-text" required></td></tr>';
-	echo '<tr><th>Szerepkör</th><td>' . $roleSel('iroda') . '</td></tr><tr><th>Salesmate-felhasználó</th><td>' . $smSel(0) . '</td></tr>';
+	echo '<tr><th>Szerepkör</th><td>' . $roleSel('iroda') . '</td></tr><tr><th>Deal-felelős</th><td>' . $smSel(0) . '</td></tr>';
 	echo '<tr><th></th><td><label><input type="checkbox" name="send" value="1" checked> Meghívó levél küldése (a jelszó beállításához)</label></td></tr></table><p><button class="button button-primary">Felhasználó létrehozása</button></p></form>';
 	$off = !cp_pu_shared_on();
 	echo '<h2>Közös jelszavak (átmenet)</h2><form method="post">' . wp_nonce_field('cp_pu_do', '_wpnonce', true, false) . '<input type="hidden" name="cp_pu_do" value="shared"><p>A régi közös admin- és irodai jelszó ' . ($off ? '<b>ki van kapcsolva</b>.' : '<b>még működik</b> (a belépésnél üresen hagyott e-mail-címmel). Ha mindenki beállította a saját jelszavát, kapcsold ki.') . '</p><label><input type="checkbox" name="off" value="1"' . checked($off, true, false) . '> Közös jelszavak kikapcsolása (csak személyes fiókkal lehessen belépni)</label><p><button class="button">Mentés</button></p></form>';

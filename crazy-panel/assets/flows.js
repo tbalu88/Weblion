@@ -64,10 +64,10 @@
 	}
 	function draw() {
 		const main = S.main, x = S.data;
-		main.innerHTML = '<div class="fl"><div class="fl-head"><h2>Automatizmusok</h2><p>A Salesmate Smart Flow-k a panelben. Folyamatonként kapcsolható: <b>Ki</b> · <b>Árnyék</b> – csak feljegyzi, mit csinálna, és utólag megnézi, hogy a Salesmate ugyanezt tette-e · <b>Élő</b> – a panel végzi el (a Salesmate-be ír). A tesztidőszakban a Salesmate folyamatai tovább futnak; élőre csak akkor kapcsolj, ha a Salesmate-ben ugyanazt kikapcsoltad.</p>' +
+		main.innerHTML = '<div class="fl"><div class="fl-head"><h2>Automatizmusok</h2><p>A panel automatikus folyamatai. Folyamatonként kapcsolható: <b>Ki</b> · <b>Árnyék</b> – csak feljegyzi, mit csinálna · <b>Élő</b> – a panel végzi el.</p>' +
 			'<small class="cpx-muted">Az engine 10 percenként fut' + (x.last ? ', utoljára: ' + esc(x.last) : '') + '. A szerkesztés a következő lépésben jön.</small></div>' +
 			'<div class="fl-list">' + x.flows.map(f => '<section class="fl-card m-' + f.mode + '" data-flow="' + esc(f.id) + '">' +
-				'<header><div><h3>' + esc(f.n) + '</h3><small>Salesmate: <b>' + esc(f.sm) + '</b>' + (f.folder ? ' · ' + esc(f.folder) : '') + (f.st.n ? ' · az elmúlt 7 napban: ' + f.st.n + ' lépés, ' + f.st.d + ' deal' : '') + '</small></div>' +
+				'<header><div><h3>' + esc(f.n) + '</h3><small>' + (f.folder ? esc(f.folder) : '') + (f.st.n ? ' · az elmúlt 7 napban: ' + f.st.n + ' lépés, ' + f.st.d + ' deal' : '') + '</small></div>' +
 				'<div class="fl-seg" role="group" aria-label="Mód">' + MODES.map(m => '<button type="button" data-mode="' + m[0] + '" class="' + (f.mode === m[0] ? 'on' : '') + '"' + (m[0] === 'live' && !f.live_ok ? ' disabled title="' + esc(f.why || 'Élőben még nem kapcsolható') + '"' : '') + (m[0] === 'shadow' && ['contact_tag', 'manual', 'none'].includes(f.def.trigger.type) ? ' disabled title="Ennek az indítója (Facebook-kontakt, kézi indítás) a panelben még nem figyelhető"' : '') + (!FL.admin ? ' disabled' : '') + '>' + m[1] + '</button>').join('') + '</div></header>' +
 				'<div class="fl-def"><div><span class="fl-k">Indító</span>' + esc(trig(f.def.trigger)) + '</div>' +
 				(f.def.conds.length ? '<div><span class="fl-k">Feltétel</span>' + f.def.conds.map(c => esc(cond(c))).join(' <i>és</i> ') + '</div>' : '') +
@@ -80,7 +80,7 @@
 			card.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', async () => {
 				const m = b.dataset.mode;
 				if (m === f.mode) return;
-				if (m === 'live' && !window.confirm('Élő módban a panel maga végzi el ezt a folyamatot, és a Salesmate-be is ír (pl. átnevez, szakaszt vált, Pumble-üzenetet küld).\n\nHa a Salesmate-ben ugyanez a folyamat még fut, kétszer történhet meg (pl. két Pumble-üzenet). Bekapcsolod?')) return;
+				if (m === 'live' && !window.confirm('Élő módban a panel maga végzi el ezt a folyamatot (pl. átnevez, szakaszt vált, levelet vagy Pumble-üzenetet küld). Bekapcsolod?')) return;
 				try { await post('cp_flow_set', { id: id, mode: m }); f.mode = m; toast(f.n + ': ' + MODES.find(z => z[0] === m)[1]); draw(); } catch (e) { toast(e.message, true); }
 			}));
 			card.querySelector('[data-log]').addEventListener('click', () => { S.open[id] = !S.open[id]; draw(); });
@@ -91,7 +91,7 @@
 		box.innerHTML = '<div class="cpx-muted">Betöltés…</div>';
 		let r;
 		try { r = await post('cp_flow_log', { flow: id }); } catch (e) { box.innerHTML = '<div class="cpx-empty err">' + esc(e.message) + '</div>'; return; }
-		const CHK = { ok: '<span class="fl-ok" title="A Salesmate-ben is így lett">✓ egyezik</span>', diff: '<span class="fl-diff" title="A Salesmate-ben most más az érték">✗ eltér</span>', was: '<span class="fl-ok" title="A Salesmate-ben is így lett, azóta kézzel átírták">✓ egyezett (azóta átírták)</span>', wait: '<span class="cpx-muted" title="Még nem jött át a szinkronnal">… ellenőrzésre vár</span>' };
+		const CHK = { ok: '<span class="fl-ok" title="Így lett">✓ egyezik</span>', diff: '<span class="fl-diff" title="Most más az érték">✗ eltér</span>', was: '<span class="fl-ok" title="Így lett, azóta kézzel átírták">✓ egyezett (azóta átírták)</span>', wait: '<span class="cpx-muted" title="Még nem jött át a szinkronnal">… ellenőrzésre vár</span>' };
 		const RES = { done: 'elvégezve', error: 'hiba', same: 'már így volt', skipped: '', logged: '' };
 		box.innerHTML = r.rows.length ? '<table class="fl-t"><tbody>' + r.rows.map(l => '<tr class="r-' + esc(l.res) + '"><td class="fl-at">' + esc(l.at.slice(5, 16).replace(/-/g, '.')) + '</td><td>' + (l.deal ? '<a href="#deals" data-deal="' + l.deal + '">' + esc(l.title || '#' + l.deal) + '</a>' : '') + '<div>' + esc(l.detail).replace(/\n/g, '<br>') + '</div>' +
 			(l.chk === 'diff' ? '<small class="cpx-muted">Most: „' + esc(l.cur) + '”</small>' : '') + '</td><td class="fl-r">' + (l.mode === 'live' ? '<b>élő</b> ' : '') + esc(RES[l.res] || '') + ' ' + (CHK[l.chk] || '') + '</td></tr>').join('') + '</tbody></table>' :

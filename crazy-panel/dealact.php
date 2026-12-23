@@ -39,7 +39,7 @@ function cp_dact_db_ok() { return get_option('cp_dact_db_ver') === CP_DACT_DB_VE
 function cp_dact_auth_write() {
 	cp_crm_ajax_guard();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	if (!cp_dact_db_ok()) { cp_el_err('Az adatbázis még készül – töltsd újra az oldalt pár másodperc múlva.', 503); }
 }
 function cp_dact_me() { return function_exists('cp_pu_current_id') ? (int) cp_pu_current_id() : 0; }
@@ -116,7 +116,7 @@ function cp_dact_ajax_note_add() {
 	if ($body === '') { cp_el_err('Üres a jegyzet.'); }
 	$body = mb_substr($body, 0, 5000);
 	$r = cp_sm_request('POST', '/apis/deal/v4/modules/4/object/' . (int) $deal['id'] . '/notes', array('note' => '<div>' . nl2br(esc_html($body)) . '</div>', 'attachments' => array(), 'type' => 'Note'));
-	if (is_wp_error($r)) { cp_el_err('A Salesmate nem fogadta a jegyzetet: ' . $r->get_error_message(), 502); }
+	if (is_wp_error($r)) { cp_el_err('A rendszer nem fogadta a jegyzetet: ' . $r->get_error_message(), 502); }
 	$sid = (int) ($r['Data']['noteId'] ?? ($r['Data']['id'] ?? 0));
 	$wpdb->insert(cp_dact_t(), array('deal_id' => (int) $deal['id'], 'sm_id' => $sid ?: null, 'body' => $body, 'author' => cp_dact_who(), 'author_uid' => cp_dact_me() ?: null, 'src' => 'panel', 'created_at' => gmdate('Y-m-d H:i:s')));
 	/* @Név megemlítés: értesítés a kollégának */
@@ -139,7 +139,7 @@ function cp_dact_ajax_note_del() {
 	if (!$admin && ((int) $n['author_uid'] !== cp_dact_me() || cp_dact_me() <= 0)) { cp_el_err('Csak a saját jegyzetedet törölheted.', 403); }
 	if ($n['sm_id']) {
 		$r = cp_sm_request('DELETE', '/apis/deal/v4/modules/4/object/' . (int) $n['deal_id'] . '/notes/' . (int) $n['sm_id']);
-		if (is_wp_error($r) && strpos($r->get_error_message(), '(404)') === false) { cp_el_err('A Salesmate-ben nem sikerült törölni: ' . $r->get_error_message(), 502); }
+		if (is_wp_error($r) && strpos($r->get_error_message(), '(404)') === false) { cp_el_err('Nem sikerült törölni: ' . $r->get_error_message(), 502); }
 	}
 	$wpdb->update(cp_dact_t(), array('deleted_at' => gmdate('Y-m-d H:i:s')), array('id' => (int) $n['id']));
 	wp_send_json_success(array('notes' => cp_dact_notes((int) $n['deal_id'])));
@@ -160,7 +160,7 @@ function cp_dact_ajax_note_edit() {
 	if ($body === (string) $n['body']) { wp_send_json_success(array('notes' => cp_dact_notes((int) $n['deal_id']))); }
 	if ($n['sm_id']) {
 		$r = cp_sm_request('PUT', '/apis/deal/v4/modules/4/object/' . (int) $n['deal_id'] . '/notes/' . (int) $n['sm_id'], array('note' => '<div>' . nl2br(esc_html($body)) . '</div>', 'attachments' => array(), 'type' => 'Note'));
-		if (is_wp_error($r)) { cp_el_err('A Salesmate nem fogadta a módosítást: ' . $r->get_error_message(), 502); }
+		if (is_wp_error($r)) { cp_el_err('A rendszer nem fogadta a módosítást: ' . $r->get_error_message(), 502); }
 	}
 	$wpdb->update(cp_dact_t(), array('body' => $body), array('id' => (int) $n['id']));
 	if (function_exists('cp_audit_add')) { cp_audit_add('deal', 'note_edit', 'Jegyzet szerkesztve', 'deal:' . (int) $n['deal_id'], mb_substr($body, 0, 120)); }
@@ -208,7 +208,7 @@ function cp_dact_ajax_act_save() {
 		$r = cp_sm_request('POST', '/apis/activity/v4', $body);
 		if (!is_wp_error($r)) { $id = (int) ($r['Data']['id'] ?? 0); }
 	}
-	if (is_wp_error($r)) { cp_el_err('A Salesmate nem fogadta a tevékenységet: ' . $r->get_error_message(), 502); }
+	if (is_wp_error($r)) { cp_el_err('A rendszer nem fogadta a tevékenységet: ' . $r->get_error_message(), 502); }
 	if ($id) { cp_dact_refresh_act($id); }
 	wp_send_json_success(array('id' => $id));
 }
@@ -221,7 +221,7 @@ function cp_dact_ajax_act_done() {
 	if (!$a) { cp_el_err('Nincs ilyen tevékenység.', 404); }
 	$done = !empty($_POST['done']);
 	$r = cp_sm_request('PUT', '/apis/activity/v4/' . (int) $a['id'], array('title' => $a['title'], 'type' => $a['type'] !== '' ? $a['type'] : 'Task', 'owner' => (int) $a['owner_id'], 'isCompleted' => $done));
-	if (is_wp_error($r)) { cp_el_err('A Salesmate nem fogadta: ' . $r->get_error_message(), 502); }
+	if (is_wp_error($r)) { cp_el_err('A rendszer nem fogadta: ' . $r->get_error_message(), 502); }
 	if (!cp_dact_refresh_act((int) $a['id'])) { $wpdb->update(cp_crm_t('activities'), array('completed' => $done ? 1 : 0, 'completed_at' => $done ? gmdate('Y-m-d H:i:s') : null), array('id' => (int) $a['id'])); }
 	wp_send_json_success(array('id' => (int) $a['id'], 'done' => $done ? 1 : 0));
 }

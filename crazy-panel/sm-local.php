@@ -114,5 +114,5 @@ function cp_sml_request($method, $path, $body = null) {
 	if ($method === 'GET' && preg_match('#^/apis/module/v4/modules/4/objects/\d+/notes$#', $p)) { return cp_sml_err('Jegyzetek: a panel a saját tárából olvas.'); }
 	if ($method === 'POST' && $p === '/apis/note/v4') { return array('Status' => 'success', 'Data' => array('id' => cp_sml_note_id())); }
 	/* keresés, felhasználók: a panel a saját tábláiból dolgozik */
-	return cp_sml_err('A Salesmate már nincs használatban – ez a lekérdezés a panel saját adataiból megy (' . $method . ' ' . $p . ').');
+	return cp_sml_err('Ez a lekérdezés a panel saját adataiból megy (' . $method . ' ' . $p . ').');
 }

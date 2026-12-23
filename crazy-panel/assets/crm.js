@@ -588,7 +588,7 @@
 	function status(s) {
 		if (S.loading) { s.textContent = 'Betöltés…'; s.className = 'cpx-status'; return; }
 		if (S.err) { s.textContent = S.err; s.className = 'cpx-status err'; return; }
-		if (S.sync) { const d = new Date(S.sync * 1000); s.textContent = 'Szinkron: ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); s.title = 'Utolsó szinkron a Salesmate-tel'; s.className = 'cpx-status'; }
+		if (S.sync) { const d = new Date(S.sync * 1000); s.textContent = 'Szinkron: ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); s.title = 'Utolsó frissítés'; s.className = 'cpx-status'; }
 		else { s.textContent = ''; s.className = 'cpx-status'; }
 	}
 
@@ -619,7 +619,7 @@
 		const MOBH = window.matchMedia && window.matchMedia('(max-width:760px)').matches;
 		const MI = { list: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h12"/></svg>', board: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="4" height="12" rx="1"/><rect x="8" y="4" width="4" height="8" rx="1"/><rect x="13" y="4" width="4" height="10" rx="1"/></svg>' };
 		const seg = '<div class="crm-seg' + (MOBH ? ' crm-mseg' : '') + '">' + [['list', 'Lista'], ['board', 'Pipeline']].map(x => '<button type="button" data-mode="' + x[0] + '" class="' + (S.mode === x[0] ? 'on' : '') + '" title="' + x[1] + '" aria-label="' + x[1] + '">' + (MOBH ? MI[x[0]] : x[1]) + '</button>').join('') + '</div>';
-		const info = S.mode === 'leads' ? 'A weboldal ajánlatkérő űrlapjairól beérkező megkeresések – azonnal, a beküldés pillanatában.' : (W ? 'Minden módosítás a Salesmate-be is beíródik; a Salesmate-ben végzett változás 10 percen belül (vagy a Frissítés gombbal) itt is megjelenik.' : 'Csak olvasás – a deal-eket egyelőre a Salesmate-ben módosítsd.');
+		const info = S.mode === 'leads' ? 'A weboldal ajánlatkérő űrlapjairól beérkező megkeresések – azonnal, a beküldés pillanatában.' : (W ? 'Minden módosítás azonnal mentődik.' : 'Csak olvasás.');
 		const srch = ph => '<label class="crm-srch">' + IC.search + '<input type="search" data-f="q" placeholder="' + ph + '" value="' + esc(S.q) + '" aria-label="Keresés"></label>';
 		let f = '';
 		if (S.mode === 'leads') {
@@ -869,7 +869,7 @@
 		if (!x) return;
 		const L = S.pend.labels || {}, COLS = S.pend.cols || {};
 		const lab = k => L[k] || (COLS[k] && LBL[COLS[k]]) || k.replace(/^(Deal|Contact|Company)\./, '');
-		const sh = sheet(sheetHead(esc(x.n || x.e || 'Új megkeresés')) + '<p class="crm-warn" style="background:#FFF7E0;color:#7F5F01">A weboldalról érkezett ' + esc(agoLead(x.at)) + ' (' + esc(x.form || 'űrlap') + '). A Salesmate-ben létrejött deal pár percen belül átjön, és ez a kártya a helyére kerül.</p>' +
+		const sh = sheet(sheetHead(esc(x.n || x.e || 'Új megkeresés')) + '<p class="crm-warn" style="background:#FFF7E0;color:#7F5F01">A weboldalról érkezett ' + esc(agoLead(x.at)) + ' (' + esc(x.form || 'űrlap') + ').</p>' +
 			'<dl class="crm-dl">' + (x.e ? '<dt>E-mail</dt><dd><a href="mailto:' + esc(x.e) + '">' + esc(x.e) + '</a></dd>' : '') + (x.p ? '<dt>Telefon</dt><dd><a href="tel:' + esc(String(x.p).replace(/[^\d+]/g, '')) + '">' + esc(x.p) + '</a></dd>' : '') +
 			Object.keys(x.f).filter(k => x.f[k] !== '' && !/^Contact\.(firstName|lastName|name|email|mobile|phone)$/.test(k)).map(k => '<dt>' + esc(lab(k)) + '</dt><dd>' + esc(x.f[k]) + '</dd>').join('') + '</dl>');
 		return sh;
@@ -878,13 +878,13 @@
 		const x = S.leads || { rows: [] }, L = x.labels || {}, COLS = x.cols || {};
 		const lab = k => L[k] || (COLS[k] && LBL[COLS[k]]) || k.replace(/^(Deal|Contact|Company)\./, '');
 		const agoS = s => { const d = (Date.now() - new Date(String(s).replace(' ', 'T')).getTime()) / 60000; return d < 2 ? 'most' : d < 60 ? Math.round(d) + ' perce' : d < 1440 ? Math.round(d / 60) + ' órája' : huDT(s); };
-		if (!x.rows.length) { box.innerHTML = '<div class="cpx-empty"><b>Még nincs megkeresés</b><span>Az első beküldött ajánlatkérés pár másodpercen belül itt jelenik meg. A korábbiak a Salesmate-ből a Lista nézetben vannak.</span></div>'; return; }
+		if (!x.rows.length) { box.innerHTML = '<div class="cpx-empty"><b>Még nincs megkeresés</b><span>Az első beküldött ajánlatkérés pár másodpercen belül itt jelenik meg. A korábbiak a Lista nézetben vannak.</span></div>'; return; }
 		box.innerHTML = '<div class="crm-leads">' + x.rows.map(r => {
 			const f = Object.keys(r.f).filter(k => r.f[k] !== '' && !/^(Contact\.(firstName|lastName|name|email|mobile|phone))$/.test(k));
 			return '<article class="crm-lead' + (r.st === 'new' ? ' new' : '') + '" data-lead="' + r.id + '"><div class="crm-lh"><div><b>' + esc(r.n || r.e || 'Névtelen') + '</b>' + (r.st === 'new' ? ' <span class="crm-lnew">új</span>' : '') +
 				'<small>' + esc([r.e, r.p].filter(Boolean).join(' · ')) + '</small></div><div class="crm-lt"><small>' + esc(agoS(r.at)) + '</small><small class="cpx-muted">' + esc(r.form || 'űrlap') + '</small></div></div>' +
 				(f.length ? '<dl class="crm-dl crm-ldl">' + f.map(k => '<dt>' + esc(lab(k)) + '</dt><dd>' + esc(r.f[k]) + '</dd>').join('') + '</dl>' : '') +
-				'<div class="crm-la">' + (r.deal ? '<button type="button" class="cpx-btn ghost" data-ldeal="' + r.deal.id + '">Deal: ' + esc(r.deal.t) + ' <small>(' + esc(r.deal.stage) + ')</small></button>' : '<span class="cpx-muted crm-lwait">A Salesmate-deal még nem jött át – a szinkron pár percen belül hozza, utána itt összekapcsolódik.</span>') +
+				'<div class="crm-la">' + (r.deal ? '<button type="button" class="cpx-btn ghost" data-ldeal="' + r.deal.id + '">Deal: ' + esc(r.deal.t) + ' <small>(' + esc(r.deal.stage) + ')</small></button>' : '<span class="cpx-muted crm-lwait">A deal létrehozása folyamatban – pár percen belül összekapcsolódik.</span>') +
 				'<span class="crm-bgap"></span>' + (r.st === 'new' ? '<button type="button" class="cpx-btn ghost" data-lst="seen">Láttam</button>' : '') +
 				(r.st === 'spam' ? '<button type="button" class="cpx-btn ghost" data-lst="seen">Nem spam</button>' : '<button type="button" class="cpx-btn ghost bad" data-lst="spam">Spam</button>') + '</div></article>';
 		}).join('') + '</div>';
@@ -1069,7 +1069,7 @@
 				const nr = tmp.firstElementChild; tr.replaceWith(nr);
 				bindEdit(nr); bindOpenRow(nr); bindSelRow(nr);
 				nr.querySelector('td[data-k="' + CSS.escape(k) + '"]').classList.add('crm-flash');
-				toast(res.warn ? 'Elmentve, de: ' + res.warn : 'Elmentve – a Salesmate-be is.', !!res.warn);
+				toast(res.warn ? 'Elmentve, de: ' + res.warn : 'Elmentve.', !!res.warn);
 			} catch (e) { b.disabled = false; b.textContent = 'Mentés'; toast(e.message, true); }
 		});
 	}
@@ -1197,12 +1197,12 @@
 			});
 		}
 		if (act === 'del') {
-			return window.CPXAsk({ title: rows.length + ' deal törlése', text: 'A deal-ek a Salesmate-ből is törlődnek, velük az ügyfélportáljuk (fájlokkal) és a naptárbejegyzésük; a levélszálaik a Kukába kerülnek.\n30 napig visszaállíthatók a Lomtárból (a Salesmate-ben új dealként).', type: 'TÖRLÉS', ok: 'Törlés', danger: true })
+			return window.CPXAsk({ title: rows.length + ' deal törlése', text: 'A deal-ek törlődnek, velük az ügyfélportáljuk (fájlokkal) és a naptárbejegyzésük; a levélszálaik a Kukába kerülnek.\n30 napig visszaállíthatók a Lomtárból.', type: 'TÖRLÉS', ok: 'Törlés', danger: true })
 				.then(ok => ok ? runBulk(rows, 'törlés', r => post('cp_crm_delete', { id: r.id, ok: 'TÖRLÉS' })) : undefined);
 		}
 	}
 	function confirmRun(rows, what, fn) {
-		return window.CPXConfirm(rows.length + ' deal: ' + what + '?\n\nA Salesmate-ben is átírom, és a Salesmate automatizmusai mindegyiknél lefutnak (pl. e-mail az ügyfélnek).', { title: 'Tömeges művelet', ok: 'Mehet' }).then(ok => ok ? runBulk(rows, what, fn) : undefined);
+		return window.CPXConfirm(rows.length + ' deal: ' + what + '?', { title: 'Tömeges művelet', ok: 'Mehet' }).then(ok => ok ? runBulk(rows, what, fn) : undefined);
 	}
 	/* kis párbeszédablak a műveletsáv alatt; ok(v, f) a kiválasztott értékkel */
 	function dialog(title, body, ok, init) {
@@ -1218,8 +1218,8 @@
 			const v = (dl.querySelector('[data-v]') || {}).value, f = (dl.querySelector('[data-f]') || {}).value;
 			if (v == null || String(v).trim() === '') { toast('Adj meg egy értéket.', true); return; }
 			const fa = (R.bulk || {})[f];
-			if (f && !(await window.CPXConfirm(SEL.size + ' deal: ' + (fa ? '„' + fa[0] + '” mező' : 'módosítás') + ' → „' + (fa && fa[1] === 'user' ? uname(v) : v) + '”?\n\nA Salesmate-be is beírom (a Salesmate automatizmusai lefuthatnak).', { title: 'Tömeges módosítás', ok: 'Mehet' }))) return;
-			if (!f && !(await window.CPXConfirm(SEL.size + ' deal áthelyezése: „' + v + '”?\n\nA Salesmate-ben is átírom, és a Salesmate automatizmusai mindegyiknél lefutnak (pl. e-mail az ügyfélnek).', { title: 'Tömeges áthelyezés', ok: 'Mehet' }))) return;
+			if (f && !(await window.CPXConfirm(SEL.size + ' deal: ' + (fa ? '„' + fa[0] + '” mező' : 'módosítás') + ' → „' + (fa && fa[1] === 'user' ? uname(v) : v) + '”?', { title: 'Tömeges módosítás', ok: 'Mehet' }))) return;
+			if (!f && !(await window.CPXConfirm(SEL.size + ' deal áthelyezése: „' + v + '”?', { title: 'Tömeges áthelyezés', ok: 'Mehet' }))) return;
 			dl.remove(); ok(String(v).trim(), f);
 		};
 	}
@@ -1283,7 +1283,7 @@
 			h += '<section class="crm-col" data-stage="' + esc(s) + '"><header><div class="crm-chh"><span class="crm-chip">' + esc(s) + '</span><span class="crm-chb">' + (R.edit ? '<button type="button" class="crm-add" data-add="' + esc(s) + '" title="Új deal ebbe a szakaszba" aria-label="Új deal: ' + esc(s) + '">+</button>' : '') + '<button type="button" class="crm-add crm-fold" data-fold="' + esc(s) + '" title="Oszlop összecsukása" aria-label="Összecsukás: ' + esc(s) + '">‹</button></span></div>' +
 				'<small><span># ' + l.length + '</span>' + (v ? '<span>' + esc(money(v)) + '</span>' : '') + veH + '</small>' +
 				'<div class="crm-mh"><b>' + esc(s) + '</b><small>' + (v || !ve ? esc(money(v)) : '') + (ve ? (v ? ' + ' : '') + veH : '') + ' • ' + l.length + ' deal</small>' + prog(names.indexOf(s)) + '</div></header><div class="crm-cards">' +
-				pend.map(x => { const ev = x.f['Deal.dateCustomField1'] || '', sv = x.f['Deal.multiSelectCustomField3'] || ''; return '<article class="crm-card crm-pend" data-lead="' + x.id + '" tabindex="0"><div class="crm-ct"><span class="crm-lnew">új</span> ' + esc(x.n || x.e || 'Névtelen') + '</div><div class="crm-cl">' + (ev ? '<span>' + esc(shortD(ev)) + '</span><i>•</i>' : '') + '<span class="cpx-muted">' + esc(sv || x.form || 'weboldal') + '</span></div><div class="crm-pw">⏳ Salesmate-szinkronra vár · ' + esc(agoLead(x.at)) + '<button type="button" class="crm-px" data-pdel="' + x.id + '" title="Elvetés (spam / teszt)">×</button></div></article>'; }).join('');
+				pend.map(x => { const ev = x.f['Deal.dateCustomField1'] || '', sv = x.f['Deal.multiSelectCustomField3'] || ''; return '<article class="crm-card crm-pend" data-lead="' + x.id + '" tabindex="0"><div class="crm-ct"><span class="crm-lnew">új</span> ' + esc(x.n || x.e || 'Névtelen') + '</div><div class="crm-cl">' + (ev ? '<span>' + esc(shortD(ev)) + '</span><i>•</i>' : '') + '<span class="cpx-muted">' + esc(sv || x.form || 'weboldal') + '</span></div><div class="crm-pw">⏳ Feldolgozás alatt · ' + esc(agoLead(x.at)) + '<button type="button" class="crm-px" data-pdel="' + x.id + '" title="Elvetés (spam / teszt)">×</button></div></article>'; }).join('');
 			l.forEach(r => {
 				const soon = r.ev && (evEnd(r) || r.ev) >= t && r.ev <= addDays(t, 14), past = r.ev && (evEnd(r) || r.ev) < t; /* v2.9.71: többnapos: az utolsó napig */
 				/* v2.9.122: rohadás – halványsárgától narancson át pirosig, aszerint, hogy a szakasz idejéhez képest mennyit késik */
@@ -1329,7 +1329,7 @@
 		});
 		box.querySelectorAll('[data-pdel]').forEach(b => b.addEventListener('click', async e => {
 			e.stopPropagation();
-			if (!(await window.CPXConfirm('Elveted ezt a megkeresést a pipeline-ról (spam vagy teszt)? A Salesmate-et nem érinti.'))) return;
+			if (!(await window.CPXConfirm('Elveted ezt a megkeresést a pipeline-ról (spam vagy teszt)?'))) return;
 			try { await post('cp_lead_set', { id: b.dataset.pdel, st: 'spam' }); S.pend.rows = S.pend.rows.filter(x => x.id !== Number(b.dataset.pdel)); redrawBoard(); } catch (er) { alert(er.message); }
 		}));
 		const bd = box.querySelector('.crm-board');
@@ -1367,14 +1367,14 @@
 		const open = card.querySelector('.crm-qn'); if (open) { open.remove(); return; }
 		document.querySelectorAll('.crm-qn').forEach(x => x.remove());
 		const f = document.createElement('div'); f.className = 'crm-qn';
-		f.innerHTML = '<textarea rows="3" placeholder="Jegyzet a dealhez… (Ctrl+Enter: mentés, Esc: mégse)"></textarea><div class="crm-qnf"><small>A Salesmate-be is beíródik.</small><button type="button" class="cpx-btn ghost" data-qx>Mégse</button><button type="button" class="cpx-btn" data-qs>Mentés</button></div>';
+		f.innerHTML = '<textarea rows="3" placeholder="Jegyzet a dealhez… (Ctrl+Enter: mentés, Esc: mégse)"></textarea><div class="crm-qnf"><small></small><button type="button" class="cpx-btn ghost" data-qx>Mégse</button><button type="button" class="cpx-btn" data-qs>Mentés</button></div>';
 		card.appendChild(f); card.setAttribute('draggable', 'false');
 		const ta = f.querySelector('textarea'), close = () => { f.remove(); if (W) card.setAttribute('draggable', 'true'); };
 		f.addEventListener('click', e => e.stopPropagation()); f.addEventListener('mousedown', e => e.stopPropagation());
 		const save = async () => {
 			const v = ta.value.trim(); if (!v) { ta.focus(); return; }
 			const b = f.querySelector('[data-qs]'); b.disabled = true; b.textContent = 'Mentés…';
-			try { await post('cp_crm_note_add', { deal: id, body: v }); close(); toast('Jegyzet mentve – a Salesmate-be is.'); } catch (er) { b.disabled = false; b.textContent = 'Mentés'; toast(er.message, true); }
+			try { await post('cp_crm_note_add', { deal: id, body: v }); close(); toast('Jegyzet mentve.'); } catch (er) { b.disabled = false; b.textContent = 'Mentés'; toast(er.message, true); }
 		};
 		f.querySelector('[data-qs]').addEventListener('click', save);
 		f.querySelector('[data-qx]').addEventListener('click', close);
@@ -1484,7 +1484,7 @@
 			const back = p.to ? { to: old ? old.stage : '' } : { st: old ? old.status : 'Open' };
 			if (!back.to && !back.st) return;
 			try { await put; } catch (e) { toast('Visszavonva – nem változott semmi.'); return; }
-			try { const x = await (S._mvq = S._mvq.catch(() => {}).then(() => post('cp_crm_move', Object.assign({ id: id }, back)))); if (x.row && S.board) { const i2 = S.board.rows.findIndex(y => y.id === id); if (i2 >= 0) S.board.rows[i2] = x.row; } toast('Visszavonva – a Salesmate-ben is visszaírva.'); }
+			try { const x = await (S._mvq = S._mvq.catch(() => {}).then(() => post('cp_crm_move', Object.assign({ id: id }, back)))); if (x.row && S.board) { const i2 = S.board.rows.findIndex(y => y.id === id); if (i2 >= 0) S.board.rows[i2] = x.row; } toast('Visszavonva.'); }
 			catch (e) { toast('A visszavonás nem sikerült: ' + e.message, true); }
 			tidy();
 		});
@@ -1678,7 +1678,7 @@
 	const AI = { mail: AIs('<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="M4 7l8 6 8-6"/>'), ok: AIs('<path d="M5 12.5l4.5 4.5L19 7.5"/>'), no: AIs('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'), undo: AIs('<path d="M9 8H4V3"/><path d="M4.5 8A8 8 0 1 1 4 12"/>'), edit: AIs('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>'), todo: AIs('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>'), sure: AIs('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/><path d="M9 15l2 2 4-4"/>'), ext: AIs('<path d="M14 4h6v6"/><path d="M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>') };
 	const ab = (cls, attr, ico, txt) => '<button type="button" class="d3-ab' + (cls ? ' ' + cls : '') + '" ' + attr + '>' + ico + '<span>' + txt + '</span></button>';
 	const head360 = (t, back, did, pp) => '<div class="cpx-sheet-h d3-h">' + (back ? '<button type="button" class="d3-back" data-back>← ' + esc(back.label) + '</button>' : '<button type="button" class="d3-back" data-close>← Vissza</button>') + '<h3>' + t + '</h3>' +
-		(did ? '<span class="d3-no" title="A deal egyedi sorszáma (a Salesmate-ben is ez)">#' + Number(did) + '</span><button type="button" class="cpx-btn ghost d3-link" data-dlink="' + Number(did) + '" title="A deal saját linkje – elküldhető, könyvjelzőzhető">🔗 <span>Link</span></button>' : '') +
+		(did ? '<span class="d3-no" title="A deal egyedi sorszáma">#' + Number(did) + '</span><button type="button" class="cpx-btn ghost d3-link" data-dlink="' + Number(did) + '" title="A deal saját linkje – elküldhető, könyvjelzőzhető">🔗 <span>Link</span></button>' : '') +
 		(pp ? '<button type="button" class="cpx-btn ghost d3-link" data-pplink="' + esc(pp) + '" title="A ' + (pp.indexOf('co:') === 0 ? 'cég' : 'kontakt') + ' saját linkje – elküldhető, könyvjelzőzhető">🔗 <span>Link</span></button>' : '') +
 		'<button class="cpx-x" type="button" data-close aria-label="Bezárás">×</button></div>';
 	/* v2.9.104: kontakt / cég saját címe: #kapcsolatok:ct:<id>, #kapcsolatok:co:<id> */
@@ -1872,7 +1872,7 @@
 		const d = x.deal, m = x.mail || { msgs: [], notes: [] }, it = [];
 		/* v2.9.68: levelenkénti elemek helyett szálanként egy csoport, a szál legutóbbi levelének idejénél (új levéllel a szál felülre kerül); v2.9.69: hibrid csoport */
 		(m.off ? [] : m.threads || []).forEach(t => { t._notes = (m.notes || []).filter(n => n.th === t.id); const ln = t._notes.reduce((a, n) => (n.at > a ? n.at : a), ''); it.push({ k: 'mail', at: ln > (t.la || t.at || '') ? ln : (t.la || t.at), h: threadGroup(t, true) }); });
-		(x.dnotes || []).forEach(n => it.push({ k: 'note', at: n.at, h: '<div class="d3-ti note dnote"><i>' + I.note + '</i><div><div class="d3-tt"><b>Jegyzet a dealen</b> – ' + esc(n.author || '') + (n.src === 'sm' || n.src === 'smi' ? ' <span class="d3-q" title="' + (n.src === 'smi' ? 'A Salesmate egyik levélszálán írták' : 'A Salesmate-ben írták') + '">Salesmate</span>' : '') + '<small>' + esc(huDT(n.at)) + '</small>' + (W && (n.mine || (C.au && C.au.on)) ? '<button type="button" class="d3-x d3-ned" data-nedit="' + n.id + '" title="Jegyzet szerkesztése (a Salesmate-ben is)">✎</button><button type="button" class="d3-x" data-ndel="' + n.id + '" title="Jegyzet törlése (a Salesmate-ből is)">×</button>' : '') + '</div><div class="d3-tx" data-nbody="' + n.id + '">' + nl(n.body) + '</div></div></div>' }));
+		(x.dnotes || []).forEach(n => it.push({ k: 'note', at: n.at, h: '<div class="d3-ti note dnote"><i>' + I.note + '</i><div><div class="d3-tt"><b>Jegyzet a dealen</b> – ' + esc(n.author || '') + (n.src === 'sm' || n.src === 'smi' ? ' <span class="d3-q" title="' + (n.src === 'smi' ? 'Egy régi levélszálon írták' : 'A régi rendszerben írták') + '">Salesmate</span>' : '') + '<small>' + esc(huDT(n.at)) + '</small>' + (W && (n.mine || (C.au && C.au.on)) ? '<button type="button" class="d3-x d3-ned" data-nedit="' + n.id + '" title="Jegyzet szerkesztése">✎</button><button type="button" class="d3-x" data-ndel="' + n.id + '" title="Jegyzet törlése">×</button>' : '') + '</div><div class="d3-tx" data-nbody="' + n.id + '">' + nl(n.body) + '</div></div></div>' }));
 		/* v2.9.184: a levélszálra írt jegyzet jelölve (melyik szálé), kattintásra nem nyit meg semmit; a szálat a „Levélszál ›” link nyitja */
 		const thS = {}; (m.threads || []).forEach(t => { thS[t.id] = t.subj || ''; });
 		(m.notes || []).forEach(n => it.push({ k: 'note', tn: 1, at: n.at, h: '<div class="d3-ti note thnote"><i>' + I.note + '</i><div><div class="d3-tt"><b>Jegyzet a levélszálon</b> – ' + esc(n.by) + '<small>' + esc(huDT(n.at)) + '</small>' + tnEd(n) + '</div><div class="d3-tx" data-tnbody="' + n.id + '">' + nl(n.b) + '</div><div class="d3-tnth">✉ <span>' + esc(thS[n.th] || 'levélszál') + '</span> <button type="button" class="d3-thl" data-th="' + n.th + '" data-ths="' + esc(thS[n.th] || '') + '">Levélszál ›</button></div></div></div>' }));
@@ -1903,7 +1903,7 @@
 		const list = all.filter(i => (D3.tab === 'all' && !i.tn) || TL_GRP[i.k] === D3.tab);
 		let h = '<div class="d3-tabs" role="group" aria-label="Idővonal szűrése"><button type="button" class="d3-evb" data-goev title="Ugrás a rendezvény adataihoz (összefoglaló, kontakt, helyszín, gépek)">📍 Rendezvény adatai</button>' + TL_TABS.map(t => '<button type="button" data-t3="' + t[0] + '" aria-pressed="' + (D3.tab === t[0]) + '" class="' + (D3.tab === t[0] ? 'on' : '') + '">' + t[1] + ' <small>' + cnt(t[0]) + '</small></button>').join('') + '<button type="button" class="d3-monb" data-mon aria-pressed="' + D3.mon + '" title="Hónap szerinti bontás be/ki">📅 Hónapok</button></div>'; /* v2.9.209: a hónap-fejlécek kikapcsolhatók */
 		if ((up.length || cardsOpen.length) && (D3.tab === 'all' || D3.tab === 'hist')) {
-			h += '<h5 class="d3-mh">Közelgő (' + (up.length + cardsOpen.length) + ')</h5>' + up.map(a => { const late = a.due_at && a.due_at < today(); const mine = W && Number(a.related_id) === x.deal.id; return '<div class="d3-ti act up' + (late ? ' late' : '') + '"><i>' + I.act + '</i><div><div class="d3-tt"><b>' + esc(a.title || a.type) + '</b>' + (a.owner ? ' – ' + esc(a.owner) : '') + '<small>' + esc(huDT(a.due_at)) + (late ? ' · lejárt' : '') + '</small>' + (mine ? '<button type="button" class="d3-ab ok" data-adone="' + a.id + '" title="Késznek jelölés (a Salesmate-ben is)">✓ Kész</button><button type="button" class="d3-ab" data-aedit="' + a.id + '" title="Szerkesztés">✎</button>' : '') + '</div><div class="d3-ts">' + esc(a.type || '') + '</div>' + (a.description ? '<div class="d3-tx">' + nl(a.description) + '</div>' : '') + '</div></div>'; }).join('') +
+			h += '<h5 class="d3-mh">Közelgő (' + (up.length + cardsOpen.length) + ')</h5>' + up.map(a => { const late = a.due_at && a.due_at < today(); const mine = W && Number(a.related_id) === x.deal.id; return '<div class="d3-ti act up' + (late ? ' late' : '') + '"><i>' + I.act + '</i><div><div class="d3-tt"><b>' + esc(a.title || a.type) + '</b>' + (a.owner ? ' – ' + esc(a.owner) : '') + '<small>' + esc(huDT(a.due_at)) + (late ? ' · lejárt' : '') + '</small>' + (mine ? '<button type="button" class="d3-ab ok" data-adone="' + a.id + '" title="Késznek jelölés">✓ Kész</button><button type="button" class="d3-ab" data-aedit="' + a.id + '" title="Szerkesztés">✎</button>' : '') + '</div><div class="d3-ts">' + esc(a.type || '') + '</div>' + (a.description ? '<div class="d3-tx">' + nl(a.description) + '</div>' : '') + '</div></div>'; }).join('') +
 				cardsOpen.map(c => '<div class="d3-ti card up" data-card="' + c.id + '" role="button" tabindex="0"><i>' + I.card + '</i><div><div class="d3-tt"><b>' + esc(c.title) + '</b>' + (c.as.length ? ' – ' + esc(c.as.join(', ')) : '') + '<small>határidő: ' + esc(huD(c.due)) + '</small></div><div class="d3-ts">' + esc(c.list) + '</div></div></div>').join('');
 		}
 		let mon = '';
@@ -1921,10 +1921,10 @@
 		}));
 		const re = () => D3.ctx && openDeal(D3.ctx.id, D3.ctx.back);
 		const run = async (btn, action, p, msg) => { btn.disabled = true; try { await post(action, p); toast(msg); re(); } catch (e) { btn.disabled = false; toast(e.message, true); } };
-		box.querySelectorAll('[data-adone]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); run(b, 'cp_crm_act_done', { id: b.dataset.adone, done: 1 }, 'Kész – a Salesmate-ben is.'); }));
-		box.querySelectorAll('[data-aundo]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); run(b, 'cp_crm_act_done', { id: b.dataset.aundo, done: '' }, 'Visszanyitva – a Salesmate-ben is.'); }));
+		box.querySelectorAll('[data-adone]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); run(b, 'cp_crm_act_done', { id: b.dataset.adone, done: 1 }, 'Kész.'); }));
+		box.querySelectorAll('[data-aundo]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); run(b, 'cp_crm_act_done', { id: b.dataset.aundo, done: '' }, 'Visszanyitva.'); }));
 		box.querySelectorAll('[data-aedit]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const a = (x.acts || []).find(z => String(z.id) === b.dataset.aedit); const c = document.querySelector('.crm-360 [data-comp]'); if (a && c) compose(c, x, 'act', a); }));
-		box.querySelectorAll('[data-ndel]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); window.CPXConfirm('A Salesmate-ből is törlődik.', { title: 'Törlöd a jegyzetet?', ok: 'Törlés', danger: true }).then(ok => { if (ok) run(b, 'cp_crm_note_del', { id: b.dataset.ndel }, 'Jegyzet törölve.'); }); }));
+		box.querySelectorAll('[data-ndel]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); window.CPXConfirm('Törlődik.', { title: 'Törlöd a jegyzetet?', ok: 'Törlés', danger: true }).then(ok => { if (ok) run(b, 'cp_crm_note_del', { id: b.dataset.ndel }, 'Jegyzet törölve.'); }); }));
 		/* v2.9.170: jegyzet szerkesztése helyben (a Salesmate-ben is módosul) */
 		box.querySelectorAll('[data-nedit]').forEach(b => b.addEventListener('click', e => {
 			e.stopPropagation();
@@ -1932,7 +1932,7 @@
 			tx.innerHTML = '<textarea class="d3-nta" rows="3"></textarea><div class="d3-nbar"><button type="button" class="cpx-btn sm" data-nok>Mentés</button><button type="button" class="cpx-btn ghost sm" data-nx>Mégse</button></div>';
 			const ta = tx.querySelector('textarea'); ta.value = n.body || ''; ta.style.height = Math.min(400, ta.scrollHeight + 4) + 'px'; ta.focus();
 			['click', 'keydown'].forEach(ev => tx.addEventListener(ev, z => z.stopPropagation()));
-			const save = async () => { const ok = tx.querySelector('[data-nok]'); ok.disabled = true; try { await post('cp_crm_note_edit', { id: id, body: ta.value }); toast('Jegyzet mentve – a Salesmate-ben is.'); re(); } catch (er) { ok.disabled = false; toast(er.message, true); } };
+			const save = async () => { const ok = tx.querySelector('[data-nok]'); ok.disabled = true; try { await post('cp_crm_note_edit', { id: id, body: ta.value }); toast('Jegyzet mentve.'); re(); } catch (er) { ok.disabled = false; toast(er.message, true); } };
 			tx.querySelector('[data-nok]').addEventListener('click', save);
 			tx.querySelector('[data-nx]').addEventListener('click', () => { tx.innerHTML = nl(n.body); });
 			ta.addEventListener('keydown', z => { if (z.key === 'Enter' && (z.ctrlKey || z.metaKey)) { z.preventDefault(); save(); } if (z.key === 'Escape') { z.preventDefault(); tx.innerHTML = nl(n.body); } });
@@ -1967,7 +1967,7 @@
 		const call = async (action, p) => post(action, Object.assign({ id: id }, p || {}));
 		const ps = sh.querySelector('[data-psend]');
 		if (ps) ps.addEventListener('click', async () => {
-			if (!(await window.CPXConfirm('Kiküldöd az ügyfélportált?\n\nAz ügyfél meghívó levelet kap a belépőlinkkel' + ((C.portal || {}).sentStage ? ', és a deal a Salesmate-ben az „' + C.portal.sentStage + '” szakaszba kerül.' : '.')))) return;
+			if (!(await window.CPXConfirm('Kiküldöd az ügyfélportált?\n\nAz ügyfél meghívó levelet kap a belépőlinkkel' + ((C.portal || {}).sentStage ? ', és a deal az „' + C.portal.sentStage + '” szakaszba kerül.' : '.')))) return;
 			ps.disabled = true;
 			try { const r = await call('cp_portal_p_send', { type: sh.querySelector('[data-ptype]').value }); toast(r.msg || 'Kiküldve.'); reopen(); } catch (e) { ps.disabled = false; toast(e.message, true); }
 		});
@@ -1986,7 +1986,7 @@
 			b.disabled = true;
 			/* v2.9.78: többnapos rendezvény napi eltérése: a nap felülírásába (csak a panelben) */
 			if (f.f === 'mday') { try { await post('cp_crm_day_set', { id: id, day: f.day, fld: f.fld, v: String(f.v) }); toast(f.l + ' átvéve a nap adatai közé (csak a panelben).'); reopen(); } catch (e) { b.disabled = false; toast(e.message, true); } return; }
-			try { const r = await post('cp_crm_save', { id: id, f: JSON.stringify({ [f.f]: String(f.v) }), c: '{}' }); toast(r.warn ? 'Átvéve, de: ' + r.warn : f.l + ' átvéve a dealbe – a Salesmate-ben is.', !!r.warn); reopen(); }
+			try { const r = await post('cp_crm_save', { id: id, f: JSON.stringify({ [f.f]: String(f.v) }), c: '{}' }); toast(r.warn ? 'Átvéve, de: ' + r.warn : f.l + ' átvéve a dealbe.', !!r.warn); reopen(); }
 			catch (e) { b.disabled = false; toast(e.message, true); }
 		}));
 		const pm = sh.querySelector('[data-pmail]');
@@ -1999,14 +1999,14 @@
 		const due = a && a.due_at ? a.due_at.slice(0, 10) : '', tm = a && a.due_at && a.due_at.slice(11, 16) !== '01:00' && a.due_at.slice(11, 16) !== '00:00' ? a.due_at.slice(11, 16) : '';
 		const owners = Object.keys(USERS).filter(i => USERS[i].a || String(i) === String(a ? a.owner_id : me)).map(i => [i, USERS[i].n]);
 		box.innerHTML = '<div class="d3-ctabs"><button type="button" data-cm="note" class="' + (mode === 'note' ? 'on' : '') + '">📝 Jegyzet</button><button type="button" data-cm="act" class="' + (mode === 'act' ? 'on' : '') + '">📅 ' + (a ? 'Tevékenység szerkesztése' : 'Tevékenység') + '</button></div>' +
-			(mode === 'note' ? '<textarea data-nb rows="2" placeholder="Jegyzet a dealhez – @Név: megemlítés. (Ctrl+Enter: mentés)"></textarea><div class="d3-cbar"><small>A Salesmate-be is beíródik.</small><button type="button" class="cpx-btn" data-save>Jegyzet mentése</button></div>' :
+			(mode === 'note' ? '<textarea data-nb rows="2" placeholder="Jegyzet a dealhez – @Név: megemlítés. (Ctrl+Enter: mentés)"></textarea><div class="d3-cbar"><small></small><button type="button" class="cpx-btn" data-save>Jegyzet mentése</button></div>' :
 			'<div class="d3-af"><input data-at type="text" placeholder="Mi a teendő? (pl. Visszahívni az árajánlat miatt)" value="' + esc(a ? a.title : '') + '">' +
 				'<label>Típus <select data-ty>' + types.concat(a && a.type && !types.includes(a.type) ? [a.type] : []).map(t => '<option' + ((a ? a.type : types[0]) === t ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select></label>' +
 				'<label>Határidő <input data-ad type="date" value="' + esc(due || today()) + '"></label><label>Időpont <input data-am type="time" value="' + esc(tm) + '"></label>' +
 				'<label>Hossz <select data-du>' + [[15, '15 perc'], [30, '30 perc'], [60, '1 óra'], [120, '2 óra'], [240, '4 óra'], [480, 'egész nap']].map(o => '<option value="' + o[0] + '"' + (Number(a ? a.duration || 30 : 30) === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select></label>' +
 				'<label>Felelős <select data-ow>' + opts(owners, String(a ? a.owner_id : me)) + '</select></label>' +
 				'<textarea data-ds rows="2" placeholder="Leírás (nem kötelező)">' + esc(a ? a.description || '' : '') + '</textarea></div>' +
-				'<div class="d3-cbar"><small>A Salesmate-be is beíródik' + (a ? '' : ', a naptárszinkron ugyanúgy látja') + '. Időpont nélkül egész napos.</small>' + (a ? '<button type="button" class="cpx-btn ghost" data-cancel>Mégse</button>' : '') + '<button type="button" class="cpx-btn" data-save>' + (a ? 'Mentés' : 'Tevékenység felvétele') + '</button></div>');
+				'<div class="d3-cbar"><small>' + (a ? '' : ', a naptárszinkron ugyanúgy látja') + '. Időpont nélkül egész napos.</small>' + (a ? '<button type="button" class="cpx-btn ghost" data-cancel>Mégse</button>' : '') + '<button type="button" class="cpx-btn" data-save>' + (a ? 'Mentés' : 'Tevékenység felvétele') + '</button></div>');
 		box.querySelectorAll('[data-cm]').forEach(b => b.addEventListener('click', () => compose(box, x, b.dataset.cm)));
 		const cancel = box.querySelector('[data-cancel]');
 		if (cancel) cancel.addEventListener('click', () => compose(box, x, 'act'));
@@ -2025,7 +2025,7 @@
 				p = { deal: d.id, id: a ? a.id : '', title: t, type: box.querySelector('[data-ty]').value, due: box.querySelector('[data-ad]').value, time: box.querySelector('[data-am]').value, dur: box.querySelector('[data-du]').value, owner: box.querySelector('[data-ow]').value, descr: box.querySelector('[data-ds]').value };
 			}
 			btn.disabled = true; btn.textContent = 'Mentés…';
-			try { await post(action, p); done(mode === 'note' ? 'Jegyzet mentve – a Salesmate-ben is.' : (a ? 'Tevékenység módosítva – a Salesmate-ben is.' : 'Tevékenység felvéve – a Salesmate-ben is.')); }
+			try { await post(action, p); done(mode === 'note' ? 'Jegyzet mentve.' : (a ? 'Tevékenység módosítva.' : 'Tevékenység felvéve.')); }
 			catch (e) { btn.disabled = false; btn.textContent = mode === 'note' ? 'Jegyzet mentése' : (a ? 'Mentés' : 'Tevékenység felvétele'); toast(e.message, true); }
 		};
 		btn.addEventListener('click', save);
@@ -2068,7 +2068,7 @@
 		const rows = r.rows || [];
 		const form = (n, w) => {
 			box.innerHTML = '<div class="d3-cosf"><label>Cégnév<input type="text" data-cn maxlength="190" value="' + esc(n || '') + '"></label><label>Weboldal<input type="text" data-cw maxlength="255" value="' + esc(w || '') + '"></label>' +
-				'<div class="d3-cosb"><button type="button" class="cpx-btn" data-cok>Létrehozás és hozzárendelés</button><button type="button" class="cpx-btn ghost" data-cno>Mégse</button></div><small>Új cég jön létre a Salesmate-ben (ha már van ilyen nevű, azt kapja meg), és a kontakthoz és a deal-hez is hozzárendelem.</small></div>';
+				'<div class="d3-cosb"><button type="button" class="cpx-btn" data-cok>Létrehozás és hozzárendelés</button><button type="button" class="cpx-btn ghost" data-cno>Mégse</button></div><small>Új cég jön létre (ha már van ilyen nevű, azt kapja meg), és a kontakthoz és a deal-hez is hozzárendelem.</small></div>';
 			const i = box.querySelector('[data-cn]'); i.focus(); i.setSelectionRange(i.value.length, i.value.length);
 			box.querySelector('[data-cno]').addEventListener('click', draw);
 			box.querySelector('[data-cok]').addEventListener('click', () => apply({ name: i.value.trim(), website: box.querySelector('[data-cw]').value.trim() }, box.querySelector('[data-cok]')));
@@ -2108,7 +2108,7 @@
 		/* v2.9.11: kézi összeg is megadható (pl. egyedi megállapodás, vidéki helyszín, ahol a számítás nem pontos) */
 		const save = async (v, btn) => {
 			if (btn) { btn.disabled = true; btn.textContent = 'Mentés…'; }
-			try { await post('cp_crm_save', { id: d.id, f: JSON.stringify({ km_fee: String(v) }), c: '{}' }); toast('A kiszállási díj (' + (v ? money(v) : '0 Ft') + ') beírva a dealbe – a Salesmate-ben is.'); reload(); }
+			try { await post('cp_crm_save', { id: d.id, f: JSON.stringify({ km_fee: String(v) }), c: '{}' }); toast('A kiszállási díj (' + (v ? money(v) : '0 Ft') + ') beírva a dealbe.'); reload(); }
 			catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Újra'; } toast(e.message, true); }
 		};
 		const man = () => W ? '<form class="d3-trvm" data-trvm novalidate><label>Kézi összeg<input type="number" min="0" step="1" inputmode="numeric" value="' + (cur ? cur : '') + '" placeholder="pl. 15000"> Ft</label><button type="submit" class="cpx-btn sm ghost">Mentés</button></form>' : '';
@@ -2160,7 +2160,7 @@
 		const ovr = x => MD_F.filter(f => String(x[f[0]] || '') !== '');
 		const sumLine = x => MD_F.map(f => { const v = String(x[f[0]] || ''), b = base[f[0]]; const t = v !== '' ? v : b; if (!t) return ''; const show = f[0] === 'hours' ? t + ' óra' : f[0] === 'guests' ? t + ' fő' : t; return '<span class="' + (v !== '' ? 'ov' : 'inh') + '"' + (v !== '' ? ' title="Erre a napra megadva"' : ' title="A deal értéke"') + '>' + esc(show) + '</span>'; }).filter(Boolean).join('<i>·</i>');
 		const rowHead = (x, i, n) => { const ov = ovr(x).length; return '<b>' + esc(shortDay(x.day)) + '</b><small>' + (i + 1) + '/' + n + '. nap' + (i === 0 ? ' · a deal dátuma' : '') + (ov ? ' · ' + ov + ' saját adat' : '') + '</small><span class="d3-days-s">' + sumLine(x) + '</span>'; };
-		const foot = () => (dirty() ? '<div class="d3-dayb d3-daysave"><button type="button" class="cpx-btn sm" data-dsave' + (busy ? ' disabled' : '') + '>' + (busy ? 'Mentés…' : 'Napok mentése') + '</button><button type="button" class="cpx-btn sm ghost" data-drev' + (busy ? ' disabled' : '') + '>Elvetés</button><small>Csak a panelben – a Salesmate-be nem kerül.</small></div>' : '') + (msg ? '<p class="d3-daymsg err" role="alert">' + esc(msg) + '</p>' : '');
+		const foot = () => (dirty() ? '<div class="d3-dayb d3-daysave"><button type="button" class="cpx-btn sm" data-dsave' + (busy ? ' disabled' : '') + '>' + (busy ? 'Mentés…' : 'Napok mentése') + '</button><button type="button" class="cpx-btn sm ghost" data-drev' + (busy ? ' disabled' : '') + '>Elvetés</button><small>Csak itt látszik.</small></div>' : '') + (msg ? '<p class="d3-daymsg err" role="alert">' + esc(msg) + '</p>' : '');
 		function draw() {
 			const n = L.length;
 			let h = '';
@@ -2286,10 +2286,10 @@
 			(R.edit && !d.deleted_at ? ab('pri', 'data-edit', AI.edit, 'Szerkesztés') : '') +
 			(window.CPMail && window.CPMail.canSend && window.CPMail.canSend() ? ab('', 'data-d3mail title="Új levél a deal kontaktjának (a levél a dealhez kötve)"', AI.mail, 'E-mail') : '') +
 			(window.CPKanban ? ab('', 'data-todo title="Teendő felvétele a Feladatokba"', AI.todo, 'Teendő') : '') +
-			(smUrl ? '<a class="d3-ab" href="' + esc(smUrl) + '" target="_blank" rel="noopener" title="Megnyitás a Salesmate-ben">' + AI.ext + '<span>Salesmate</span></a>' : '') +
+			(smUrl ? '<a class="d3-ab" href="' + esc(smUrl) + '" target="_blank" rel="noopener" title="Megnyitás">' + AI.ext + '<span>Salesmate</span></a>' : '') +
 			/* v2.9.18: deal törlése az adatlapról (csak admin) */
-			(W && C.role === 'admin' && !d.deleted_at ? ab('bad', 'data-d3del title="Végleges törlés (a Salesmate-ből is) – csak admin"', AI.no, 'Törlés') : '') + '</div></div>' +
-			(d.deleted_at ? '<p class="crm-warn">Ez a deal a Salesmate-ben már nem található (törölték).</p>' : '') +
+			(W && C.role === 'admin' && !d.deleted_at ? ab('bad', 'data-d3del title="Végleges törlés – csak admin"', AI.no, 'Törlés') : '') + '</div></div>' +
+			(d.deleted_at ? '<p class="crm-warn">Ez a deal már nem található (törölték).</p>' : '') +
 			'<div class="d3">' +
 			/* bal: összefoglaló, kontakt, cég, mezők */
 			'<aside class="d3-l"><section class="d3-c d3-sum">' + retBadge(otherCt.concat(otherCo), c) + '<div class="d3-val"' + ikA('value', d) + '>' + (d.est && !(d.value > 0) ? '<span class="crm-est d3-est" title="' + esc('Becsült ár ' + estSrc(d.est) + (d.est.a ? ' (hiányos adatokból)' : '') + ':\n' + d.est.l.join('\n')) + '">~' + esc(money(d.est.p, 'HUF')) + (d.est.a ? '<sup>?</sup>' : '') + '</span><small class="d3-estl">becsült ár' + (d.est.v === 'ec' ? ' (nettó, + ÁFA)' : (d.est.v === 'p' || d.est.v === 'pb') ? ' (bruttó – magánszemély, Crazyphoto-árak)' : '') + ' – még nincs ajánlat</small>' : esc(money(d.value, d.currency))) + '</div>' + (d.cap ? '<div class="d3-cap">' + capHtml(d.cap, true) + '<small>' + esc('a rendezvény napján (' + d.cap.cs + ' szelfigép, ' + d.cap.cp + ' spinner)') + '</small></div>' : '') + dpHtml(d.dp) + (d.est && W && c && c.email && window.CPMail && window.CPMail.compose ? /* v2.9.77: beírt árnál is */ '<button type="button" class="cpx-btn d3-offer" data-offer' + (window.CPMail.canSend && !window.CPMail.canSend() ? ' disabled title="A levélküldés a panelből neked nincs bekapcsolva (Beállítások → Levelezés)"' : '') + '>Ajánlat küldése ezzel az árral</button>' : '') + '<dl class="crm-dl">' +
@@ -2321,7 +2321,7 @@
 			/* v2.9.68: a „Levélszálak” blokk megszűnt – a szálak kártyaként az idővonalon vannak (Levelek szűrő) */
 			/* v2.9.241: szelfigép-galéria (Crazy Booth) – link, képek száma, másolás */
 			(x.gal ? '<section class="d3-c"><h4>Fotógaléria <small>' + (x.gal.n >= 0 ? x.gal.n + ' kép' : '') + '</small></h4><p class="d3-gal"><a href="' + esc(x.gal.url) + '" target="_blank" rel="noopener">' + esc(x.gal.url.replace(/^https?:\/\//, '')) + ' ↗</a> <button type="button" class="d3-galcp" data-galcp="' + esc(x.gal.url) + '">Link másolása</button></p><p class="d3-galh">Levélben: <code>{{galeria.link}}</code> · <button type="button" class="d3-galcp" data-galman="' + Number(x.deal.id) + '">Kezelés</button></p></section>' : '') +
-			(x.guests ? '<section class="d3-c"><h4>Vendégadatok <small>' + x.guests.n + ' vendég' + (x.guests.mailed ? ' · ' + x.guests.mailed + ' levél elküldve' : '') + '</small></h4><p class="d3-galh">A szelfigépen megadott adatok (csak itt, a Salesmate-be nem kerülnek; 60 nap után törlődnek). <button type="button" class="d3-galcp" data-guestcsv="' + Number(x.deal.id) + '">Letöltés (CSV)</button></p></section>' : '') +
+			(x.guests ? '<section class="d3-c"><h4>Vendégadatok <small>' + x.guests.n + ' vendég' + (x.guests.mailed ? ' · ' + x.guests.mailed + ' levél elküldve' : '') + '</small></h4><p class="d3-galh">A szelfigépen megadott adatok (csak itt; 60 nap után törlődnek). <button type="button" class="d3-galcp" data-guestcsv="' + Number(x.deal.id) + '">Letöltés (CSV)</button></p></section>' : '') +
 			boothCard(x, toEv) +
 			/* v2.8.8: Fájlok – bélyegképes rács, az ismétlődő fájl egyszer (×N), képeknél nagyító előnézet */
 			(() => { const fl = d3Files(m.files || []), sbf = x.sbf || [], embN = fl.filter(f => f.emb).length; const up = x.dfiles || []; return '<section class="d3-c" data-fsec><h4>Fájlok <small>' + (fl.length - embN + sbf.length + up.length) + '</small>' + (R.edit ? '<label class="d3-upb" title="Fájl feltöltése a dealhez (PDF, kép, Office, zip – max. 25 MB) – vagy húzd ide"><input type="file" multiple hidden data-dfup>＋ Feltöltés</label>' : '') + '</h4>' + d3FiltBar(fl.concat(up.map(f => ({ n: f.n }))), sbf) + d3UpHtml(up) +
@@ -2394,7 +2394,7 @@
 			try { inf = await post('cp_crm_del_info', { id: d.id }); } catch (e) { inf = null; }
 			d3d.disabled = false;
 			const also = inf ? [inf.portal ? '• az ügyfélportál' + (inf.files ? ' és ' + inf.files + ' fájlja (sablon, logó)' : '') + ', a link sem működik tovább' : '', inf.cal ? '• ' + inf.cal + ' naptárbejegyzés a Google Naptárból' : (inf.cal_err ? '• (a naptárat most nem érem el – onnan kézzel töröld)' : ''), inf.threads ? '• ' + inf.threads + ' levélszál a Kukába kerül' : ''].filter(Boolean) : [];
-			if (!(await window.CPXAsk({ title: 'Deal törlése', text: '„' + (d.title || '#' + d.id) + '” – a Salesmate-ből is törlődik.' + (also.length ? '\nVele együtt:\n' + also.join('\n') : '') + '\n\n30 napig visszaállítható a Lomtárból (a Salesmate-ben új dealként; az ügyfélportál és a Salesmate-beli jegyzetek, tevékenységek nem jönnek vissza).', type: 'TÖRLÉS', ok: 'Törlés', danger: true }))) return;
+			if (!(await window.CPXAsk({ title: 'Deal törlése', text: '„' + (d.title || '#' + d.id) + '” – törlődik.' + (also.length ? '\nVele együtt:\n' + also.join('\n') : '') + '\n\n30 napig visszaállítható a Lomtárból.', type: 'TÖRLÉS', ok: 'Törlés', danger: true }))) return;
 			await slotStorno(d.id, d.title || ''); /* v2.9.188: a törlés előtt (utána a beosztás adatai már nem érhetők el) */
 			d3d.disabled = true;
 			try { const r = await post('cp_crm_delete', { id: d.id, ok: 'TÖRLÉS' }); toast('A deal törölve: ' + (d.title || '#' + d.id) + (r && r.clean && r.clean.length ? ' · vele együtt: ' + r.clean.join(', ') : '')); closePage(); hideModal(); load(); }
@@ -2453,7 +2453,7 @@
 			return '<label class="crm-ef"><span>' + esc(f[1]) + (f[0] === 'name' ? ' *' : '') + '</span>' + inp + '</label>';
 		};
 		sh.innerHTML = head360((ct ? 'Kontakt' : 'Cég') + ' szerkesztése: ' + esc(cur.name || ''), back) + '<form class="crm-edit d3-eform" novalidate><div class="crm-eg">' + F.map(field).join('') + '</div>' +
-			'<p class="crm-ro">Mentéskor csak a megváltozott mezők íródnak be, a Salesmate-be is.' + (ct ? ' A cég csak meglévő cégre állítható.' : '') + '</p>' +
+			'<p class="crm-ro">Mentéskor csak a megváltozott mezők íródnak be.' + (ct ? ' A cég csak meglévő cégre állítható.' : '') + '</p>' +
 			'<div class="crm-ebar"><button class="cpx-btn" type="submit">Mentés</button><button class="cpx-btn ghost" type="button" data-cancel>Mégse</button><span class="crm-emsg" aria-live="polite"></span></div></form>';
 		bindBack(sh, back);
 		sh.scrollTop = 0;
@@ -2490,7 +2490,7 @@
 			const btn = form.querySelector('[type=submit]'); btn.disabled = true; msg.textContent = 'Mentés…';
 			try {
 				const r = await post('cp_crm_entity_save', { k: k, id: id, f: JSON.stringify(ch) });
-				toast(r.warn ? 'Mentve, de: ' + r.warn : 'Mentve – a Salesmate-ben is.', !!r.warn);
+				toast(r.warn ? 'Mentve, de: ' + r.warn : 'Mentve.', !!r.warn);
 				if (window.CPContacts) window.CPContacts.refresh();
 				reopen();
 			} catch (err) { btn.disabled = false; msg.textContent = err.message; msg.className = 'crm-emsg err'; }
@@ -2632,7 +2632,7 @@
 				if (v === cur) { cancel(); return; }
 				if (k === 'title' && !v) { toast('A név nem lehet üres.', true); return; }
 				el.querySelectorAll('button').forEach(b => { b.disabled = true; });
-				try { await post('cp_crm_save', { id: d.id, f: JSON.stringify({ [k]: v }), c: '{}' }); toast((f[1] || k) + ' mentve – a Salesmate-be is.'); openDeal(d.id, back, true); }
+				try { await post('cp_crm_save', { id: d.id, f: JSON.stringify({ [k]: v }), c: '{}' }); toast((f[1] || k) + ' mentve.'); openDeal(d.id, back, true); }
 				catch (er) { el.querySelectorAll('button').forEach(b => { b.disabled = false; }); toast(er.message, true); }
 			};
 			el.querySelector('.ik-ok').addEventListener('click', ev => { ev.stopPropagation(); save(); });
@@ -2674,7 +2674,7 @@
 		const M0 = x.mach || { ns: null, np: null, bgs: [] };
 		if (x.mach) h += '<h4>Gépek</h4><div class="crm-eg" data-mached><label class="crm-ef"><span>Szelfigépek száma</span><input type="number" min="0" max="10" data-mk="ns" value="' + (M0.ns == null ? '' : M0.ns) + '" placeholder="alap (1)"></label><label class="crm-ef"><span>Spinnerek száma</span><input type="number" min="0" max="10" data-mk="np" value="' + (M0.np == null ? '' : M0.np) + '" placeholder="alap"></label><div data-mxbg style="display:contents"></div></div><p class="crm-ro">Üresen hagyva marad a mostani működés (a szolgáltatás szerint 1 gép). Több gépnél az 1. gép háttere a „Fotófal / háttér” mező; az ár egyedi, kézzel add meg.</p>';
 		if (x.contact) h += '<h4>Kapcsolat</h4><div class="crm-eg" data-contact>' + CEDIT.map(f => field('c_' + f[0], f[1], f[2], (f[0] === 'mobile' ? c.mobile || c.phone : c[f[0]]) || '')).join('') + '</div>';
-		h += '<p class="crm-ro">Mentéskor csak a megváltozott mezők íródnak be, a Salesmate-be is (a Salesmate automatizmusai lefuthatnak). A változás a deal előzményeiben a neveddel jelenik meg.</p>';
+		h += '<p class="crm-ro">Mentéskor csak a megváltozott mezők íródnak be. A változás a deal előzményeiben a neveddel jelenik meg.</p>';
 		h += '<div class="crm-ebar"><button class="cpx-btn" type="submit">Mentés</button><button class="cpx-btn ghost" type="button" data-cancel>Mégse</button><span class="crm-emsg" aria-live="polite"></span></div></form>';
 		sh.innerHTML = h;
 		sh.scrollTop = 0;
@@ -2701,7 +2701,7 @@
 			try {
 				const r = Object.keys(ch).length || Object.keys(cc).length ? await post('cp_crm_save', { id: d.id, f: JSON.stringify(ch), c: JSON.stringify(cc) }) : { warn: '' };
 				if (mch) { const m = await post('cp_dmach_save', { id: d.id, ns: mr.n, np: mr.p, bgs: JSON.stringify(mr.bgs) }); if (m.warn) r.warn = (r.warn ? r.warn + ' · ' : '') + m.warn; }
-				toast(r.warn ? 'Mentve, de: ' + r.warn : (Object.keys(ch).every(k => k === 'svc') && !Object.keys(cc).length ? 'Mentve.' : 'Mentve – a Salesmate-ben is.'), !!r.warn);
+				toast(r.warn ? 'Mentve, de: ' + r.warn : (Object.keys(ch).every(k => k === 'svc') && !Object.keys(cc).length ? 'Mentve.' : 'Mentve.'), !!r.warn);
 				if (S.mode === 'list') load(); else if (S.board) { const i = S.board.rows.findIndex(y => y.id === d.id); if (i >= 0 && r.row) { S.board.rows[i] = r.row; redrawBoard(); } }
 				openDeal(d.id);
 			} catch (err) { btn.disabled = false; msg.textContent = err.message; msg.className = 'crm-emsg err'; }
@@ -2737,7 +2737,7 @@
 			inp('km_fee', 'Kiszállási díj (Ft)', 'number', ' min="0" step="1" inputmode="numeric" placeholder="üresen: később számolható"') +
 			'<label class="crm-ef"><span>Fotófal / háttér</span><input type="text" data-k="background" list="crm-n-bg" maxlength="80" placeholder="pl. Még nem tudom"><datalist id="crm-n-bg">' + (vals.background || []).map(v => '<option value="' + esc(v) + '">').join('') + '</datalist></label>' +
 			inp('note', 'Megjegyzés', 'area') + '</div>' +
-			'<p class="crm-ro">A deal a Salesmate-ben is létrejön; az átnevezést és a Pumble-értesítést a panel végzi.</p>' +
+			'' +
 			'<div class="crm-ebar"><button class="cpx-btn" type="submit">Deal létrehozása</button><button class="cpx-btn ghost" type="button" data-close>Mégse</button><span class="crm-emsg" aria-live="polite"></span></div></form>';
 		sh0.innerHTML = h;
 		const form = sh0.querySelector('form');
@@ -2839,11 +2839,11 @@
 			form.querySelectorAll('[data-k]').forEach(el => { d[el.dataset.k] = el.dataset.multi !== undefined ? Array.from(el.querySelectorAll('input:checked')).map(i => i.value).join(' | ') : el.value.trim(); });
 			if (!d.c_name) { msg.textContent = 'Add meg a kontakt nevét.'; msg.className = 'crm-emsg err'; return; }
 			if (!d.title) { msg.textContent = 'Add meg a deal nevét.'; msg.className = 'crm-emsg err'; return; }
-			if (!(await window.CPXConfirm('Létrehozod a deal-t: ' + d.title + '?\n\nA Salesmate-ben is létrejön, és az automatizmusok lefutnak.'))) return;
+			if (!(await window.CPXConfirm('Létrehozod a deal-t: ' + d.title + '?'))) return;
 			const btn = form.querySelector('[type=submit]'); btn.disabled = true; msg.textContent = 'Létrehozás…'; msg.className = 'crm-emsg';
 			try {
 				const r = await post('cp_crm_create', { d: JSON.stringify(d) });
-				toast('A deal létrejött (#' + r.id + ') – a Salesmate-ben is.');
+				toast('A deal létrejött (#' + r.id + ').');
 				if (X && X.onCreated) { const mv = form.querySelector('[data-mv]'); try { await X.onCreated(r.id, r.row, !!(mv && mv.checked)); } catch (er) { toast(er.message, true); } }
 				load();
 				openDeal(r.id);
@@ -2906,7 +2906,7 @@
 	/* v2.9.182: Lomtár – a törölt deal-ek 30 napig visszaállíthatók (csak admin) */
 	async function openBin() {
 		const w = document.createElement('div'); w.className = 'cpx-ask crm-bin'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', 'Lomtár');
-		w.innerHTML = '<div><div class="crm-binh"><h3>🗑 Lomtár</h3><button type="button" class="crm-binx" data-x aria-label="Bezárás">×</button></div><p class="cpx-muted">A törölt deal-ek 30 napig visszaállíthatók. Visszaállításkor a Salesmate-ben új deal jön létre a régi adataival; a panelben a levelek, a beosztás, az elszámolás és a jegyzetek visszakerülnek hozzá. Az ügyfélportál és a Salesmate-beli jegyzetek, tevékenységek nem jönnek vissza.</p><div data-l><div class="cpx-empty">Betöltés…</div></div></div>';
+		w.innerHTML = '<div><div class="crm-binh"><h3>🗑 Lomtár</h3><button type="button" class="crm-binx" data-x aria-label="Bezárás">×</button></div><p class="cpx-muted">A törölt deal-ek 30 napig visszaállíthatók. Visszaállításkor új deal jön létre a régi adataival; a panelben a levelek, a beosztás, az elszámolás és a jegyzetek visszakerülnek hozzá. Az ügyfélportál nem jön vissza.</p><div data-l><div class="cpx-empty">Betöltés…</div></div></div>';
 		document.body.appendChild(w);
 		const close = () => { document.removeEventListener('keydown', kd, true); w.remove(); };
 		const kd = e => { if (e.key === 'Escape' && !document.querySelector('.cpx-ask:not(.crm-bin)')) { e.preventDefault(); close(); } };
@@ -2920,11 +2920,11 @@
 			L.innerHTML = '<ul class="crm-binl">' + r.rows.map(x => '<li><div><b>' + esc(x.title || 'Deal #' + x.id) + '</b><small>' + esc([x.cn, x.event_d ? huD(x.event_d) : '', x.value ? money(x.value) : '', x.status === 'Won' ? 'Megnyert' : x.status === 'Lost' ? 'Elvesztett' : x.stage].filter(Boolean).join(' · ')) + '</small><small>Törölve: ' + esc(x.at.replace(/-/g, '.')) + (x.by ? ' · ' + esc(x.by) : '') + ' · még ' + x.left + ' napig</small></div><button type="button" class="cpx-btn ghost" data-rs="' + x.id + '">Visszaállítás</button></li>').join('') + '</ul>';
 			L.querySelectorAll('[data-rs]').forEach(b => b.addEventListener('click', async () => {
 				const x = r.rows.find(y => y.id === Number(b.dataset.rs));
-				if (!(await window.CPXConfirm('„' + (x.title || '#' + x.id) + '” visszaállítása.\n\nA Salesmate-ben új deal jön létre a régi adataival (új azonosítóval), és a Salesmate automatizmusai lefuthatnak. A panelben a levelek' + (x.threads ? ' (' + x.threads + ' szál a Kukából)' : '') + ', a beosztás, az elszámolás és a jegyzetek visszakerülnek hozzá.' + (x.portal ? '\nAz ügyfélportál nem jön vissza – szükség esetén újat kell kiküldeni.' : ''), { title: 'Visszaállítás', ok: 'Visszaállítás' }))) return;
+				if (!(await window.CPXConfirm('„' + (x.title || '#' + x.id) + '” visszaállítása.\n\nÚj deal jön létre a régi adataival (új azonosítóval). A panelben a levelek' + (x.threads ? ' (' + x.threads + ' szál a Kukából)' : '') + ', a beosztás, az elszámolás és a jegyzetek visszakerülnek hozzá.' + (x.portal ? '\nAz ügyfélportál nem jön vissza – szükség esetén újat kell kiküldeni.' : ''), { title: 'Visszaállítás', ok: 'Visszaállítás' }))) return;
 				b.disabled = true; b.textContent = 'Visszaállítás…';
 				try {
 					const z = await post('cp_crm_bin_restore', { id: x.id });
-					toast('Visszaállítva: ' + (x.title || '#' + x.id) + (z.partial ? ' – a Salesmate csak az alapadatokat fogadta el, a többit nézd át.' : ''), !!z.partial);
+					toast('Visszaállítva: ' + (x.title || '#' + x.id) + (z.partial ? ' – csak az alapadatok jöttek vissza, a többit nézd át.' : ''), !!z.partial);
 					close(); load(); openDeal(z.id);
 				} catch (e) { toast(e.message, true); b.disabled = false; b.textContent = 'Visszaállítás'; }
 			}));

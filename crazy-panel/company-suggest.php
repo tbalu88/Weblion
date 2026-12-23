@@ -138,7 +138,7 @@ add_action('wp_ajax_cp_crm_co_apply', 'cp_cos_ajax_apply');
 function cp_cos_ajax_apply() {
 	cp_crm_ajax_guard();
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST') { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	global $wpdb;
 	$id = (int) ($_POST['id'] ?? 0);
 	$d = $wpdb->get_row($wpdb->prepare('SELECT id, contact_id, company_id FROM ' . cp_crm_t('deals') . ' WHERE id = %d AND deleted_at IS NULL', $id), ARRAY_A);
@@ -170,9 +170,9 @@ function cp_cos_ajax_apply() {
 		}
 		if (!$cid) {
 			$r = cp_sm_request('POST', '/apis/company/v4', array_filter(array('name' => $name, 'website' => $w), function ($v) { return $v !== ''; }));
-			if (is_wp_error($r)) { delete_option('cp_cos_lk_' . md5($nk)); cp_el_err('A céget nem sikerült létrehozni a Salesmate-ben: ' . $r->get_error_message(), 502); }
+			if (is_wp_error($r)) { delete_option('cp_cos_lk_' . md5($nk)); cp_el_err('A céget nem sikerült létrehozni: ' . $r->get_error_message(), 502); }
 			$cid = cp_crm_new_id($r);
-			if (!$cid) { delete_option('cp_cos_lk_' . md5($nk)); cp_el_err('A cég létrejött, de a Salesmate nem adta vissza az azonosítóját – 10 percen belül megjelenik, akkor rendeld hozzá kézzel.', 502); }
+			if (!$cid) { delete_option('cp_cos_lk_' . md5($nk)); cp_el_err('A cég létrejött, de nem jött vissza az azonosítója – 10 percen belül megjelenik, akkor rendeld hozzá kézzel.', 502); }
 		}
 		$g = cp_sm_request('GET', '/apis/company/v4/' . $cid);
 		if (!is_wp_error($g)) { cp_crm_store('company', array(isset($g['Data']) ? $g['Data'] : $g), 'get'); }

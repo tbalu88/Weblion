@@ -120,7 +120,7 @@ function cp_send_ajax() {
 	cp_tab_need(array('mail'));
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !cp_mail_db_ok()) { cp_el_err('Hibás kérés.'); }
 	$me = function_exists('cp_pu_current_id') ? (int) cp_pu_current_id() : 0;
-	if (!cp_send_can($me)) { cp_el_err('A panelből küldés neked nincs bekapcsolva (próbaüzem). Küldj a Salesmate-ből.', 403); }
+	if (!cp_send_can($me)) { cp_el_err('A panelből küldés neked nincs bekapcsolva – kérd egy admintól.', 403); }
 	global $wpdb;
 	$test = !empty($_POST['test']);
 	/* v2.0.1: dupla küldés ellen – ugyanaz a küldési azonosító 30 percen belül csak egyszer */
@@ -325,7 +325,7 @@ add_action('cp_imp_admin_after', function () {
 	$msg = get_transient('cp_send_msg'); if ($msg) { delete_transient('cp_send_msg'); }
 	echo '<h2 id="cp-send">Küldés a panelből (próbaüzem)</h2>';
 	if ($msg) { echo '<div class="notice notice-info inline"><p>' . esc_html($msg) . '</p></div>'; }
-	echo '<p>Bekapcsolva a kijelölt kollégák a panel Levelezés fülén is küldhetnek és válaszolhatnak. A levél a fenti postafiókból megy (ugyanazzal a jelszóval), és bekerül a postafiók <b>Elküldött</b> mappájába is – így a Salesmate és a levelezőprogramok is látják. A Salesmate-ből küldés közben is ugyanúgy működik. Csak személyes fiókkal lehet küldeni.</p>';
+	echo '<p>Bekapcsolva a kijelölt kollégák a panel Levelezés fülén is küldhetnek és válaszolhatnak. A levél a fenti postafiókból megy (ugyanazzal a jelszóval), és bekerül a postafiók <b>Elküldött</b> mappájába is – így a levelezőprogramok is látják. Csak személyes fiókkal lehet küldeni.</p>';
 	if (!cp_send_ready()) { echo '<div class="notice notice-warning inline"><p>Előbb add meg fent a postafiók jelszavát.</p></div>'; }
 	echo '<form method="post">' . wp_nonce_field('cp_send_do', '_wpnonce', true, false) . '<table class="form-table" style="max-width:900px">';
 	echo '<tr><th>Küldés</th><td><label><input type="checkbox" name="on" value="1"' . checked(!empty($o['on']), true, false) . '> bekapcsolva a kijelölt kollégáknak</label></td></tr>';

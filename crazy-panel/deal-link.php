@@ -269,7 +269,7 @@ function cp_dl_pick(array $t, array $ctx) {
 	if ($tok && isset($ctx['deals'][$tok]) && !$ctx['deals'][$tok]['del'] && !empty($ctx['issued'][$tok])) {
 		return array('deal' => $tok, 'rule' => 'token', 'why' => 'deal-jel a tárgyban', 'amb' => false, 'cands' => array($tok));
 	}
-	$fmt = function ($r, $rule, $why) { return array('deal' => $r['deal'], 'rule' => isset($r['date']) ? 'date' : $rule, 'why' => isset($r['date']) ? 'a tárgyban lévő dátum alapján: ' . cp_dl_hu_day($r['date'], true) . ($rule === 'alias' ? ', a kontakt további címe' : ($rule === 'smid' ? ', Salesmate-azonosító' : '')) : $why, 'amb' => false, 'cands' => $r['cands'], 'via' => $rule); };
+	$fmt = function ($r, $rule, $why) { return array('deal' => $r['deal'], 'rule' => isset($r['date']) ? 'date' : $rule, 'why' => isset($r['date']) ? 'a tárgyban lévő dátum alapján: ' . cp_dl_hu_day($r['date'], true) . ($rule === 'alias' ? ', a kontakt további címe' : ($rule === 'smid' ? ', deal-azonosító' : '')) : $why, 'amb' => false, 'cands' => $r['cands'], 'via' => $rule); };
 	/* 2. ismert cím (kontakt vagy további cím) */
 	$parts = (array) ($t['_parts'] ?? array());
 	$known = false; $amb = null;
@@ -292,7 +292,7 @@ function cp_dl_pick(array $t, array $ctx) {
 	$sm = cp_dl_smid($sub);
 	if ($sm && isset($ctx['ct'][$sm])) {
 		$r = cp_dl_choose($ctx['by_ct'][$sm] ?? array(), $dates, $at, $ctx);
-		if ($r['deal']) { return $fmt($r, 'smid', 'a Salesmate-azonosító alapján'); }
+		if ($r['deal']) { return $fmt($r, 'smid', 'a deal-azonosító alapján'); }
 		if ($r['amb'] && !$amb) { $amb = $r; }
 	}
 	if ($amb) { return array('deal' => 0, 'rule' => '', 'why' => '', 'amb' => true, 'cands' => $amb['cands']); }

@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.548');
+define('CP_PANEL_VER', '2.9.549');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -258,7 +258,7 @@ function cp_sm_request($method, $path, $body = null) {
 	/* v2.0: ha a panel a fő rendszer, a Salesmate helyett a saját tárába ír / onnan olvas (sm-local.php) */
 	if (function_exists('cp_crm_primary') && cp_crm_primary() && function_exists('cp_sml_request')) { return cp_sml_request($method, $path, $body); }
 	$o = cp_panel_opts();
-	if ($o['token'] === '') { return new WP_Error('cp_no_token', 'Nincs megadva Salesmate API kulcs.'); }
+	if ($o['token'] === '') { return new WP_Error('cp_no_token', 'Nincs megadva CRM API kulcs.'); }
 	$wid = ($method !== 'GET' && preg_match('#^/apis/deal/v4/(\d+)$#', $path, $wm)) ? (int) $wm[1] : 0;
 	if ($wid) { cp_sm_deal_memo('del', $wid); } /* v2.9.58: írás előtt a kérésen belüli deal-memó érvénytelen */
 	$url = 'https://' . $o['linkname'] . $path;
@@ -280,7 +280,7 @@ function cp_sm_request($method, $path, $body = null) {
 	$raw = wp_remote_retrieve_body($res);
 	$json = json_decode($raw, true);
 	if ($code < 200 || $code >= 300) {
-		return new WP_Error('cp_http', 'Salesmate hiba (' . $code . '): ' . mb_substr($raw, 0, 300));
+		return new WP_Error('cp_http', 'CRM-hiba (' . $code . '): ' . mb_substr($raw, 0, 300));
 	}
 	if (!is_array($json)) { return new WP_Error('cp_json', 'Érvénytelen válasz: ' . mb_substr($raw, 0, 300)); }
 	/* a panel írása után a deal a saját CRM-táblában is frissül (crm-source.php) */
@@ -762,7 +762,7 @@ function cp_panel_ajax_track() {
 		$w = cp_sm_write_field($id, $o['f_hx'], $val);
 		if (is_wp_error($w)) { wp_send_json_error(array('msg' => $w->get_error_message()), 502); }
 		if (cp_panel_hx_parse($w) !== $v) {
-			wp_send_json_error(array('msg' => 'A Salesmate nem fogadta el az értéket (jelenleg: „' . cp_panel_str($w) . '”).'), 502);
+			wp_send_json_error(array('msg' => 'A rendszer nem fogadta el az értéket (jelenleg: „' . cp_panel_str($w) . '”).'), 502);
 		}
 		cp_panel_flush_cache();
 	}
@@ -824,7 +824,7 @@ function cp_panel_render_app() {
 		'bgPairs'  => cp_panel_bg_pairs(),
 		'sign'     => (string) $o['reply_sign'],
 		'logout'   => home_url('/' . trim($o['slug'], '/') . '/?kilep=1'),
-		'sm'       => 'https://' . $o['linkname'] . '/#/app/deals/',
+		'sm'       => function_exists('cp_crm_primary') && cp_crm_primary() ? '' : 'https://' . $o['linkname'] . '/#/app/deals/', /* 12-23: Salesmate-lemondás után nincs külső link */
 		'hasTime'  => $o['f_time'] !== '',
 		'signed'   => array_map('mb_strtolower', cp_panel_lines($o['signed_stages'])),
 		'hasPaid'  => $o['f_paid'] !== '',
@@ -1097,7 +1097,7 @@ function cp_sm_put_deal($id, $body) {
 	$res = cp_sm_request('PUT', '/apis/deal/v4/' . rawurlencode($id), $body);
 	if (is_wp_error($res)) { return $res; }
 	if (isset($res['Status']) && strtolower((string) $res['Status']) !== 'success') {
-		return new WP_Error('cp_sm', 'Salesmate: ' . mb_substr(wp_json_encode($res), 0, 200));
+		return new WP_Error('cp_sm', 'Mentési hiba: ' . mb_substr(wp_json_encode($res), 0, 200));
 	}
 	return $res;
 }
@@ -1116,7 +1116,7 @@ function cp_panel_hx_value($field, $v) {
 	if (preg_match('/^(decimal|number|currency|float|double)/i', $field)) { return $v === '' ? null : (float) $v; }
 	if (preg_match('/^int/i', $field)) {
 		if ($v === '') { return null; }
-		if ((float) $v != (int) $v) { return new WP_Error('cp_int', 'A Salesmate-ben ez a mező csak egész órát fogad (' . $field . '). Félórához tizedes vagy szöveges mező kell.'); }
+		if ((float) $v != (int) $v) { return new WP_Error('cp_int', 'Ez a mező csak egész órát fogad (' . $field . '). Félórához tizedes vagy szöveges mező kell.'); }
 		return (int) $v;
 	}
 	if ($v === '') { return ''; }
@@ -1164,12 +1164,12 @@ function cp_panel_ajax_setstage() {
 			update_option($key, $tr, false);
 			wp_send_json_success(array('id' => $id, 'stage' => $cur, 'changed' => false, 'track' => (object) $tr));
 		}
-		if ($status === 'lost') { wp_send_json_error(array('msg' => 'Ez a deal elvesztettként van jelölve a Salesmate-ben.'), 400); }
+		if ($status === 'lost') { wp_send_json_error(array('msg' => 'Ez a deal elvesztettként van jelölve.'), 400); }
 		$target = $signed[0];
 		$prev = $cur;
 	} else {
 		if (cp_panel_lc($cur) !== cp_panel_lc($signed[0])) {
-			wp_send_json_error(array('msg' => 'A deal már a(z) „' . $cur . '” szakaszban van – ezt a Salesmate-ben lehet visszaállítani.'), 409);
+			wp_send_json_error(array('msg' => 'A deal már a(z) „' . $cur . '” szakaszban van – előbb nyisd újra.'), 409);
 		}
 		$target = !empty($tr['sp']) ? (string) $tr['sp'] : ($booked ? $booked[0] : '');
 		if ($target === '' || cp_panel_lc($target) === cp_panel_lc($cur)) { wp_send_json_error(array('msg' => 'Nincs hová visszaállítani.'), 400); }
@@ -1182,7 +1182,7 @@ function cp_panel_ajax_setstage() {
 	$chk = cp_sm_get_deal($id);
 	$now = is_wp_error($chk) ? $target : cp_panel_str(cp_panel_get($chk, 'stage'));
 	if (cp_panel_lc($now) !== cp_panel_lc($target)) {
-		wp_send_json_error(array('msg' => 'A Salesmate nem fogadta el a szakaszváltást (jelenleg: „' . $now . '”).'), 502);
+		wp_send_json_error(array('msg' => 'A rendszer nem fogadta el a szakaszváltást (jelenleg: „' . $now . '”).'), 502);
 	}
 	unset($tr['sz']);
 	if ($prev !== '') { $tr['sp'] = $prev; } else { unset($tr['sp']); }
@@ -1254,7 +1254,7 @@ function cp_panel_ajax_setbg() {
 	if (!is_wp_error($chk)) {
 		$now = cp_panel_str(cp_panel_get($chk, $o['f_bg']));
 		if (cp_panel_lc($now) !== $k) {
-			wp_send_json_error(array('msg' => 'A Salesmate nem fogadta el ezt az értéket (jelenleg: „' . $now . '”). Lehet, hogy a Háttér mező legördülő listájában nincs ilyen opció.'), 502);
+			wp_send_json_error(array('msg' => 'A rendszer nem fogadta el ezt az értéket (jelenleg: „' . $now . '”). Lehet, hogy a Háttér mező legördülő listájában nincs ilyen opció.'), 502);
 		}
 	}
 	/* v1.93: a panel saját deal-táblája és az ügyfélportál is azonnal frissüljön – a deal-táblát a cp_sm_request utáni cp_crm_after_write már frissítette (v2.9.58: a dupla tárolás kivéve) */
@@ -1343,9 +1343,9 @@ function cp_panel_admin_page() {
 	cp_panel_row('Panel útvonala', '<code>' . esc_html(home_url('/')) . '</code><input name="slug" value="' . esc_attr($o['slug']) . '" class="regular-text">');
 	cp_panel_row('Admin jelszó', '<input type="password" name="pw_new" class="regular-text" autocomplete="new-password" placeholder="' . ($o['pw_hash'] ? 'Beállítva – új jelszó megadásához írd be' : 'Még nincs beállítva') . '"><p class="description">Teljes hozzáférés, a Statisztikákkal együtt. Legalább 8 karakter. Csak a hash-e kerül mentésre.</p>');
 	cp_panel_row('Irodai jelszó', '<input type="password" name="pw_new_office" class="regular-text" autocomplete="new-password" placeholder="' . ($o['pw_hash_office'] ? 'Beállítva – új jelszó megadásához írd be' : 'Még nincs beállítva (nincs irodai fiók)') . '"><p class="description">Minden, kivéve a Statisztikák fület. Legalább 8 karakter, és nem lehet ugyanaz, mint az admin jelszó.</p>' . ($o['pw_hash_office'] ? '<label><input type="checkbox" name="pw_office_off" value="1"> Irodai fiók kikapcsolása</label>' : ''));
-	echo '</table><h2>Salesmate kapcsolat</h2><table class="form-table">';
-	cp_panel_row('Salesmate cím (linkname)', '<input name="linkname" value="' . esc_attr($o['linkname']) . '" class="regular-text">');
-	cp_panel_row('API kulcs (Access Key)', '<input type="password" name="token_new" class="regular-text" autocomplete="off" placeholder="' . ($o['token'] ? 'Beállítva (••••' . esc_attr(substr($o['token'], -4)) . ') – cseréhez írd be az újat' : 'Illeszd be a Salesmate Access Key-t') . '"> <label><input type="checkbox" name="token_clear" value="1"> törlés</label><p class="description">Salesmate: Profil → My Account / Developer → Access Key. A kulcs csak a szerveren marad, a panel böngészőjébe nem kerül ki.</p>');
+	echo '</table><h2>CRM</h2><table class="form-table">';
+	if (!cp_crm_primary()) { cp_panel_row('Salesmate cím (linkname)', '<input name="linkname" value="' . esc_attr($o['linkname']) . '" class="regular-text">');
+	cp_panel_row('API kulcs (Access Key)', '<input type="password" name="token_new" class="regular-text" autocomplete="off" placeholder="' . ($o['token'] ? 'Beállítva (••••' . esc_attr(substr($o['token'], -4)) . ') – cseréhez írd be az újat' : 'Illeszd be a Salesmate Access Key-t') . '"> <label><input type="checkbox" name="token_clear" value="1"> törlés</label><p class="description">Salesmate: Profil → My Account / Developer → Access Key. A kulcs csak a szerveren marad, a panel böngészőjébe nem kerül ki.</p>'); }
 	cp_panel_row('Pipeline neve', '<input name="pipeline" value="' . esc_attr($o['pipeline']) . '" class="regular-text">');
 	cp_panel_row('Foglalásnak számító szakaszok', '<textarea name="booked_stages" rows="5" class="large-text">' . esc_textarea($o['booked_stages']) . '</textarea><p class="description">Soronként egy. A megnyert (Won) dealek mindig foglaltak, az elvesztettek (Lost) soha.</p>');
 	cp_panel_row('Függő (sárga) szakaszok', '<textarea name="pending_stages" rows="3" class="large-text">' . esc_textarea($o['pending_stages']) . '</textarea>');
@@ -1358,12 +1358,12 @@ function cp_panel_admin_page() {
 	cp_panel_row('Alvállalkozói slot / nap (alap)', '<input type="number" min="0" name="subs_default" value="' . esc_attr($o['subs_default']) . '" class="small-text"><p class="description">Napra lebontva a panelen módosítható.</p>');
 	$wb = cp_panel_web_bgs();
 	cp_panel_row('Háttérlista forrása (weboldal)', '<input name="bg_url" value="' . esc_attr($o['bg_url']) . '" class="large-text"><p class="description">Erről az oldalról olvassa be a panel a háttereket képpel együtt (6 óránként frissül). Jelenleg: <b>' . count($wb['list']) . '</b> háttér' . ($wb['at'] ? ', beolvasva ' . esc_html(wp_date('Y.m.d H:i', $wb['at'])) : '') . ($wb['err'] ? ' – <span style="color:#b32d2e">utolsó hiba: ' . esc_html($wb['err']) . '</span>' : '') . (!empty($wb['dups']) ? ' – <span style="color:#b32d2e">kétszer szereplő név: ' . esc_html(implode(', ', $wb['dups'])) . '</span>' : '') . '</p>');
-	cp_panel_row('Háttér visszaírása', '<label><input type="checkbox" name="bg_write" value="1"' . checked(!empty($o['bg_write']), true, false) . '> A panelen kiválasztott háttér mentése a Salesmate dealbe</label>');
-	cp_panel_row('Szakasz visszaírása', '<label><input type="checkbox" name="stage_write" value="1"' . checked(!empty($o['stage_write']), true, false) . '> A Követés fülön a „Szerződés” pipa a dealt átteszi a(z) „' . esc_html(cp_panel_lines($o['signed_stages']) ? cp_panel_lines($o['signed_stages'])[0] : '–') . '” szakaszba (megerősítés után; a Salesmate szakasz-automatizációi lefutnak)</label>');
-	cp_panel_row('Hosszabbítás mező (Salesmate kulcs)', '<input name="f_hx" value="' . esc_attr($o['f_hx']) . '" class="regular-text" placeholder="pl. decimalCustomField1 vagy textCustomField20"><p class="description">Ha megadod, a Követés fülön választott hosszabbítás a Salesmate dealbe is beíródik (és onnan olvasódik vissza). Tizedes vagy szöveges mező ajánlott (félórák miatt). A kulcsot lent a „Mezőkulcs keresése” segít megtalálni.</p>');
+	cp_panel_row('Háttér visszaírása', '<label><input type="checkbox" name="bg_write" value="1"' . checked(!empty($o['bg_write']), true, false) . '> A panelen kiválasztott háttér mentése a dealbe</label>');
+	cp_panel_row('Szakasz visszaírása', '<label><input type="checkbox" name="stage_write" value="1"' . checked(!empty($o['stage_write']), true, false) . '> A Követés fülön a „Szerződés” pipa a dealt átteszi a(z) „' . esc_html(cp_panel_lines($o['signed_stages']) ? cp_panel_lines($o['signed_stages'])[0] : '–') . '” szakaszba (megerősítés után)</label>');
+	cp_panel_row('Hosszabbítás mező (belső mezőnév)', '<input name="f_hx" value="' . esc_attr($o['f_hx']) . '" class="regular-text" placeholder="pl. decimalCustomField1 vagy textCustomField20"><p class="description">Ha megadod, a Követés fülön választott hosszabbítás a dealbe is beíródik. Tizedes vagy szöveges mező ajánlott (félórák miatt). A kulcsot lent a „Mezőkulcs keresése” segít megtalálni.</p>');
 	cp_panel_row('Hátterek (kiegészítés, darabszám)', '<textarea name="backgrounds" rows="8" class="large-text">' . esc_textarea($o['backgrounds']) . '</textarea><p class="description">A weboldalon nem szereplő, de még használt hátterek, illetve darabszám: <code>Fehér|2</code>. A weboldalas lista ezzel egészül ki.</p>');
 	cp_panel_row('Kétoldalas hátterek (párok)', '<textarea name="bg_pairs" rows="8" class="large-text">' . esc_textarea($o['bg_pairs']) . '</textarea><p class="description">Soronként egy fizikai háttér két oldala: <code>Arany - Levelek 2</code>. Ha az egyiket egy napra lefoglalják, a párja is foglalt lesz aznap (panel, gyors ellenőrzés, ügyfélportál).' . (($u = cp_panel_bg_pairs_unknown()) ? ' <span style="color:#b32d2e">A háttérlistában nem szereplő név: ' . esc_html(implode(', ', $u)) . '</span>' : '') . '</p>');
-	echo '</table><h2>Mezők (Salesmate API kulcsnevek)</h2><table class="form-table">';
+	echo '</table><h2>Mezők (belső mezőnevek)</h2><table class="form-table">';
 	foreach (array('f_date' => 'Rendezvény dátuma', 'f_time' => 'Kezdés időpontja', 'f_bg' => 'Háttér', 'f_selfie' => 'Szelfigép csomag', 'f_spin' => '360 csomag', 'f_loc' => 'Helyszín', 'f_guests' => 'Létszám', 'f_note' => 'Megjegyzés', 'f_paid' => 'Bejött az utalás? (nem kötelező)') as $k => $label) {
 		cp_panel_row($label, '<input name="' . $k . '" value="' . esc_attr($o[$k]) . '" class="regular-text">');
 	}
@@ -1386,10 +1386,10 @@ function cp_panel_admin_page() {
 	echo '<a class="button" href="' . esc_url($base . 'range') . '">Decemberi lekérdezés teszt</a> ';
 	echo '<a class="button" href="' . esc_url($base . 'stages') . '">Szakaszok</a> ';
 	echo '<a class="button" href="' . esc_url($base . 'webbg') . '">Háttérlista frissítése</a> ';
-	echo '<a class="button" href="' . esc_url($base . 'writetest') . '">Visszaírás teszt (változatlan értékkel)</a> ';
+	if (!cp_crm_primary()) echo '<a class="button" href="' . esc_url($base . 'writetest') . '">Visszaírás teszt (változatlan értékkel)</a> ';
 	echo '<a class="button" href="' . esc_url($base . 'flush') . '">Gyorsítótár ürítése</a></p>';
 	echo '<form method="get" style="margin:8px 0 14px"><input type="hidden" name="page" value="cp-panel"><input type="hidden" name="_wpnonce" value="' . esc_attr($dn) . '"><input type="hidden" name="diag" value="findkey">';
-	echo '<b>Mezőkulcs keresése:</b> írj a Salesmate-ben egy egyedi tesztértéket (pl. <code>7.5</code>) az új mezőbe egy dealnél, majd add meg itt: deal ID <input name="deal" size="7" inputmode="numeric"> érték <input name="val" size="10"> <button class="button">Keresés</button></form>';
+	echo '<b>Mezőkulcs keresése:</b> írj egy egyedi tesztértéket (pl. <code>7.5</code>) az új mezőbe egy dealnél, majd add meg itt: deal ID <input name="deal" size="7" inputmode="numeric"> érték <input name="val" size="10"> <button class="button">Keresés</button></form>';
 	if (!empty($_GET['diag']) && wp_verify_nonce(isset($_GET['_wpnonce']) ? $_GET['_wpnonce'] : '', 'cp_panel_diag')) {
 		echo '<div style="background:#fff;border:1px solid #ccd0d4;padding:12px;max-height:520px;overflow:auto"><pre style="white-space:pre-wrap">';
 		echo esc_html(cp_panel_diag(sanitize_key($_GET['diag'])));
@@ -1423,7 +1423,7 @@ function cp_panel_diag($what) {
 	if ($what === 'flush') {
 		cp_panel_flush_cache();
 		delete_transient('cp_panel_webbg');
-		return 'Gyorsítótár ürítve (Salesmate adatok és háttérlista).';
+		return 'Gyorsítótár ürítve (adatok és háttérlista).';
 	}
 	if ($what === 'ping') {
 		$json = cp_sm_request('POST', '/apis/deal/v4/search?rows=1&from=0', cp_sm_search_body(array()));
@@ -2360,7 +2360,7 @@ function cp_el_ajax_save() {
 			$kz = $x === '' ? null : cp_el_kez_find($x);
 			$label = $kz ? (string) $kz['sm'] : '';
 			$w = cp_sm_write_field($id, $o['f_gk'], $label);
-			if (is_wp_error($w)) { cp_el_err('Salesmate: ' . $w->get_error_message(), 502); }
+			if (is_wp_error($w)) { cp_el_err('Mentési hiba: ' . $w->get_error_message(), 502); }
 			$now = cp_panel_str($w);
 			$res['gk'] = $now;
 			$flush = true;
@@ -2370,7 +2370,7 @@ function cp_el_ajax_save() {
 				$row['k'] = $x;
 				$row['kf'] = 1;
 				$row['ksm'] = $now;
-				$warn[] = $label === '' ? 'A Salesmate-ben nem sikerült törölni a kezelőt – a panelben elmentettem.' : 'A Salesmate „Gépkezelő asszisztens” listájában nincs „' . $label . '” – a panelben elmentettem, a Salesmate-ben vedd fel a listára (vagy a kezelőnél állítsd be a pontos Salesmate-nevet).';
+				$warn[] = $label === '' ? 'Elmentettem.' : 'A „Gépkezelő asszisztens” listában nincs „' . $label . '” – a panelben elmentettem (a kezelőnél állítsd be a dealben használt pontos nevet).';
 			}
 			$st['r'][$n] = $row;
 			continue;
@@ -2382,7 +2382,7 @@ function cp_el_ajax_save() {
 				unset($row['h'], $row['hsm']);
 			} elseif (!empty($o['h_write']) && preg_match('/^\d+$/', $x)) {
 				$w = cp_sm_write_field($id, $o['f_hours'], (int) $x);
-				if (is_wp_error($w)) { cp_el_err('Salesmate: ' . $w->get_error_message(), 502); }
+				if (is_wp_error($w)) { cp_el_err('Mentési hiba: ' . $w->get_error_message(), 502); }
 				$now = is_numeric($w) ? rtrim(rtrim(number_format((float) $w, 2, '.', ''), '0'), '.') : '';
 				$res['hours'] = $now;
 				$flush = true;
@@ -2391,7 +2391,7 @@ function cp_el_ajax_save() {
 				} else {
 					$row['h'] = $x;
 					$row['hsm'] = $now;
-					$warn[] = 'A Salesmate nem fogadta el az óraszámot – a panelben elmentettem.';
+					$warn[] = 'Elmentettem.';
 				}
 			} else {
 				// félóra: a Salesmate egész órás mezőjébe nem írható, csak a panelben él
@@ -3731,9 +3731,9 @@ function cp_el_admin_page() {
 	echo '<p>A Crazy panel „Elszámolás” fülének beállításai. A kezelők listáját és díjait a panelen, a <b>Kezelők</b> gombbal lehet szerkeszteni.</p>';
 	echo '<form method="post">';
 	wp_nonce_field('cp_el_save');
-	echo '<h2>Salesmate mezők</h2><table class="form-table">';
-	cp_panel_row('Gépkezelő (kezelő) mező', '<input name="f_gk" value="' . esc_attr($o['f_gk']) . '" class="regular-text"> <label><input type="checkbox" name="gk_write" value="1"' . checked(!empty($o['gk_write']), true, false) . '> a panelen választott fő kezelő visszaíródik a Salesmate-be</label><p class="description">Salesmate: „Gépkezelő asszisztens” (legördülő). Csak a listában szereplő nevet fogadja el – új kezelőt ott is fel kell venni.</p>');
-	cp_panel_row('Óraszám mező', '<input name="f_hours" value="' . esc_attr($o['f_hours']) . '" class="regular-text"> <label><input type="checkbox" name="h_write" value="1"' . checked(!empty($o['h_write']), true, false) . '> egész órás módosítás visszaírása</label><p class="description">Salesmate: „Rendelkezésreállás hossza (óra)” – egész szám, a fél órák csak a panelben élnek.</p>');
+	echo '<h2>Deal-mezők</h2><table class="form-table">';
+	cp_panel_row('Gépkezelő (kezelő) mező', '<input name="f_gk" value="' . esc_attr($o['f_gk']) . '" class="regular-text"> <label><input type="checkbox" name="gk_write" value="1"' . checked(!empty($o['gk_write']), true, false) . '> a panelen választott fő kezelő beíródik a dealbe</label><p class="description">Deal-mező: „Gépkezelő asszisztens” (legördülő). Csak a listában szereplő nevet fogadja el – új kezelőt ott is fel kell venni.</p>');
+	cp_panel_row('Óraszám mező', '<input name="f_hours" value="' . esc_attr($o['f_hours']) . '" class="regular-text"> <label><input type="checkbox" name="h_write" value="1"' . checked(!empty($o['h_write']), true, false) . '> egész órás módosítás visszaírása</label><p class="description">Deal-mező: „Rendelkezésreállás hossza (óra)” – egész szám, a fél órák csak a panelben élnek.</p>');
 	cp_panel_row('Szolgáltatás mezők', '<input name="f_svc" value="' . esc_attr($o['f_svc']) . '" class="regular-text"> <input name="f_svc2" value="' . esc_attr($o['f_svc2']) . '" class="regular-text">');
 	cp_panel_row('Kezdés időpontja', '<input name="f_start" value="' . esc_attr($o['f_start']) . '" class="regular-text">');
 	cp_panel_row('Kihagyott szakaszok', '<textarea name="skip_stages" rows="3" class="large-text">' . esc_textarea($o['skip_stages']) . '</textarea><p class="description">Ezekben a szakaszokban lévő (nem megnyert) dealek nem kerülnek az elszámolásba. Az elvesztett dealek soha.</p>');
@@ -4676,7 +4676,7 @@ function cp_tw_feed() {
 		echo 'forbidden';
 		exit;
 	}
-	$src = array('el' => 'Elszámolás', 'aam' => 'Salesmate AAM', 'import' => 'Táblázat (import)', 'kezi' => 'Kézi');
+	$src = array('el' => 'Elszámolás', 'aam' => 'AAM', 'import' => 'Táblázat (import)', 'kezi' => 'Kézi');
 	nocache_headers();
 	header('Content-Type: text/csv; charset=utf-8');
 	header('X-Robots-Tag: noindex, nofollow');

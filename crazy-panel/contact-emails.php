@@ -179,7 +179,7 @@ function cp_ce_ajax_create() {
 	cp_el_auth();
 	cp_tab_need(array('mail'));
 	if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !function_exists('cp_crm_contact_new')) { cp_el_err('Hibás kérés.'); }
-	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('A Salesmate-be írás a panel beállításaiban ki van kapcsolva.'); }
+	if (empty(cp_panel_opts()['stage_write'])) { cp_el_err('Az írás a panel beállításaiban ki van kapcsolva.'); }
 	global $wpdb;
 	$e = cp_ce_norm(wp_unslash($_POST['e'] ?? ''));
 	$name = trim(mb_substr(sanitize_text_field(wp_unslash($_POST['n'] ?? '')), 0, 120));

@@ -31,7 +31,7 @@ function cp_wd_tick() {
 	/* CRM-szinkron (amíg a Salesmate él) */
 	if (function_exists('cp_crm_state') && get_option('cp_crm_primary') !== '1') {
 		$cs = cp_crm_state();
-		if (!empty($cs['last_ok']) && $now - (int) $cs['last_ok'] > 2 * HOUR_IN_SECONDS) { $issues['crm'] = 'A Salesmate-szinkron ' . floor(($now - (int) $cs['last_ok']) / 3600) . ' órája nem sikerült – a deal-ek adatai elavulhatnak.'; }
+		if (!empty($cs['last_ok']) && $now - (int) $cs['last_ok'] > 2 * HOUR_IN_SECONDS) { $issues['crm'] = 'Az adatfrissítés ' . floor(($now - (int) $cs['last_ok']) / 3600) . ' órája nem sikerült – a deal-ek adatai elavulhatnak.'; }
 	}
 	/* mentés */
 	$ms = get_option('cp_mentes_state', null);
@@ -58,7 +58,7 @@ function cp_wd_tick() {
 	update_option('cp_wd', $w, false);
 }
 function cp_wd_label($k) {
-	$L = array('mail_err' => 'a levelek letöltése', 'mail_cron' => 'a háttérütemező', 'mail_quiet' => 'újra érkeznek levelek', 'crm' => 'a Salesmate-szinkron', 'backup' => 'a napi mentés', 'gdrive' => 'a Google Drive mentés');
+	$L = array('mail_err' => 'a levelek letöltése', 'mail_cron' => 'a háttérütemező', 'mail_quiet' => 'újra érkeznek levelek', 'crm' => 'az adatfrissítés', 'backup' => 'a napi mentés', 'gdrive' => 'a Google Drive mentés');
 	return $L[$k] ?? $k;
 }
 /* a csend hossza csak munkaidőben számolva (H–P 8:00–18:00, budapesti idő) */
