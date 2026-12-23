@@ -873,6 +873,7 @@
     else if (act === 'presave') { const n = $('#pre-name').value.trim(); if (!n) { $('[data-stmsg]').textContent = 'Adj nevet a sablonnak.'; return; } const L = preLoad(), cfg = {}; PRE_KEYS.forEach(k => { cfg[k] = S.cfg[k]; }); const ev = S.cfg.event && S.cfg.event.deal ? S.cfg.event : null; const i = L.findIndex(p => p.name === n); const p = { name: n, cfg, event: ev, at: Date.now() }; if (i >= 0) L[i] = p; else L.push(p); preStore(L); $('#pre-name').value = ''; preDraw(); $('[data-stmsg]').textContent = '„' + n + '” elmentve.'; }
     else if (act === 'export') { const cfg = {}; EXP_KEYS.forEach(k => { cfg[k] = S.cfg[k]; }); const blob = new Blob([JSON.stringify({ crazyBooth: 1, at: new Date().toISOString(), cfg, presets: preLoad() }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crazy-booth-beallitasok.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); $('[data-stmsg]').textContent = 'Exportálva.'; }
     else if (act === 'gallery') { gallery(); }
+    else if (act === 'pxcheck') { const m = $('[data-pxmsg]'); m.hidden = false; m.textContent = 'PixCut keresése…'; try { const r = await window.PixCut.check(); m.textContent = (r.ok ? '✓ ' : '⚠ ') + 'Liene PixCut S1' + (r.model ? ' (' + r.model + ')' : '') + ': ' + r.msg; B.log('pixcut-ellenőrzés: ' + m.textContent); } catch (e) { m.textContent = '✗ ' + e.message; B.log('pixcut-ellenőrzés: ' + e.message); } }
     else if (act === 'phprev' || act === 'phnext') { phStep(act === 'phprev' ? -1 : 1); }
     else if (act === 'sboff') { tpEdit(); }
     else if (act === 'tslot') { S.sbs.act = Number(a.dataset.tslot); await kvSet('sbset:' + evKey(), S.sbs); await loadTemplate(); tplInfo(); modeInfo(); note('Aktív: ' + S.sbs.act + '. sablon' + (S.tpl ? ' (' + S.tpl.shots + ' fotó)' : '') + '.'); }
@@ -1471,6 +1472,7 @@
   async function prForm() {
     let L = []; try { L = (await call(B.printers)) || []; } catch (e) { L = []; }
     S.prSys = L; const sel = printList().filter(Boolean), box = $('[data-prlist]');
+    const pxb = $('[data-pxcheck]'); if (pxb) pxb.hidden = !window.PixCut;
     const sp = $('[data-stprn]'); sp.innerHTML = '<option value="">(az első nyomtató)</option>' + (window.PixCut ? '<option value="pixcut"' + (U().stickerPrinter === 'pixcut' ? ' selected' : '') + '>Liene PixCut S1 – nyomtat és vág (USB)</option>' : '') + L.map(p => '<option' + (p.name === U().stickerPrinter ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
     if (!L.length) { box.innerHTML = '<p class="st-up">Nincs telepített nyomtató ezen a gépen.</p>'; return; }
     box.innerHTML = L.map(p => { const on = sel.includes(p.name) || (!sel.length && p.def), left = paperLeft(p.name), st = prState(p);

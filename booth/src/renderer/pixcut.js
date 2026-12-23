@@ -232,5 +232,19 @@
     } finally { await close(); }
   }
 
-  window.PixCut = { print, printSheet, sheet, LW, LH, _t: { frameJson, frameData, parseJson, toPlt, layout, rrect, jobIds, codes } };
+  /* 12-23: kapcsolat-ellenőrzés a Kezelőből (nyomtatás nélkül): modell, állapot, és ha valami más program fogja a nyomtatót, az ok */
+  async function check() {
+    try { await open(); } catch (e) {
+      await close();
+      if (/claim|access|busy|in use|denied|unable/i.test(e.message || '')) throw new Error('A PixCut-et egy másik program használja – zárd be a Liene saját alkalmazását (Liene Photo / PixCut), majd próbáld újra.');
+      throw e;
+    }
+    try {
+      let model = ''; try { const r = await sendJson({ id: 103, method: 'get-prop', params: ['model', 'firmware-revision'] }); const v = r && r.result; model = Array.isArray(v) ? v.filter(Boolean).join(' · ') : String(v || ''); } catch (e) { /* tájékoztató */ }
+      const p = await props(), c = codes(p.al);
+      const ok = p.st === '20';
+      return { ok, model, msg: ok ? 'Kész a nyomtatásra' : p.st === '40' ? 'Épp dolgozik' : p.st === '30' ? 'Alszik – ébreszd fel' : p.st === '60' ? (why(c) || 'Hibaállapotban van') : 'Állapot: ' + (p.st || 'ismeretlen') };
+    } finally { await close(); }
+  }
+  window.PixCut = { print, printSheet, sheet, check, LW, LH, _t: { frameJson, frameData, parseJson, toPlt, layout, rrect, jobIds, codes } };
 })();
