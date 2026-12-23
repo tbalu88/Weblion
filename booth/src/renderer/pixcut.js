@@ -241,7 +241,7 @@
     }
     try {
       let model = ''; try { const r = await sendJson({ id: 103, method: 'get-prop', params: ['model', 'firmware-revision'] }); const v = r && r.result; model = Array.isArray(v) ? v.filter(Boolean).join(' · ') : String(v || ''); } catch (e) { /* tájékoztató */ }
-      let media = ''; try { const r = await sendJson({ id: 104, method: 'get-prop', params: ['media-size'] }); const v = r && r.result; const m = parseInt(JSON.stringify(v).replace(/\D+/g, ' ').trim().split(' ').find(x => /^5\d{3}$/.test(x)) || '', 10); media = m === 5013 ? 'papír: 4×7" matrica' : m === 5012 ? 'papír: 4×6" fotó – erre nem tud vágni' : m ? 'papír: ismeretlen (' + m + ')' : ''; } catch (e) { /* tájékoztató */ }
+      let media = ''; try { const r = await sendJson({ id: 104, method: 'get-prop', params: ['media-size'] }); const v = r && r.result; const m = parseInt(JSON.stringify(v).replace(/\D+/g, ' ').trim().split(' ').find(x => /^5\d{3}$/.test(x)) || '', 10); media = m === 5013 || m === 5009 ? 'papír: 4×7" matrica' : m === 5012 ? 'papír: 4×6" fotó – erre nem tud vágni' : m ? 'papír: ismeretlen (' + m + ')' : ''; } catch (e) { /* tájékoztató */ }
       const p = await props(), c = codes(p.al);
       const ok = p.st === '20';
       return { ok, model: [model, media].filter(Boolean).join(' · '), msg: ok ? 'Kész a nyomtatásra' : p.st === '40' ? 'Épp dolgozik' : p.st === '30' ? 'Alszik – ébreszd fel' : p.st === '60' ? (why(c) || 'Hibaállapotban van') : 'Állapot: ' + (p.st || 'ismeretlen') };

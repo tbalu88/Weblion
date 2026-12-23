@@ -1689,7 +1689,16 @@
     c.cbStrip = !!strip; return c;
   }
   async function reprint() {
-    const img = await loadImg(S.photoSrc), c = sheetFrom(img);
+    const img = await loadImg(S.photoSrc);
+    /* 12-23: AI matrica a galériából – újra kiszámolt vágóvonallal a PixCut-re (a galéria a nyers AI-képet tárolja); régebbi ívnél: csak AI matrica módban, álló 9:16 körüli kép */
+    const ms = U().modes || [], ar = img.naturalWidth / img.naturalHeight;
+    if (window.PixCut && (stkIdHas(S.lastPhoto) || (ms.includes('aisticker') && !ms.includes('ai') && !ms.includes('aidraw') && ar > 0.5 && ar < 0.62))) {
+      show('busy'); const say = tx => { $('[data-busyt]').textContent = tx; };
+      try { const st = stkBuild(img, '4x7'); say('Matricaív nyomtatása…'); await window.PixCut.printSheet(st.sheet, st.polys, tx => { say(tx); B.log('pixcut: ' + tx); }); counted(S.lastPhoto, 1); B.log('AI matrica: ív újranyomtatva a galériából'); say('Kész! Vedd ki a matricaívet.'); await sleep(2500); show('photo'); }
+      catch (e) { show('photo'); err(e.message); }
+      return;
+    }
+    const c = sheetFrom(img);
     show('busy'); $('[data-busyt]').textContent = 'Nyomtatás…';
     S.cutOnce = c.cbStrip; try { const r = await doPrint(c, S.phCopies || 1, S.lastPhoto); $('[data-busyt]').textContent = r.remote ? 'Elküldve a nyomtatóra!' : 'Kész!'; await sleep(1800); show('photo'); }
     catch (e) { show('photo'); err(e.message); }
@@ -1698,7 +1707,7 @@
   /* matrica-ív: a vendég fotói (csíknál váltakozva) egy íven, a matricanyomtatóra; nyomatnak számít (korlát, papír) */
   async function stickerOut(imgs) {
     /* 0.21.0: Liene PixCut S1 – a matricaív nyomtatása és kivágása egy feladatként (csak Macen van window.PixCut) */
-    if (U().stickerPrinter === 'pixcut') {
+    if (U().stickerPrinter === 'pixcut' || (!U().stickerPrinter && await pxConnected())) {   /* 12-23: ha nincs külön matricanyomtató választva, a csatlakoztatott PixCut */
       if (!window.PixCut) throw new Error('A PixCut matricanyomtató csak a Mac-es Crazy Boothban érhető el.');
       await window.PixCut.print(imgs, Number(U().stickerGrid) || 4, U().stickerBleed != null ? U().stickerBleed : 1.5, t => { const e = $('[data-busyt]'); if (e) e.textContent = t; if (S.scr === 'settings') { const m = $('[data-stmsg]'); if (m) m.textContent = t; } B.log('pixcut: ' + t); });   /* 12-23: a Kezelőben a próba-ív állapota is látszik */
       B.log('matrica-ív: PixCut S1'); return;
@@ -1710,6 +1719,7 @@
   }
   async function stickerPrint() {
     clearTimeout(S.idleT);
+    if (S.mode === 'aisticker' && S.stk) return stkPrint();   /* 12-23: AI matricánál a „Matrica” gomb is az AI-ívet nyomtatja (a PixCut-re) */
     const a = allowed(S.lastPhoto, 1); if (!a.n) { err(a.why); idle(); return; }
     show('busy'); $('[data-busyt]').textContent = 'Matrica-ív nyomtatása…';
     try { await stickerOut(S.pick ? S.shots : (S.pool || S.shots)); counted(S.lastPhoto, 1); $('[data-busyt]').textContent = 'Kész! Vedd ki a matricákat a nyomtatóból.'; await sleep(2500); show('start'); }
@@ -2124,14 +2134,8 @@
       clearInterval(S.aiT); busyBar(1);
       const ai = await loadImg(r.img); S.lastPhoto = r.photo || aiId; S.aiInfo = { left: r.left, style: 'AI matrica' };
       call(B.keep, ev.ev, ev.deal || 0, ev.date || '', S.lastPhoto, r.img, { kind: 'ai' }).catch(() => {});
-      /* ív: 300 dpi, 3 mm margó, az AI-kép beleférve; vágóvonal 1 mm-rel a matricák körül */
-      const SW = 1200, SH = c.paper === '4x6' ? 1800 : 2100, m = Math.round(3 / 25.4 * 300), aw = ai.naturalWidth, ah = ai.naturalHeight, kk = Math.min((SW - 2 * m) / aw, (SH - 2 * m) / ah), dw = aw * kk, dh = ah * kk, dx = (SW - dw) / 2, dy = (SH - dh) / 2;
-      const t = BoothStk.trace(ai, { offsetFrac: (1 / 25.4 * 300) / dh });
-      if (!t.polys.length) throw new Error('Az AI-képen nem találtam matricát – próbáld újra.');
-      const sheet = document.createElement('canvas'); sheet.width = SW; sheet.height = SH; const gs = sheet.getContext('2d'); gs.fillStyle = '#fff'; gs.fillRect(0, 0, SW, SH); gs.drawImage(ai, dx, dy, dw, dh);
-      const polys = t.polys.map(p => p.map(([x, y]) => [dx + x * dw, dy + y * dh]));
-      /* a vágóvonalakon kívüli rész fehér (pl. szürke AI-háttérnél ne nyomtasson feleslegesen) */
-      gs.save(); gs.beginPath(); gs.rect(0, 0, SW, SH); polys.forEach(p => { p.forEach(([x, y], i) => i ? gs.lineTo(x, y) : gs.moveTo(x, y)); gs.closePath(); }); gs.fillStyle = '#fff'; gs.fill('evenodd'); gs.restore();
+      const { sheet, polys } = stkBuild(ai, c.paper);
+      stkIdAdd(S.lastPhoto);
       S.stk = { sheet, polys, paper: c.paper };
       B.log('AI matrica: ' + polys.length + ' matrica (kért: ' + c.n + (name ? ' + név' : '') + '), papír ' + c.paper);
       /* előnézet: az ív a vágóvonalakkal (piros szaggatott – ez nem nyomtatódik) */
@@ -2144,6 +2148,20 @@
       clearInterval(S.aiT); await Promise.race([liveOff().catch(() => {}), sleep(3000)]); pose(''); $('[data-cd]').textContent = '';
       show('start'); if (!(e instanceof Cancel)) err((stage === 'ai' ? 'AI matrica: ' : '') + e.message);
     } finally { S.busy = false; S.cancel = false; clearInterval(S.aiT); }
+  }
+  /* 12-23: matricaív az AI-képből (vágóvonalakkal) – az elkészítéskor és a galériából újranyomtatáskor is */
+  const stkIdAdd = id => { const L = lsGet('cb_stkids', []); if (id && !L.includes(id)) { L.push(id); lsSet('cb_stkids', L.slice(-300)); } };
+  const stkIdHas = id => lsGet('cb_stkids', []).includes(id);
+  function stkBuild(ai, paper) {
+      /* ív: 300 dpi, 3 mm margó, az AI-kép beleférve; vágóvonal 1 mm-rel a matricák körül */
+      const SW = 1200, SH = paper === '4x6' ? 1800 : 2100, m = Math.round(3 / 25.4 * 300), aw = ai.naturalWidth, ah = ai.naturalHeight, kk = Math.min((SW - 2 * m) / aw, (SH - 2 * m) / ah), dw = aw * kk, dh = ah * kk, dx = (SW - dw) / 2, dy = (SH - dh) / 2;
+      const t = BoothStk.trace(ai, { offsetFrac: (1 / 25.4 * 300) / dh });
+      if (!t.polys.length) throw new Error('Az AI-képen nem találtam matricát – próbáld újra.');
+      const sheet = document.createElement('canvas'); sheet.width = SW; sheet.height = SH; const gs = sheet.getContext('2d'); gs.fillStyle = '#fff'; gs.fillRect(0, 0, SW, SH); gs.drawImage(ai, dx, dy, dw, dh);
+      const polys = t.polys.map(p => p.map(([x, y]) => [dx + x * dw, dy + y * dh]));
+      /* a vágóvonalakon kívüli rész fehér (pl. szürke AI-háttérnél ne nyomtasson feleslegesen) */
+      gs.save(); gs.beginPath(); gs.rect(0, 0, SW, SH); polys.forEach(p => { p.forEach(([x, y], i) => i ? gs.lineTo(x, y) : gs.moveTo(x, y)); gs.closePath(); }); gs.fillStyle = '#fff'; gs.fill('evenodd'); gs.restore();
+      return { sheet, polys };
   }
   async function stkPrint() {
     show('busy'); const say = tx => { $('[data-busyt]').textContent = tx; }; say('Matricaív nyomtatása…');
