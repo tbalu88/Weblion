@@ -1692,7 +1692,7 @@
     /* 0.21.0: Liene PixCut S1 – a matricaív nyomtatása és kivágása egy feladatként (csak Macen van window.PixCut) */
     if (U().stickerPrinter === 'pixcut') {
       if (!window.PixCut) throw new Error('A PixCut matricanyomtató csak a Mac-es Crazy Boothban érhető el.');
-      await window.PixCut.print(imgs, Number(U().stickerGrid) || 4, U().stickerBleed != null ? U().stickerBleed : 1.5, t => { const e = $('[data-busyt]'); if (e) e.textContent = t; B.log('pixcut: ' + t); });
+      await window.PixCut.print(imgs, Number(U().stickerGrid) || 4, U().stickerBleed != null ? U().stickerBleed : 1.5, t => { const e = $('[data-busyt]'); if (e) e.textContent = t; if (S.scr === 'settings') { const m = $('[data-stmsg]'); if (m) m.textContent = t; } B.log('pixcut: ' + t); });   /* 12-23: a Kezelőben a próba-ív állapota is látszik */
       B.log('matrica-ív: PixCut S1'); return;
     }
     const name = U().stickerPrinter || printList()[0] || '';
