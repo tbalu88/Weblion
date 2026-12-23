@@ -1819,12 +1819,12 @@
     return F;
   }
   function guestForm(mode) {
-    const u = U(), F = mode === 'name' ? [['name', 'A neved a matricára', 'text', true]] : formFields(mode);
+    const u = U(), F = mode === 'name' ? [['name', 'A neved a matricára (nem kötelező)', 'text', false]] : formFields(mode);   /* 12-23: matricánál a név nem kötelező, hozzájárulás nem kell */
     const osk = u.osk !== false;
     $('[data-gfh]').textContent = mode === 'send' ? 'Küldés e-mailben' : mode === 'name' ? 'Mi legyen a matricaíveden?' : 'Mielőtt fotózunk…';
     $('[data-gfsend]').textContent = mode === 'send' ? 'Küldés' : 'Tovább';
     $('[data-gform]').innerHTML = F.map(f => '<label>' + esc(f[1]) + (f[3] ? ' *' : '') + '<input name="' + f[0] + '" type="' + (f[2] === 'email' ? 'email' : 'text') + '"' + (osk ? ' inputmode="none"' : '') + ' maxlength="' + (f[2] === 'email' ? 190 : 120) + '" spellcheck="false" autocapitalize="off"></label>').join('') +
-      '<label class="gf-c"><input type="checkbox" name="consent"> <span>' + esc(u.consentText || CONSENT_DEF) + '</span></label>';
+      (mode === 'name' ? '' : '<label class="gf-c"><input type="checkbox" name="consent"> <span>' + esc(u.consentText || CONSENT_DEF) + '</span></label>');
     $('[data-gferr]').textContent = ''; $('[data-osk]').hidden = !osk;
     show('form'); oskDraw();
     const first = $('[data-gform] input[name]'); if (first) { first.focus(); OSK.t = first; }
