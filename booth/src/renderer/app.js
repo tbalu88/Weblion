@@ -1237,6 +1237,8 @@
   }
   async function upStatus() { const r = await B.cloudStatus(); if (!r || !r.ok) return ''; const s = r.v; return s.queued ? 'Feltöltésre vár: ' + s.queued + ' kép' + (s.err ? ' (' + s.err + ')' : '') : (S.cfg.boothKey ? 'Minden kép feltöltve' + (s.sent ? ' (' + s.sent + ')' : '') : 'Nincs gépkulcs – a képek csak a gépen vannak'); }
   /* ---------- v11: figyelmeztetések a kezdőképernyőn (net, feltöltési sor, gépkulcs, kamera) */
+  /* 12-23: csatlakoztatott Liene PixCut (csak Macen; USB-n, nem rendszernyomtató) */
+  async function pxConnected() { try { return !!(window.PixCut && navigator.usb && (await navigator.usb.getDevices()).some(d => d.vendorId === 0x302c)); } catch (e) { return false; } }
   async function warnings() {
     let L = [];
     if (!navigator.onLine) L.push(['Nincs internet – a képek a gépen várnak, a QR később is működik', 'mid']);
@@ -1251,8 +1253,9 @@
     /* 2026-11-26: a nyomtató állapota a kezdőképernyőn is (ki van kapcsolva, kifogyott) – csak ha van nyomtatós mód */
     /* 12-11: ha a Nyomtatás fülön egyetlen nyomtató sincs bejelölve, erről szól a jelzés (nem a rendszer alapértelmezett nyomtatójáról) */
     const noPrn = !(U().printers || []).filter(Boolean).length && !S.cfg.printer;
-    if (!remote() && !isStation() && noPrn && modeList().some(k => !MODES[k].clip)) L.push(['Nincs kiválasztott nyomtató – Kezelő → Nyomtatás fülön jelöld be, melyikre nyomtasson', '']);
-    if (!remote() && !isStation() && !noPrn && B.printers && modeList().some(k => !MODES[k].clip)) {
+    const px = await pxConnected(), needPrn = modeList().some(k => !MODES[k].clip && !(k === 'aisticker' && px));   /* 12-23: AI matricához a csatlakoztatott PixCut elég */
+    if (!remote() && !isStation() && noPrn && needPrn) L.push(['Nincs kiválasztott nyomtató – Kezelő → Nyomtatás fülön jelöld be, melyikre nyomtasson', '']);
+    if (!remote() && !isStation() && !noPrn && B.printers && needPrn) {
       try { const pr = ((await B.printers()).v) || []; printList().forEach(name => { const p = name ? pr.find(x => x.name === name) : (pr.find(x => x.def || x.isDefault) || pr[0]); if (!p) { if (name) L.push(['Nyomtató nem található: ' + name, '']); return; } const st = prState(p); if (st[0] === 'bad') L.push(['Nyomtató (' + pName(p.name) + '): ' + st[1], '']); }); } catch (e) { /* */ }
     }
     if (B.picInfo) { try { const pi = await call(B.picInfo); if (pi.bad) L.push(['A választott mentési hely nem elérhető (' + pi.set + ') – a képek az alap mappába mennek', 'mid']); } catch (e) { /* */ } }
@@ -1502,7 +1505,9 @@
     } catch (e) { add(S.cfg.mock ? 'mid' : 'bad', 'Kamera', e.message); }
     const ms = modeList(), clips = ms.filter(k => MODES[k].clip);
     if (clips.length) add(window.MediaRecorder ? 'ok' : 'bad', 'Videó', window.MediaRecorder ? (window.BoothClips.pickMime().indexOf('mp4') >= 0 ? 'MP4' : 'WebM') + ' formátumban' : 'ezen a gépen nem készíthető videó');
-    if (ms.some(k => !MODES[k].clip)) {
+    const px = await pxConnected();
+    if (px) add('ok', 'Matricanyomtató', 'Liene PixCut S1 csatlakoztatva');
+    if (ms.some(k => !MODES[k].clip && !(k === 'aisticker' && px))) {
       if (remote()) {
         try { const q = await tmo(call(B.printq, 'GET', '/print/status?ev=' + (S.cfg.event && S.cfg.event.ev)), 15000, 'a nyomtatóállomás'); add(q.stations && q.stations.length ? 'ok' : 'mid', 'Nyomtatás', 'nyomtatóállomáson' + (q.stations && q.stations.length ? ' (' + q.stations.join(', ') + ')' : ' – az elmúlt 10 percben nem jelentkezett állomás') + (q.new ? ' · sorban: ' + q.new : '')); }
         catch (e) { add('bad', 'Nyomtatás', 'nyomtatóállomás: ' + e.message); }
