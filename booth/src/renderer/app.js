@@ -276,7 +276,7 @@
     const CPx = U().camProps || {}, sv = Object.assign({}, sv0); Object.keys(sv).forEach(k => { if (CPx[k]) sv[k] = String(CPx[k]); });   /* 12-14: a kezelő beállítása az irányadó (a régi, hibásan mentett érték nem) */
     /* 12-14: a visszaállítás elbukhat (a kamera USB-n nem válaszol) – ilyenkor az élőkép ISO-jával (pl. 100) sötét kép készült.
        Kulcsonként legfeljebb 3 próba, utána visszaolvassuk a kamerából, és ha még mindig nem a fotó értéke, újra beállítjuk. */
-    const setK = async k => { for (let a = 1; a <= 3; a++) { try { await call(B.camSet, k, sv[k]); return true; } catch (e) { B.log('fotó-beállítás vissza (' + k + ', ' + a + '. próba): ' + e.message); await sleep(300); } } return false; };
+    const setK = async k => { for (let a = 1; a <= 3; a++) { try { await call(B.camSet, k, sv[k]); return true; } catch (e) { B.log('fotó-beállítás vissza (' + k + ', ' + a + '. próba): ' + e.message); if (/nem válaszol|nem érhető el|nem csatlakozik/i.test(e.message)) S.camBadAt = Date.now(); await sleep(300); } } return false; };
     for (const k of LV_KEYS.slice().reverse()) if (sv[k]) await setK(k);
     if (B.camProps) {
       for (let a = 1; a <= 2; a++) {
@@ -2324,6 +2324,21 @@
     try { const k = await call(B.procKill); note('Bezárva: ' + ((k && k.length ? k : L).join(', ')) + ' – a kamera újracsatlakozik.'); if (B.camReset) await call(B.camReset).catch(() => {}); }
     catch (e) { err('Nem sikerült bezárni: ' + e.message); }
   }
+  /* 12-23: kamera-figyelő – ha a fényképező megszakadt (pl. Selfie #3, 12.22.: táp / USB), a kezdőképernyőn percenként
+     újrapróbálja; ha a fényképező visszajön, magától folytatja (programújraindítás nélkül), ha nem, a kamerakezelőt újraindítja */
+  async function camWatch() {
+    if (WEB() || !B.camInit || S.busy || S.scr !== 'start' || !S.camBadAt) return;
+    try {
+      const r = await tmo(call(B.camInit), 20000, 'a fényképezőgép'); S.camBadAt = 0; if (typeof r === 'string' && r) S.camName = r;
+      note('A fényképezőgép újra csatlakozott – lehet fotózni.'); B.log('kamera-figyelő: a fényképező újra elérhető');
+      if (B.camSet && U().camProps) { const c = await camApply(U().camProps); if (c.errs.length) B.log('kamerabeállítás: ' + c.errs.join(' · ')); }
+      warnings();
+    } catch (e) {
+      B.log('kamera-figyelő: még nem elérhető (' + e.message + ') – a kamerakezelő újraindítása');
+      if (B.camReset) await call(B.camReset).catch(() => {});
+    }
+  }
+  setInterval(() => { camWatch().catch(() => {}); }, 60000);
   async function initCam() {
     await conflictCheck();
     try { await call(B.camInit); } catch (e) {
