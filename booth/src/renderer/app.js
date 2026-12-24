@@ -2140,8 +2140,11 @@
       B.log('AI matrica: ' + polys.length + ' matrica (kért: ' + c.n + (name ? ' + név' : '') + '), papír ' + c.paper);
       /* előnézet: az ív a vágóvonalakkal (piros szaggatott – ez nem nyomtatódik) */
       const out = $('[data-out]'), vo = $('[data-outv]'); vo.hidden = true; vo.removeAttribute('src'); out.hidden = false; out.width = sheet.width; out.height = sheet.height;
-      const g = out.getContext('2d'); g.drawImage(sheet, 0, 0); g.strokeStyle = 'rgba(225,40,40,.9)'; g.lineWidth = 5; g.setLineDash([16, 10]);
-      polys.forEach(p => { g.beginPath(); p.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.stroke(); }); g.setLineDash([]);
+      /* 12-24: kivágott matricák látszata – halvány alap, a matricák fehéren, puha árnyékkal (a vágóvonal így is látszik; nem nyomtatódik) */
+      const g = out.getContext('2d'), all = new Path2D(); polys.forEach(p => { p.forEach(([x, y], i) => i ? all.lineTo(x, y) : all.moveTo(x, y)); all.closePath(); });
+      g.fillStyle = '#E9EBEF'; g.fillRect(0, 0, out.width, out.height);
+      g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 22; g.shadowOffsetY = 7; g.fillStyle = '#fff'; g.fill(all); g.restore();
+      g.save(); g.clip(all); g.drawImage(sheet, 0, 0); g.restore();
       S.shots = [ai]; S.pool = null; S.pick = false; S.pending = null; S.copies = 1; $('[data-cpn]').textContent = 1;
       S.busy = false; aiReview(false);
     } catch (e) {
