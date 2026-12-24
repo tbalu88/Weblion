@@ -2104,7 +2104,7 @@
   function stkPrompt(c, name) {
     const th = c.lib ? c.lib.prompt + (c.custom ? '; also: ' + c.custom : '') : c.theme === 'sajat' ? (c.custom || 'fun expressive poses') : STK_THEMES[c.theme] + (c.custom ? '; also: ' + c.custom : '');
     return '[[STICKER]] Create a printable die-cut sticker sheet from the person or people in this photo. Draw exactly ' + c.n + ' separate stickers of the same person(s) in different poses and outfits. Theme: ' + th + '. Style: high quality semi-realistic cartoon illustration with clean bold lines and vivid colors. Keep every face clearly recognizable and show the same people as in the photo in every sticker; never add other people. Each sticker has a thick white border and a thin dark outline around it, like a real die-cut sticker. Arrange the stickers in a neat grid with generous empty space between them (at least 3% of the sheet width); stickers never touch or overlap each other and never touch the edges of the image. Plain pure white background, no shadows, textures, frames or patterns.' +
-      (name ? ' At the top add one extra sticker with the name "' + name + '" in large decorative lettering matching the theme, with the same thick white border and thin dark outline. Apart from that name, no other text, letters or numbers anywhere.' : ' No text, letters or numbers anywhere.');
+      ' IMPORTANT: the theme only describes scenes, props and decorations. Never change who the person is: keep their gender, age, face, hairstyle, hair color, skin tone and body type exactly as in the photo in every sticker, and choose outfits that suit that person.' + (name ? ' At the top add one extra sticker with the name "' + name + '" in large decorative lettering matching the theme, with the same thick white border and thin dark outline. Apart from that name, no other text, letters or numbers anywhere.' : ' No text, letters or numbers anywhere.');
   }
   async function runAiSticker() {
     if (S.busy) return; S.busy = true; S.cancel = false; S.mode = 'aisticker'; S.stk = null; clearTimeout(S.idleT);
@@ -2158,7 +2158,10 @@
       const t = BoothStk.trace(ai, { offsetFrac: (1 / 25.4 * 300) / dh });
       if (!t.polys.length) throw new Error('Az AI-képen nem találtam matricát – próbáld újra.');
       const sheet = document.createElement('canvas'); sheet.width = SW; sheet.height = SH; const gs = sheet.getContext('2d'); gs.fillStyle = '#fff'; gs.fillRect(0, 0, SW, SH); gs.drawImage(ai, dx, dy, dw, dh);
-      const polys = t.polys.map(p => p.map(([x, y]) => [dx + x * dw, dy + y * dh]));
+      let polys = t.polys.map(p => p.map(([x, y]) => [dx + x * dw, dy + y * dh]));
+      /* 12-24: tartalom nélküli (szinte csak fehér) matrica kimarad – az AI néha üres formát rajzol */
+      const px = gs.getImageData(0, 0, SW, SH).data, full = (p) => { const P = new Path2D(); p.forEach(([x, y], i) => i ? P.lineTo(x, y) : P.moveTo(x, y)); P.closePath(); let xs = p.map(q => q[0]), ys = p.map(q => q[1]), n = 0, ink = 0; for (let y = Math.max(0, Math.min(...ys) | 0); y < Math.min(SH, Math.max(...ys)); y += 6) for (let x = Math.max(0, Math.min(...xs) | 0); x < Math.min(SW, Math.max(...xs)); x += 6) { if (!gs.isPointInPath(P, x, y)) continue; n++; const i = ((y | 0) * SW + (x | 0)) * 4; if (px[i] + px[i + 1] + px[i + 2] < 690) ink++; } return n === 0 || ink / n > 0.12; };
+      const kept = polys.filter(full); if (kept.length) polys = kept;
       /* a vágóvonalakon kívüli rész fehér (pl. szürke AI-háttérnél ne nyomtasson feleslegesen) */
       gs.save(); gs.beginPath(); gs.rect(0, 0, SW, SH); polys.forEach(p => { p.forEach(([x, y], i) => i ? gs.lineTo(x, y) : gs.moveTo(x, y)); gs.closePath(); }); gs.fillStyle = '#fff'; gs.fill('evenodd'); gs.restore();
       return { sheet, polys };
