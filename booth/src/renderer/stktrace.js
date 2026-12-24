@@ -55,6 +55,16 @@
       comps.push({ id: n, area, x0, y0, x1, y1 });
     }
     const minA = (opts.minAreaFrac || 0.002) * N;
+    /* 12-24: a ráhagyás nem lépheti át a szomszéd matricák felé eső felezővonalat (legalább ~0,5 mm hézaggal) – így két közeli
+       matrica vágóvonala soha nem ér össze; ahol van hely, marad a teljes ráhagyás */
+    const big = new Uint8Array(n + 1); comps.forEach(cp => { if (cp.area >= minA) big[cp.id] = 1; });
+    const own = new Int32Array(N); let qh = 0, qt = 0;
+    for (let i = 0; i < N; i++) if (lab[i] && big[lab[i]]) { own[i] = lab[i]; q[qt++] = i; }
+    while (qh < qt) { const i = q[qh++], x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !own[j]) { own[j] = own[i]; q[qt++] = j; } }
+    const G = Math.max(1, Math.round(R / 2)), dB = new Int32Array(N).fill(-1); qh = 0; qt = 0;
+    for (let i = 0; i < N; i++) { const x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && own[j] !== own[i]) { dB[i] = 0; q[qt++] = i; break; } }
+    while (qh < qt) { const i = q[qh++], x = i % W; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && dB[j] < 0) { dB[j] = dB[i] + 1; q[qt++] = j; } }
+    const okAt = (id, gx, gy) => { if (gx < 0 || gy < 0 || gx >= W || gy >= H) return true; const gi = gy * W + gx; return lab[gi] === id || (own[gi] === id && (dB[gi] < 0 || dB[gi] >= G)); };
     const off = []; for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++) if (x * x + y * y <= R * R) off.push([x, y]);
     const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]]; /* óramutató szerint (y lefelé) */
     const polys = [];
@@ -65,7 +75,7 @@
       for (let y = cp.y0; y <= cp.y1; y++) for (let x = cp.x0; x <= cp.x1; x++) if (lab[y * W + x] === cp.id) {
         const edge = !(x > 0 && x < W - 1 && y > 0 && y < H - 1 && lab[y * W + x - 1] === cp.id && lab[y * W + x + 1] === cp.id && lab[y * W + x - W] === cp.id && lab[y * W + x + W] === cp.id);
         if (!edge) { L[(y - oy) * w + (x - ox)] = 1; continue; }
-        for (const [dx, dy] of off) L[(y + dy - oy) * w + (x + dx - ox)] = 1;
+        for (const [dx, dy] of off) if (okAt(cp.id, x + dx, y + dy)) L[(y + dy - oy) * w + (x + dx - ox)] = 1;
       }
       fill(L, w, h);
       /* Moore-féle körbejárás a legfelső-legbalabb pontból */
