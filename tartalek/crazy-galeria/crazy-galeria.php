@@ -621,9 +621,9 @@ function cg_ai_open() { return get_option('cg_ai_open', '1') === '1'; }
 function cg_ai_log($e) { $L = get_option('cg_ai_log', array()); if (!is_array($L)) { $L = array(); } array_unshift($L, $e); update_option('cg_ai_log', array_slice($L, 0, 300), false); }
 function cg_ai_ratio($w, $h) { $r = $h ? $w / $h : 1; foreach (array(array(1.6, '16:9'), array(1.4, '3:2'), array(1.15, '4:3'), array(0.87, '1:1'), array(0.72, '3:4'), array(0.6, '2:3')) as $x) { if ($r >= $x[0]) { return $x[1]; } } return '9:16'; }
 /* egy kép az OpenRouteren át: visszaad array(png-bájtok, költség) vagy WP_Error */
-function cg_ai_call($prompt, $jpeg, $w, $h) {
+function cg_ai_call($prompt, $jpeg, $w, $h, $model = '') {
 	$key = cg_ai_key(); if ($key === '') { return new WP_Error('nokey', 'Az AI nincs beállítva (hiányzik a kulcs a panelben).'); }
-	$model = cg_ai_model();
+	$model = in_array($model, explode(',', CG_AI_MODELS), true) ? $model : cg_ai_model(); /* 12-24: a gép választhat motort (fehérlista) */
 	$body = array('model' => $model, 'prompt' => $prompt, 'input_references' => array(array('type' => 'image_url', 'image_url' => array('url' => 'data:image/jpeg;base64,' . base64_encode($jpeg)))), 'aspect_ratio' => cg_ai_ratio($w, $h));
 	if (strpos($model, 'google/') === 0) { $body['resolution'] = '2K'; } else { $body['quality'] = 'high'; }
 	$ch = curl_init(CG_AI_API);
@@ -691,6 +691,7 @@ add_action('rest_api_init', function () {
 		/* 2026-12-04: a gépenkénti AI-darabszám-korlát a felhasználó kérésére megszűnt – csak a rendezvény AI-kerete (limit) korlátoz */
 		if ($wpdb->get_var($wpdb->prepare('SELECT id FROM ' . cg_t() . ' WHERE ev = %s AND photo = %s', $ev, $ph))) { return new WP_REST_Response(array('ok' => false, 'code' => 'dup', 'message' => 'Ez a kép már elkészült.'), 409); }
 		$prompt = trim(wp_strip_all_tags((string) $req->get_param('prompt')));
+		$aim = ''; if (preg_match('#^\[\[M:([a-z0-9./_-]{3,60})\]\]#', $prompt, $mm)) { $aim = $mm[1]; $prompt = trim(substr($prompt, strlen($mm[0]))); } /* 12-24: gépenkénti AI-motor */
 		if ($prompt === '' || mb_strlen($prompt) > (strpos($prompt, '[[STICKER]]') === 0 ? 10000 : 2000)) { return $fail('bad', 'Hiányzó vagy túl hosszú utasítás.', 400); } /* 12-17: a matricaív-prompt hosszabb lehet */
 		/* 12-17: AI matricaív („[[STICKER]]” a prompt elején): a névfelirat-matrica szándékos, ezt nem szűrjük; minden más szöveg tilos */
 		$stk = strpos($prompt, '[[STICKER]]') === 0; if ($stk) { $prompt = trim(substr($prompt, 11)); }
@@ -709,7 +710,7 @@ add_action('rest_api_init', function () {
 		$tmp = cg_tmp('jpg'); $sv = $ed->save($tmp, 'image/jpeg');
 		if (is_wp_error($sv)) { return $fail('bad', 'A kép nem dolgozható fel.', 500); }
 		$jpeg = (string) @file_get_contents($sv['path']); @unlink($sv['path']); @unlink($tmp);
-		$r = cg_ai_call($prompt, $jpeg, (int) $sv['width'], (int) $sv['height']);
+		$r = cg_ai_call($prompt, $jpeg, (int) $sv['width'], (int) $sv['height'], $aim);
 		if (is_wp_error($r)) { $d = $r->get_error_data(); return $fail($r->get_error_code(), $r->get_error_message(), $r->get_error_code() === 'nokey' ? 503 : 502, is_string($d) ? $d : ''); }
 		list($png, $cost) = $r;
 		/* mentés a galériába: 2000 px-es JPG + bélyegkép (mint a feltöltésnél) */
