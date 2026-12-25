@@ -1464,6 +1464,19 @@
     return u;
   }
   async function musicInfo() { let m = null; try { m = await kvGet('music'); } catch (e) { /* */ } $('[data-musicinfo]').textContent = m && m.blob ? 'Zene: ' + m.name + ' (' + Math.round(m.blob.size / 1024) + ' KB)' : 'Nincs zene kiválasztva.'; }
+  /* 12-25: kész matricaív fájlból – AI nélkül: vágóvonal, szürke szél fehérítése, előnézet, nyomtatás és vágás */
+  $('[data-stkready]').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 25 * 1024 * 1024) { $('[data-stmsg]').textContent = 'A kép túl nagy (max. 25 MB).'; return; }
+    if (S.cfgDirty) { const sb = $('[data-act=save]'); if (sb) sb.click(); await sleep(600); }
+    try {
+      const img = await loadImg(URL.createObjectURL(f)), paper = stkCfg().paper, { sheet, polys } = stkBuild(img, paper);
+      B.log('kész matricaív fájlból: ' + f.name + ' – ' + polys.length + ' matrica, papír ' + paper);
+      S.mode = 'aisticker'; S.stk = { sheet, polys, paper }; S.lastPhoto = null; S.aiInfo = { style: 'Kész matricaív' };
+      stkPreview(sheet, polys);
+      S.shots = [img]; S.pool = null; S.pick = false; S.pending = null; S.copies = 1; $('[data-cpn]').textContent = 1; S.busy = false; aiReview(true);
+    } catch (x) { $('[data-stmsg]').textContent = 'Kész matricaív: ' + x.message; }
+  });
   $('[data-stkfile]').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.size > 25 * 1024 * 1024) { $('[data-stmsg]').textContent = 'A kép túl nagy (max. 25 MB).'; return; }
@@ -2151,12 +2164,7 @@
       S.stk = { sheet, polys, paper: c.paper };
       B.log('AI matrica: ' + polys.length + ' matrica (kért: ' + c.n + (name ? ' + név' : '') + '), papír ' + c.paper);
       /* előnézet: az ív a vágóvonalakkal (piros szaggatott – ez nem nyomtatódik) */
-      const out = $('[data-out]'), vo = $('[data-outv]'); vo.hidden = true; vo.removeAttribute('src'); out.hidden = false; out.width = sheet.width; out.height = sheet.height;
-      /* 12-24: kivágott matricák látszata – halvány alap, a matricák fehéren, puha árnyékkal (a vágóvonal így is látszik; nem nyomtatódik) */
-      const g = out.getContext('2d'), all = new Path2D(); polys.forEach(p => { p.forEach(([x, y], i) => i ? all.lineTo(x, y) : all.moveTo(x, y)); all.closePath(); });
-      g.fillStyle = '#E9EBEF'; g.fillRect(0, 0, out.width, out.height);
-      g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 22; g.shadowOffsetY = 7; g.fillStyle = '#fff'; g.fill(all); g.restore();
-      g.save(); g.clip(all); g.drawImage(sheet, 0, 0); g.restore();
+      stkPreview(sheet, polys);
       S.shots = [ai]; S.pool = null; S.pick = false; S.pending = null; S.copies = 1; $('[data-cpn]').textContent = 1;
       S.busy = false; aiReview(false);
     } catch (e) {
@@ -2167,6 +2175,14 @@
   /* 12-23: matricaív az AI-képből (vágóvonalakkal) – az elkészítéskor és a galériából újranyomtatáskor is */
   const stkIdAdd = id => { const L = lsGet('cb_stkids', []); if (id && !L.includes(id)) { L.push(id); lsSet('cb_stkids', L.slice(-300)); } };
   const stkIdHas = id => lsGet('cb_stkids', []).includes(id);
+  /* 12-24: kivágott matricák látszata – halvány alap, a matricák fehéren, puha árnyékkal (a vágóvonal így is látszik; nem nyomtatódik) */
+  function stkPreview(sheet, polys) {
+    const out = $('[data-out]'), vo = $('[data-outv]'); vo.hidden = true; vo.removeAttribute('src'); out.hidden = false; out.width = sheet.width; out.height = sheet.height;
+    const g = out.getContext('2d'), all = new Path2D(); polys.forEach(p => { p.forEach(([x, y], i) => i ? all.lineTo(x, y) : all.moveTo(x, y)); all.closePath(); });
+    g.fillStyle = '#E9EBEF'; g.fillRect(0, 0, out.width, out.height);
+    g.save(); g.shadowColor = 'rgba(0,0,0,.28)'; g.shadowBlur = 22; g.shadowOffsetY = 7; g.fillStyle = '#fff'; g.fill(all); g.restore();
+    g.save(); g.clip(all); g.drawImage(sheet, 0, 0); g.restore();
+  }
   function stkDegrey(sheet, polys) {
     const W = sheet.width, H = sheet.height, N = W * H, g = sheet.getContext('2d'), im = g.getImageData(0, 0, W, H), d = im.data;
     const mc = document.createElement('canvas'); mc.width = W; mc.height = H; const mg = mc.getContext('2d'); mg.fillStyle = '#000';
@@ -2217,7 +2233,7 @@
     drawBtns(S.mode === 'aidraw' && !!S.drawClip);
     $('[data-printui]').hidden = false; $('[data-stickerbtn]').hidden = !U().sticker; $('[data-thumbs]').hidden = true; shareButtons();
     $('[data-qrbox]').hidden = true; show('review');
-    if (S.cfg.boothKey) showQr($('[data-qrbox]'), $('[data-qr]'), S.cfg.event.ev, S.lastPhoto);
+    if (S.cfg.boothKey && S.lastPhoto) showQr($('[data-qrbox]'), $('[data-qr]'), S.cfg.event.ev, S.lastPhoto);
     if (S.cfg.autoPrint && !noAuto) { print(); return; }
     idle();
   }
