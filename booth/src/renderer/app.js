@@ -1464,6 +1464,15 @@
     return u;
   }
   async function musicInfo() { let m = null; try { m = await kvGet('music'); } catch (e) { /* */ } $('[data-musicinfo]').textContent = m && m.blob ? 'Zene: ' + m.name + ' (' + Math.round(m.blob.size / 1024) + ' KB)' : 'Nincs zene kiválasztva.'; }
+  $('[data-stkfile]').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 25 * 1024 * 1024) { $('[data-stmsg]').textContent = 'A kép túl nagy (max. 25 MB).'; return; }
+    if (!(S.cfg && S.cfg.event && S.cfg.event.ev)) { $('[data-stmsg]').textContent = 'Előbb válaszd ki a rendezvényt (az AI rendezvényhez kötött).'; return; }
+    if (S.cfgDirty) { const sb = $('[data-act=save]'); if (sb) sb.click(); await sleep(600); }
+    let img; try { img = await loadImg(URL.createObjectURL(f)); } catch (x) { $('[data-stmsg]').textContent = x.message; return; }
+    B.log('AI matrica külső fotóból: ' + f.name + ' (' + img.naturalWidth + '×' + img.naturalHeight + ')');
+    runAiSticker(img);
+  });
   $('[data-musicfile]').addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
     if (f.size > 15 * 1024 * 1024) { $('[data-stmsg]').textContent = 'A zenefájl túl nagy (max. 15 MB).'; return; }
@@ -2108,7 +2117,7 @@
     return '[[STICKER]] Create a printable die-cut sticker sheet from the person or people in this photo. Draw exactly ' + c.n + ' separate stickers of the same person(s) in different poses and outfits. Theme: ' + th + '.' + (c.theme === 'sajat' && !c.lib ? '' : ' Style: high quality semi-realistic cartoon illustration with clean bold lines and vivid colors.') + ' Keep every face clearly recognizable and show the same people as in the photo in every sticker; never add other people. Each sticker has a thick white border and a thin dark outline around it, like a real die-cut sticker. Arrange the stickers in a neat grid with generous empty space between them (at least 3% of the sheet width); stickers never touch or overlap each other and never touch the edges of the image. Plain pure white background, no shadows, textures, frames or patterns.' +
       ' IMPORTANT: the theme only describes scenes, props and decorations. Never change who the person is: keep their gender, age, face, hairstyle, hair color, skin tone and body type exactly as in the photo in every sticker, and choose outfits that suit that person.' + (name ? ' At the top add one extra sticker with the name "' + name + '" in large decorative lettering matching the theme, with the same thick white border and thin dark outline. Apart from that name, no other text, letters or numbers anywhere.' : ' No text, letters or numbers anywhere.');
   }
-  async function runAiSticker() {
+  async function runAiSticker(fileImg) {
     if (S.busy) return; S.busy = true; S.cancel = false; S.mode = 'aisticker'; S.stk = null; clearTimeout(S.idleT);
     const c = stkCfg(); let stage = 'name';
     try {
@@ -2119,9 +2128,10 @@
         name = String(name).replace(/["\\<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 24);
       }
       stage = 'photo';
-      show('live'); await liveOn();
-      pose('Mosolyt! Ebből lesznek a matricáid.'); await countdown(cdSec('ai'), true, true); pose('Mosolyogj!');
-      const img = await shoot('photo'); flashNow(); pose(''); await liveOff();
+      let img = fileImg;   /* 12-25: külső (fájlból betöltött) fotó – kamera nélkül */
+      if (!img) { show('live'); await liveOn();
+        pose('Mosolyt! Ebből lesznek a matricáid.'); await countdown(cdSec('ai'), true, true); pose('Mosolyogj!');
+        img = await shoot('photo'); flashNow(); pose(''); await liveOff(); }
       stage = 'ai';
       busy('Pillanat, rajzoljuk a matricaívedet… (kb. 30–40 mp)');
       const t0 = Date.now(); clearInterval(S.aiT); S.aiT = setInterval(() => busyBar(Math.min(0.95, 1 - Math.exp(-(Date.now() - t0) / 15000))), 250);
