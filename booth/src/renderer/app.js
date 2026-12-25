@@ -2114,8 +2114,8 @@
   const aiReq = r => (U().aiModel ? Object.assign({}, r, { prompt: '[[M:' + U().aiModel + ']]' + r.prompt }) : r);
   function stkPrompt(c, name) {
     const th = c.lib ? c.lib.prompt + (c.custom ? '; also: ' + c.custom : '') : c.theme === 'sajat' ? (c.custom || 'fun expressive poses') : STK_THEMES[c.theme] + (c.custom ? '; also: ' + c.custom : '');
-    return '[[STICKER]] Create a printable die-cut sticker sheet from the person or people in this photo. Draw exactly ' + c.n + ' separate stickers of the same person(s) in different poses and outfits. Theme: ' + th + '.' + (c.theme === 'sajat' && !c.lib ? '' : ' Style: high quality semi-realistic cartoon illustration with clean bold lines and vivid colors.') + ' Keep every face clearly recognizable and show the same people as in the photo in every sticker; never add other people. Each sticker has a thick white border and a thin dark outline around it, like a real die-cut sticker. Arrange the stickers in a neat grid with generous empty space between them (at least 3% of the sheet width); stickers never touch or overlap each other and never touch the edges of the image. Plain pure white background, no shadows, textures, frames or patterns.' +
-      ' IMPORTANT: the theme only describes scenes, props and decorations. Never change who the person is: keep their gender, age, face, hairstyle, hair color, skin tone and body type exactly as in the photo in every sticker, and choose outfits that suit that person.' + (name ? ' At the top add one extra sticker with the name "' + name + '" in large decorative lettering matching the theme, with the same thick white border and thin dark outline. Apart from that name, no other text, letters or numbers anywhere.' : ' No text, letters or numbers anywhere.');
+    return '[[STICKER]] Create a printable die-cut sticker sheet from the person or people in this photo. Draw exactly ' + c.n + ' separate stickers of the same person(s) in different poses and outfits. Theme: ' + th + '.' + (c.theme === 'sajat' && !c.lib ? '' : ' Style: high quality semi-realistic cartoon illustration with clean bold lines and vivid colors.') + ' Keep every face clearly recognizable and show the same people as in the photo in every sticker; never add other people. Each sticker has a clean thick white border around it, like a real die-cut sticker, with no outline line, no grey edge and no drop shadow around the white border. Arrange the stickers in a neat grid with generous empty space between them (at least 3% of the sheet width); stickers never touch or overlap each other and never touch the edges of the image. Plain pure white background, no shadows, textures, frames or patterns.' +
+      ' IMPORTANT: the theme only describes scenes, props and decorations. Never change who the person is: keep their gender, age, face, hairstyle, hair color, skin tone and body type exactly as in the photo in every sticker, and choose outfits that suit that person.' + (name ? ' At the top add one extra sticker with the name "' + name + '" in large decorative lettering matching the theme, with the same clean thick white border (no outline, no shadow). Apart from that name, no other text, letters or numbers anywhere.' : ' No text, letters or numbers anywhere.');
   }
   async function runAiSticker(fileImg) {
     if (S.busy) return; S.busy = true; S.cancel = false; S.mode = 'aisticker'; S.stk = null; clearTimeout(S.idleT);
@@ -2167,6 +2167,16 @@
   /* 12-23: matricaív az AI-képből (vágóvonalakkal) – az elkészítéskor és a galériából újranyomtatáskor is */
   const stkIdAdd = id => { const L = lsGet('cb_stkids', []); if (id && !L.includes(id)) { L.push(id); lsSet('cb_stkids', L.slice(-300)); } };
   const stkIdHas = id => lsGet('cb_stkids', []).includes(id);
+  function stkDegrey(sheet, polys) {
+    const W = sheet.width, H = sheet.height, N = W * H, g = sheet.getContext('2d'), im = g.getImageData(0, 0, W, H), d = im.data;
+    const mc = document.createElement('canvas'); mc.width = W; mc.height = H; const mg = mc.getContext('2d'); mg.fillStyle = '#000';
+    polys.forEach(p => { mg.beginPath(); p.forEach(([x, y], i) => i ? mg.lineTo(x, y) : mg.moveTo(x, y)); mg.closePath(); mg.fill(); });
+    const ins = mg.getImageData(0, 0, W, H).data, seen = new Uint8Array(N), dist = new Uint8Array(N), q = new Int32Array(N), MAXD = Math.round(2.5 / 25.4 * 300); let h = 0, t = 0;
+    const light = i => { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); return mn > 150 && mx - mn < 22; };
+    for (let i = 0; i < N; i++) if (ins[i * 4 + 3] < 128) { seen[i] = 1; q[t++] = i; }
+    while (h < t) { const i = q[h++], x = i % W; if (dist[i] >= MAXD) continue; for (const j of [x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1, i - W, i + W]) if (j >= 0 && j < N && !seen[j]) { seen[j] = 1; if (light(j)) { d[j * 4] = d[j * 4 + 1] = d[j * 4 + 2] = 255; dist[j] = dist[i] + 1; q[t++] = j; } } }
+    g.putImageData(im, 0, 0);
+  }
   function stkBuild(ai, paper) {
       /* ív: 300 dpi, 3 mm margó, az AI-kép beleférve; vágóvonal 1 mm-rel a matricák körül */
       const SW = 1200, SH = paper === '4x6' ? 1800 : 2100, m = Math.round(3 / 25.4 * 300), aw = ai.naturalWidth, ah = ai.naturalHeight, kk = Math.min((SW - 2 * m) / aw, (SH - 2 * m) / ah), dw = aw * kk, dh = ah * kk, dx = (SW - dw) / 2, dy = (SH - dh) / 2;
@@ -2179,6 +2189,9 @@
       const kept = polys.filter(full); if (kept.length) polys = kept;
       /* a vágóvonalakon kívüli rész fehér (pl. szürke AI-háttérnél ne nyomtasson feleslegesen) */
       gs.save(); gs.beginPath(); gs.rect(0, 0, SW, SH); polys.forEach(p => { p.forEach(([x, y], i) => i ? gs.lineTo(x, y) : gs.moveTo(x, y)); gs.closePath(); }); gs.fillStyle = '#fff'; gs.fill('evenodd'); gs.restore();
+      /* 12-25: az AI néha halványszürke kontúrt/árnyékot rajzol a fehér szegély köré – ezt a vágóvonal felől befelé fehérre festjük
+         (csak a színtelen, világos képpontokat; a tartalomnál – haj, bőr, ruha, kellék – megáll), így nem nyomtatódik ki szürke sáv */
+      stkDegrey(sheet, polys);
       return { sheet, polys };
   }
   async function stkPrint() {
