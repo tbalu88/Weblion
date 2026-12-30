@@ -392,6 +392,8 @@ function cp_dl_autonew_on() { return get_option('cp_dl_autonew', '1') !== '0' &&
 function cp_dl_own_text($text) {
 	$t = (string) $text;
 	$p = preg_split('/^\s*(?:>|-{2,}\s*(?:Original|Eredeti|Forwarded|Továbbított)|(?:On|Le|Am)\s.{4,120}(?:wrote|écrit|schrieb)\s*:|.{4,160}\s(?:ezt írta|írta)\s*:|(?:Feladó|From)\s*:)/mu', $t, 2);
+	/* 12-30: idézetfejléc soron belül is (egy sorba tördelt levél), a Gmail magyar alakjával: „… ezt írta (időpont: 2026. dec. 30., Sze 13:23):” */
+	$p = preg_split('/\s(?:ezt írta|írta)\s*(?:\([^)]{0,90}\))?\s*:|\s(?:wrote|écrit|schrieb)\s*:/u', (string) $p[0], 2);
 	return mb_substr((string) $p[0], 0, 2000);
 }
 /* v2.9.296: dátumok a levél saját szövegéből – csak rendezvényre utaló sorokból (a fizetési határidő, „holnap 12.15-kor” stb. ne számítson) */
@@ -423,7 +425,7 @@ function cp_dl_autonew($tid, array $no, $subj, $text, array $ctx) {
 	global $wpdb;
 	$today = wp_date('Y-m-d'); $max = wp_date('Y-m-d', time() + 730 * DAY_IN_SECONDS);
 	$taken = array(); foreach ((array) $no['cands'] as $i) { foreach (cp_dl_deal_days((int) $i, $ctx) as $d) { $taken[$d] = 1; } }
-	$pickd = function ($l) use ($today, $max, $taken) { $l = array_values(array_filter($l, function ($d) use ($today, $max, $taken) { return $d >= $today && $d <= $max && !isset($taken[$d]); })); sort($l); return $l ? $l[0] : ''; };
+	$pickd = function ($l) use ($today, $max, $taken) { $l = array_values(array_filter($l, function ($d) use ($today, $max, $taken) { return $d > $today && $d <= $max && !isset($taken[$d]); })); sort($l); return $l ? $l[0] : ''; };
 	$date = $pickd(cp_dl_dates($subj, gmdate('Y-m-d H:i:s')));
 	if ($date === '') { $date = $pickd(cp_dl_text_dates($text, gmdate('Y-m-d H:i:s'))); }
 	if ($date === '') { return 0; }
