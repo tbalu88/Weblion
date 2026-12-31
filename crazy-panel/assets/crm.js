@@ -153,7 +153,7 @@
 		try { draw(await post('cp_booth_gal', who)); } catch (e) { body.innerHTML = '<header class="gmp-top"><button type="button" class="gmp-back" data-gmx aria-label="Vissza">←</button><div class="gmp-t"><h2>Fotógaléria</h2></div></header><p class="cpx-empty err">' + esc(e.message) + '</p>'; body.querySelector('[data-gmx]').addEventListener('click', () => close()); }
 	}
 	/* ---------- v2.9.246: Crazy Booth – gépállapot, statisztika, ügyfélriport, beállítások a gépekre, sorsolás */
-	const BOOTH_MODES = [['photo', 'Fotó'], ['glam', 'Glam'], ['group', 'Csoportkép'], ['gif', 'GIF'], ['boom', 'Boomerang'], ['video', 'Videó'], ['slow', 'Lassított'], ['spin', '360°'], ['guestbook', 'Videóüzenet'], ['ai', 'AI-kép'], ['aidraw', 'AI-rajz (élő)'], ['aisticker', 'AI matrica']];
+	const BOOTH_MODES = [['photo', 'Fotó'], ['glam', 'Glam'], ['group', 'Csoportkép'], ['gif', 'GIF'], ['boom', 'Boomerang'], ['video', 'Videó'], ['slow', 'Lassított'], ['spin', '360°'], ['guestbook', 'Videóüzenet'], ['ai', 'AI-kép'], ['aidraw', 'AI-rajz (élő)'], ['aisticker', 'AI matrica'], ['greenbox', 'Greenbox'], ['aibg', 'AI háttér']];
 	const AI_STYLES = [['karikatura', 'Karikatúra'], ['magazin', 'Magazinborító'], ['plakat', 'Filmplakát'], ['kartya', 'Gyűjtőkártya'], ['portre', 'Céges portré']];
 	function boothCard(x, toEv) {
 		const b = x.booth; if (!b) return '';

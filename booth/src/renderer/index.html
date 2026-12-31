@@ -38,6 +38,12 @@
     <button type="button" class="xbtn" data-act="back" title="Vissza (ESC)" aria-label="Vissza">✕</button>
   </section>
 
+  <section class="scr" data-s="bgs">
+    <h2 class="md-h">Melyik hátteret kéritek?</h2>
+    <div class="md tps" data-bgs></div>
+    <button type="button" class="xbtn" data-act="back" title="Vissza (ESC)" aria-label="Vissza">✕</button>
+  </section>
+
   <section class="scr" data-s="tpls">
     <h2 class="md-h">Melyik keretet kéritek?</h2>
     <div class="md tps" data-tpls></div>
@@ -82,7 +88,7 @@
   </section>
 
   <section class="scr" data-s="live">
-    <div class="lv"><video data-video autoplay muted playsinline></video><img data-lvimg alt=""></div>
+    <div class="lv"><video data-video autoplay muted playsinline></video><img data-lvimg alt=""><canvas data-lvkey hidden></canvas></div>
     <div class="lvframe" data-lvframe hidden></div>
     <div class="cd" data-cd></div>
     <div class="shotno" data-shotno></div>
@@ -264,6 +270,14 @@
               <h3 class="st-h"><svg><use href="#i-pen"/></svg>AI-stílusok ezen a rendezvényen <small>(az AI-kép és AI-rajz módhoz; a vendég ezek közül választ)</small></h3>
               <div class="st-aisel" data-aisel></div>
               <div class="st-row"><label>AI-motor ezen a gépen <select id="u-aiModel"><option value="">Alapértelmezett (a panel beállítása)</option><option value="google/gemini-nano-banana-2.1">Google Nano Banana 2.1 – kb. 0,06 $ / kép (~22 Ft)</option><option value="google/gemini-3.1-flash-image">Google Nano Banana 2 – kb. 0,10 $ / kép (~37 Ft)</option><option value="openai/gpt-image-2.6-flare">OpenAI GPT-Image 2.6 Flare – kb. 0,06 $ / kép (~22 Ft), élethűbb</option></select></label></div>
+            </section>
+            <section class="st-grp">
+              <h3 class="st-h"><svg><use href="#i-pen"/></svg>Greenbox és AI háttér</h3>
+              <p class="st-up"><b>Greenbox</b> (zöld vászon kell): a vendég hátteret választ, a gép az élőképen és a fotón kicseréli a zöldet – AI nélkül, ingyen. <b>AI háttér</b>: bármilyen háttér előtt működik, az AI cseréli a hátteret (kb. 22 Ft / kép). A módokat fent, a „Választható módok” között kapcsold be.</p>
+              <div class="st-b"><label class="big ghost sm st-imp">Greenbox-háttérképek hozzáadása<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-gbfile hidden></label></div>
+              <div class="gb-list" data-gblist></div><p class="st-up" data-gbmsg aria-live="polite"></p>
+              <div class="st-row"><label>Zöld kulcsolás érzékenysége (1–100; ha zöld szegély marad, növeld; ha a ruhából is „lyukat” vág, csökkentsd) <input id="u-gbTol" type="range" min="1" max="100"></label></div>
+              <label>AI hátterek – soronként „Név | leírás” (angolul a legpontosabb), pl. „Párizs | the Eiffel Tower at night with city lights” <textarea id="u-aibgList" rows="6" maxlength="4000" placeholder="Párizs | the Eiffel Tower at night with sparkling city lights&#10;Tengerpart | a tropical beach at sunset with palm trees&#10;Hóesés | a snowy Christmas village with warm lights"></textarea></label>
             </section>
             <section class="st-grp">
               <h3 class="st-h"><svg><use href="#i-sticker"/></svg>AI matrica</h3>
