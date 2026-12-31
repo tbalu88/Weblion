@@ -362,7 +362,8 @@
     for (let i = 0; i < d.length; i += 4) { const r = d[i], gg = d[i + 1], bl = d[i + 2], m = Math.max(r, bl), e = gg - m; if (e <= a0) continue;
       const al = e >= a1 ? 0 : 1 - (e - a0) / (a1 - a0), ng = m; /* spill: a zöld legfeljebb a másik két csatorna szintje */
       d[i] = r * al + b[i] * (1 - al); d[i + 1] = ng * al + b[i + 1] * (1 - al); d[i + 2] = bl * al + b[i + 2] * (1 - al); }
-    g.putImageData(fg, 0, 0); return c;
+    g.putImageData(fg, 0, 0); if (maxDim >= 1000) { let n = 0; for (let i = 1; i < d.length; i += 4 * 16) { const ii = i - 1; if (b[ii] === d[ii] && b[ii + 1] === d[ii + 1] && b[ii + 2] === d[ii + 2]) n++; } B.log('greenbox: a kép ~' + Math.round(n * 1600 / (d.length / 4)) + '%-a lett háttér (érzékenység ' + tol + ')' + (n * 16 < d.length / 4 / 50 ? ' – szinte nincs zöld a képen' : '')); }
+    return c;
   }
   const gbKeyImg = async (img, bg) => { const c = gbKey(img, bg, 3000); return c ? loadImg(c.toDataURL('image/jpeg', 0.93)) : img; };
   function gbLiveOn() {
@@ -600,7 +601,7 @@
   }
   async function run(mode) {
     if (S.busy) return; S.busy = true; S.shots = []; S.cancel = false; clearTimeout(S.idleT);
-    mode = MODES[mode] ? mode : modeList()[0]; S.mode = mode;
+    mode = MODES[mode] ? mode : modeList()[0]; S.mode = mode; B.log('fotózás: ' + mode + ' (választható: ' + modeList().join(', ') + ')');
     if (mode === 'ai' || mode === 'aidraw') { S.busy = false; return runAi(mode === 'aidraw'); }
     if (mode === 'aisticker') { S.busy = false; return runAiSticker(); }
     if (mode === 'aibg') { S.busy = false; return runAi(false, true); }
@@ -1462,7 +1463,7 @@
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
   function uiForm() {
-    gbList().then(gbSettings).catch(() => {});
+    gbList().then(gbSettings).catch(() => {}); setTimeout(() => { const t = $('#u-aibgList'); if (t && !t.value.trim()) t.value = UI_DEF.aibgList; }, 0);
     const u = Object.assign({}, UI_DEF, U()), on = modeList();
     UI_NUM.forEach(k => { $('#u-' + k).value = u[k]; });
     UI_CHK.forEach(k => { $('#u-' + k).checked = !!u[k]; });
@@ -2107,7 +2108,7 @@
   const aiStyles0 = () => { const sel = aiSelKeys(); if (sel) { const c = aiCat(); return sel.map(k => c.find(x => x.k === k)).filter(Boolean); } const c = aiCat(); const dl = (U().ai && U().ai.styles) || []; if (!dl.length) return aiCat(); /* 2026-11-28: se gépi választás, se deal-beállítás → az összes stílus (nem kell a dealen bekapcsolni) */ return dl.map(x => Object.assign({}, x, (c.find(y => y.k === x.k) || {}).prompt ? { prompt: c.find(y => y.k === x.k).prompt } : {})); }; /* a dealen mentett stílus is a friss (felirat nélküli) promptot kapja */
   const aiReady = () => !!(B.ai && S.cfg && S.cfg.boothKey && aiStyles().length && S.cfg.event && S.cfg.event.ev);
   /* 12-31: AI háttércsere – a háttérlista a gépen („Név | leírás”, soronként); az AI csak a hátteret cseréli, az emberek fotószerűen változatlanok */
-  const aiBgStyles = () => String(U().aibgList == null ? UI_DEF.aibgList : U().aibgList).split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 12).map((l, i) => { const p = l.split('|'); const label = p[0].trim().slice(0, 30), desc = (p[1] || p[0]).trim().slice(0, 600);
+  const aiBgStyles = () => String(U().aibgList || UI_DEF.aibgList).split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 12).map((l, i) => { const p = l.split('|'); const label = p[0].trim().slice(0, 30), desc = (p[1] || p[0]).trim().slice(0, 600);
     return { k: 'bg' + i, label, prompt: 'Replace ONLY the background of this photo with: ' + desc + '. Keep every person exactly as they are in the photo: same faces, expressions, poses, hair, clothes, bodies and number of people; do not add, remove or redraw anyone. Photorealistic result like a real photograph taken at that place, with lighting and colors on the people adjusted naturally to the new background, clean natural edges around hair and clothes.' }; });
   const aiBgReady = () => !!(B.ai && S.cfg && S.cfg.boothKey && aiBgStyles().length && S.cfg.event && S.cfg.event.ev);
   const aiWait = (scr, ms) => new Promise(res => { S.aiRes = res; clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (S.scr === scr && S.aiRes) { const r = S.aiRes; S.aiRes = null; r(null); } }, ms); });
