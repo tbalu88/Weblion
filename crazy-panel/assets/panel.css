@@ -13,6 +13,7 @@ a{color:var(--ot)}
 .cpx-login{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--n);padding:16px}
 .cpx-login-box{background:var(--n2);border-radius:20px;padding:32px 28px;width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px;box-shadow:0 30px 60px -30px rgba(0,0,0,.6)}
 .cpx-login-box .cpx-muted{color:rgba(255,255,255,.7);margin:0}
+.cpx-login-box[hidden]{display:none}.cpx-found{color:#fff;line-height:1.5;max-width:420px}.cpx-found p{margin:0}.cpx-found-call{display:block;text-align:center;background:#E8894A;color:#141C33;font-weight:800;font-size:22px;border-radius:14px;padding:14px;text-decoration:none}
 .cpx-login-box input{height:48px;border-radius:12px;border:1.5px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);color:#fff;padding:0 14px}
 .cpx-login-box button{height:48px;border:0;border-radius:999px;background:var(--g);font:800 15px "Plus Jakarta Sans",sans-serif;cursor:pointer;color:var(--ink)}
 .cpx-err{background:var(--fullb);color:var(--full);border-radius:10px;padding:10px 12px;font-size:14px}

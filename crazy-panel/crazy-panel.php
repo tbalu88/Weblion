@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.551');
+define('CP_PANEL_VER', '2.9.552');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -795,7 +795,17 @@ function cp_panel_head($title) {
 
 function cp_panel_render_login($err) {
 	cp_panel_head('Crazy panel – belépés');
-	echo '<body class="cpx-login"><form method="post" class="cpx-login-box" autocomplete="on">';
+	echo '<body class="cpx-login">';
+	/* 12-31: raktári QR (…#raktar:e:KÓD / #raktar:k:KÓD) belépés nélkül beolvasva – a megtalálónak szóló üzenet az elérhetőségekkel; a kollégák egy gombbal beléphetnek */
+	echo '<div class="cpx-login-box cpx-found" id="cpFound" hidden><div class="cpx-logo">Event<span>Crazy</span></div>'
+		. '<h2 style="margin:6px 0 2px;font-size:22px">Megtaláltad ezt a tárgyat? 🙏</h2>'
+		. '<p>Ez az eszköz az <b>EventCrazy / Crazyphoto</b> rendezvénytechnikájához tartozik. Ha megtaláltad, kérjük, légy kedves, juttasd vissza hozzánk, vagy hívd kollégánkat – nagyon hálásak leszünk!</p>'
+		. '<a class="cpx-found-call" href="tel:+36304749447">📞 06 30 474 9447</a>'
+		. '<p class="cpx-muted" style="margin:0">E-mail: <a href="mailto:info@eventcrazy.hu" style="color:#F2B35B">info@eventcrazy.hu</a> · <a href="https://eventcrazy.hu" style="color:#F2B35B">eventcrazy.hu</a></p>'
+		. '<p class="cpx-muted" style="margin:0">A tárgy azonosítója (hívásnál mondd be): <b id="cpFoundId" style="color:#fff"></b></p>'
+		. '<p style="margin:4px 0 0">Köszönjük szépen, hogy segítesz! 💛</p>'
+		. '<button type="button" id="cpFoundLogin" style="margin-top:10px;background:transparent;border:1.5px solid rgba(255,255,255,.25);color:#cfd6e6;font-size:13px">Munkatárs vagyok – belépés</button></div>';
+	echo '<form method="post" class="cpx-login-box" id="cpLoginForm" autocomplete="on">';
 	echo '<div class="cpx-logo">Crazy<span>panel</span></div>';
 	$shared = !function_exists('cp_pu_shared_on') || cp_pu_shared_on();
 	echo '<p class="cpx-muted">Lépj be a saját e-mail-címeddel és jelszavaddal.' . ($shared ? ' (Közös jelszóval: hagyd üresen az e-mail-címet.)' : '') . '</p>';
@@ -808,7 +818,9 @@ function cp_panel_render_login($err) {
 	/* v2.9.249: a szelfigépből (Crazy Booth) nyitott ablakban belépés nélkül is vissza lehet térni a programba */
 	if (!empty($_GET['szelfigep'])) { echo '<button type="button" onclick="window.close();var b=this;setTimeout(function(){b.textContent=\'Zárd be ezt az ablakot (⌘W / Ctrl+W)\'},500)" style="margin-top:10px;background:transparent;border:1.5px solid #E8894A;color:#F2B35B">← Vissza a szelfigéphez</button>'; }
 	if (function_exists('cp_pu_panel_url')) { echo '<p class="cpx-muted" style="margin:4px 0 0;text-align:center"><a href="' . esc_url(cp_pu_panel_url('elfelejtett=1')) . '" style="color:#F2B35B">Elfelejtett jelszó</a></p>'; }
-	echo '</form></body></html>';
+	echo '</form>';
+	if ($err === '') { echo '<script>(function(){var m=/^#raktar:[ek]:([A-Za-z0-9_-]{2,40})/.exec(location.hash||"");if(!m)return;var f=document.getElementById("cpFound"),l=document.getElementById("cpLoginForm");document.getElementById("cpFoundId").textContent=m[1].toUpperCase();f.hidden=false;l.hidden=true;if(document.activeElement)document.activeElement.blur();document.getElementById("cpFoundLogin").onclick=function(){f.hidden=true;l.hidden=false;var e=l.querySelector("input");if(e)e.focus();};})();</script>'; }
+	echo '</body></html>';
 }
 
 function cp_panel_render_app() {
