@@ -384,6 +384,8 @@
     S.gbRes = null; box.onclick = null; clearTimeout(S.idleT); return i >= 0 ? imgs[i] : null;
   }
   setTimeout(() => gbList().catch(() => {}), 0);
+  $('[data-gbtol]').addEventListener('input', e => { const v = Number(e.target.value) || 50; $('[data-gbtolv]').textContent = v; S.cfg.ui = Object.assign({}, U(), { gbTol: v }); });
+  $('[data-gbtbgs]').addEventListener('click', e => { const b2 = e.target.closest('[data-gbti]'); if (!b2 || !S.gbTune) return; S.gbBg = S.gbTune.imgs[Number(b2.dataset.gbti)]; S.gbBd = null; document.querySelectorAll('[data-gbti]').forEach(x => x.classList.toggle('on', x === b2)); });
   async function gbSettings() {
     const L = await gbList(), box = $('[data-gblist]'); if (!box) return;
     box.innerHTML = L.length ? L.map((x, i) => '<span class="gb-th"><img alt="" src="' + x.b + '"><small>' + esc(x.n) + '</small><button type="button" data-act="gbdel" data-i="' + i + '" title="Törlés">×</button></span>').join('') : '<small class="st-up">Még nincs háttérkép.</small>';
@@ -918,6 +920,16 @@
     else if (act === 'presave') { const n = $('#pre-name').value.trim(); if (!n) { $('[data-stmsg]').textContent = 'Adj nevet a sablonnak.'; return; } const L = preLoad(), cfg = {}; PRE_KEYS.forEach(k => { cfg[k] = S.cfg[k]; }); const ev = S.cfg.event && S.cfg.event.deal ? S.cfg.event : null; const i = L.findIndex(p => p.name === n); const p = { name: n, cfg, event: ev, at: Date.now() }; if (i >= 0) L[i] = p; else L.push(p); preStore(L); $('#pre-name').value = ''; preDraw(); $('[data-stmsg]').textContent = '„' + n + '” elmentve.'; }
     else if (act === 'export') { const cfg = {}; EXP_KEYS.forEach(k => { cfg[k] = S.cfg[k]; }); const blob = new Blob([JSON.stringify({ crazyBooth: 1, at: new Date().toISOString(), cfg, presets: preLoad() }, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'crazy-booth-beallitasok.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); $('[data-stmsg]').textContent = 'Exportálva.'; }
     else if (act === 'gallery') { gallery(); }
+    else if (act === 'gbtune') { const L = await gbList(); if (!L.length) { $('[data-gbmsg]').textContent = 'Előbb adj hozzá legalább egy háttérképet.'; return; }
+      const imgs = await Promise.all(L.map(x => loadImg(x.b).catch(() => null))); S.gbTune = { imgs, tol0: Number(U().gbTol) || 50 }; S.gbBg = imgs[0]; S.gbBd = null;
+      const t = $('[data-gbtol]'); t.value = S.gbTune.tol0; $('[data-gbtolv]').textContent = t.value;
+      $('[data-gbtbgs]').innerHTML = L.map((x, i) => '<button type="button" data-gbti="' + i + '"' + (i ? '' : ' class="on"') + '><img alt="" src="' + x.b + '"></button>').join('');
+      clearTimeout(S.idleT); show('live'); pose(''); $('[data-cd]').textContent = ''; $('[data-shotno]').textContent = ''; $('[data-gbtune]').hidden = false;
+      try { await liveOn(); gbLiveOn(); } catch (x) { $('[data-gbtune]').hidden = true; show('settings'); $('[data-gbmsg]').textContent = 'Élőkép: ' + x.message; } }
+    else if (act === 'gbtdone' || act === 'gbtcancel') { const v = Number($('[data-gbtol]').value) || 50, tn = S.gbTune; $('[data-gbtune]').hidden = true; gbLiveOff(); await liveOff().catch(() => {});
+      S.cfg.ui = Object.assign({}, U(), { gbTol: act === 'gbtdone' ? v : (tn ? tn.tol0 : v) }); S.gbTune = null; S.gbBg = null; S.gbBd = null;
+      if (act === 'gbtdone') { try { S.cfg = Object.assign(S.cfg, await call(B.saveConfig, { ui: Object.assign({}, U(), { gbTol: v }) })); $('#u-gbTol').value = v; $('[data-gbmsg]').textContent = 'Greenbox érzékenység mentve: ' + v + '.'; } catch (x) { $('[data-gbmsg]').textContent = x.message; } }
+      show('settings'); }
     else if (act === 'gbdel') { const L = await gbList(); L.splice(Number(a.dataset.i), 1); await kvSet('gbbgs', L); S.gbL = L; await gbSettings(); }
     else if (act === 'pxcheck') { const m = $('[data-pxmsg]'); m.hidden = false; m.textContent = 'PixCut keresése…'; try { const r = await window.PixCut.check(); m.textContent = (r.ok ? '✓ ' : '⚠ ') + 'Liene PixCut S1' + (r.model ? ' (' + r.model + ')' : '') + ': ' + r.msg; const ps = $('[data-pxst]'); if (ps) { ps.textContent = '· ' + r.msg + (r.model ? ' (' + r.model + ')' : ''); ps.className = r.ok ? 'pr-ok' : 'pr-bad'; } B.log('pixcut-ellenőrzés: ' + m.textContent); } catch (e) { m.textContent = '✗ ' + e.message; const ps = $('[data-pxst]'); if (ps) { ps.textContent = '· ' + e.message; ps.className = 'pr-bad'; } B.log('pixcut-ellenőrzés: ' + e.message); } }
     else if (act === 'phprev' || act === 'phnext') { phStep(act === 'phprev' ? -1 : 1); }
@@ -941,7 +953,7 @@
     else if (act === 'glselx') { S.gsel = null; glMark(); glTb(); }
     else if (act === 'gldel') { if (S.gsel && S.gsel.size) delPhotos([...S.gsel]); }
     else if (act === 'phdel') { if (S.lastPhoto) delPhotos([S.lastPhoto]); }
-    else if (act === 'back') { if (S.gbRes) { const f = S.gbRes; S.gbRes = null; f(-1); } clearTimeout(S.idleT); const pv = $('[data-phvid]'); if (pv) pv.pause(); show('start'); }
+    else if (act === 'back') { if (S.gbTune) { $('[data-act=gbtcancel]').click(); return; } if (S.gbRes) { const f = S.gbRes; S.gbRes = null; f(-1); } clearTimeout(S.idleT); const pv = $('[data-phvid]'); if (pv) pv.pause(); show('start'); }
     else if (act === 'reprint') { reprint(); }
     else if (act === 'evload') { evLoad(); }
     else if (act === 'ev') { e.stopPropagation(); evOpen(); }
@@ -986,7 +998,7 @@
       if (k) { e.preventDefault(); pinKey(k); return; }
     }
     if (e.key === 'F2' && S.scr !== 'sbed' && S.scr !== 'tped') openSettings();
-    if (e.key === 'Escape') { if (S.scr === 'live') cancelRun(); else if (S.scr === 'settings' || S.scr === 'gallery' || S.scr === 'modes') show('start'); else if (S.scr === 'photo') gallery(); }
+    if (e.key === 'Escape') { if (S.gbTune) { $('[data-act=gbtcancel]').click(); return; } if (S.scr === 'live') cancelRun(); else if (S.scr === 'settings' || S.scr === 'gallery' || S.scr === 'modes') show('start'); else if (S.scr === 'photo') gallery(); }
     if (S.scr === 'photo' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) phStep(e.key === 'ArrowLeft' ? -1 : 1);
   });
   $('[data-s=start]').addEventListener('click', e => { if (!e.target.closest('[data-act]') && !e.target.closest('[data-evp]')) startTap(); });
@@ -1288,6 +1300,8 @@
   async function warnings() {
     let L = [];
     if (!navigator.onLine) L.push(['Nincs internet – a képek a gépen várnak, a QR később is működik', 'mid']);
+    /* 12-31: bekapcsolt, de nem indítható mód (pl. greenbox háttérkép nélkül) – a gép kihagyná, ezért szólunk */
+    { const um = U().modes || []; if (um.includes('greenbox') && !gbReady()) L.push(['A Greenbox be van kapcsolva, de nincs háttérkép – Beállítások → Kezdés → Greenbox és AI háttér', 'mid']); if (um.includes('aibg') && !aiBgReady()) L.push(['Az AI háttér be van kapcsolva, de ' + (aiBgStyles().length ? aiWhy() : 'nincs háttérlista') + ' – Beállítások → Kezdés → Greenbox és AI háttér', 'mid']); }
     try { const r = await B.cloudStatus(); if (r && r.ok) { const s = r.v; if (s.queued > 0 && (s.err || !navigator.onLine)) L.push(['Feltöltésre vár: ' + s.queued + ' kép' + (s.err ? ' (' + s.err + ')' : ''), 'mid']); if (s.err && /kulcs/.test(s.err)) L.push(['A gépkulcsot a galéria elutasította – F2 → Gépkulcs', '']); } } catch (e) { /* */ }
     /* 12-11: ha a webkamera folyama leállt (pl. Macen alvás / kamera-váltás után), előbb magától újranyitjuk – csak akkor jelez, ha ez sem sikerül */
     if (WEB() && S.stream && !S.stream.getVideoTracks().some(t => t.readyState === 'live')) {
@@ -1444,7 +1458,7 @@
   const UI_PRN = ['printScale', 'printDx', 'printDy'];
   const verGe = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
   const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.cutOnce || (S.tpl && (S.tpl.strip || dupHalves(S.tpl)))) }; };   /* 12-14: két egyforma csík a lapon = 2×6" csík – a gépen szerkesztett sablonnál is (a 2 inch-es vágás kell) */
-  const UI_DEF = { gbTol: 50, aibgList: '', aiModel: '', aiStkPaper: '4x7', aiStkN: '9', aiStkTheme: 'emoji', aiStkCustom: '', aiStkName: true, expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
+  const UI_DEF = { gbTol: 50, aibgList: 'Párizs | the Eiffel Tower in Paris at night with sparkling city lights\nTengerpart | a tropical beach at sunset with palm trees\nHóesés | a snowy Christmas village street with warm lights and falling snow', aiModel: '', aiStkPaper: '4x7', aiStkN: '9', aiStkTheme: 'emoji', aiStkCustom: '', aiStkName: true, expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
   function uiForm() {
@@ -1470,7 +1484,7 @@
     $('[data-prcount]').textContent = 'Ezen a gépen ezen a rendezvényen eddig: ' + ((pc && pc.total) || 0) + ' nyomat.';
     const rec = !!(window.MediaRecorder && window.BoothClips);
     stkThemeForm();
-    $('[data-modecheck]').innerHTML = Object.keys(MODES).map(k => { const dis = (MODES[k].clip && !rec) || ((k === 'ai' || k === 'aidraw') && !aiReady()); return '<label class="mchk' + (dis ? ' dis' : '') + '"><input type="checkbox" data-m="' + k + '"' + (on.includes(k) || (['aisticker', 'greenbox', 'aibg'].includes(k) && (U().modes || []).includes(k)) ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + svgIco(MODES[k].ico) + '<b>' + MODES[k].name + '</b><small>' + ((k === 'ai' || k === 'aidraw') && !aiReady() ? aiWhy() : k === 'aisticker' && !stkReady() ? (S.cfg.boothKey ? 'válassz rendezvényt' : 'gépkulcs kell') : MODES[k].sub) + '</small></label>'; }).join('');
+    $('[data-modecheck]').innerHTML = Object.keys(MODES).map(k => { const dis = (MODES[k].clip && !rec) || ((k === 'ai' || k === 'aidraw') && !aiReady()); return '<label class="mchk' + (dis ? ' dis' : '') + '"><input type="checkbox" data-m="' + k + '"' + (on.includes(k) || (['aisticker', 'greenbox', 'aibg'].includes(k) && (U().modes || []).includes(k)) ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + svgIco(MODES[k].ico) + '<b>' + MODES[k].name + '</b><small>' + ((k === 'ai' || k === 'aidraw') && !aiReady() ? aiWhy() : k === 'aisticker' && !stkReady() ? (S.cfg.boothKey ? 'válassz rendezvényt' : 'gépkulcs kell') : k === 'greenbox' && !gbReady() ? '⚠ adj hozzá háttérképet (lent: Greenbox és AI háttér)' : k === 'aibg' && !aiBgReady() ? '⚠ ' + (aiBgStyles().length ? aiWhy() : 'írd be a háttereket (lent: Greenbox és AI háttér)') : MODES[k].sub) + '</small></label>'; }).join('');
   }
   /* AI matrica témaválasztó a Kezelőben: beépített + a panel témái + a gépen mentettek; mentés / törlés helyben */
   function stkThemeForm() {
@@ -2093,7 +2107,7 @@
   const aiStyles0 = () => { const sel = aiSelKeys(); if (sel) { const c = aiCat(); return sel.map(k => c.find(x => x.k === k)).filter(Boolean); } const c = aiCat(); const dl = (U().ai && U().ai.styles) || []; if (!dl.length) return aiCat(); /* 2026-11-28: se gépi választás, se deal-beállítás → az összes stílus (nem kell a dealen bekapcsolni) */ return dl.map(x => Object.assign({}, x, (c.find(y => y.k === x.k) || {}).prompt ? { prompt: c.find(y => y.k === x.k).prompt } : {})); }; /* a dealen mentett stílus is a friss (felirat nélküli) promptot kapja */
   const aiReady = () => !!(B.ai && S.cfg && S.cfg.boothKey && aiStyles().length && S.cfg.event && S.cfg.event.ev);
   /* 12-31: AI háttércsere – a háttérlista a gépen („Név | leírás”, soronként); az AI csak a hátteret cseréli, az emberek fotószerűen változatlanok */
-  const aiBgStyles = () => String(U().aibgList || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 12).map((l, i) => { const p = l.split('|'); const label = p[0].trim().slice(0, 30), desc = (p[1] || p[0]).trim().slice(0, 600);
+  const aiBgStyles = () => String(U().aibgList == null ? UI_DEF.aibgList : U().aibgList).split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 12).map((l, i) => { const p = l.split('|'); const label = p[0].trim().slice(0, 30), desc = (p[1] || p[0]).trim().slice(0, 600);
     return { k: 'bg' + i, label, prompt: 'Replace ONLY the background of this photo with: ' + desc + '. Keep every person exactly as they are in the photo: same faces, expressions, poses, hair, clothes, bodies and number of people; do not add, remove or redraw anyone. Photorealistic result like a real photograph taken at that place, with lighting and colors on the people adjusted naturally to the new background, clean natural edges around hair and clothes.' }; });
   const aiBgReady = () => !!(B.ai && S.cfg && S.cfg.boothKey && aiBgStyles().length && S.cfg.event && S.cfg.event.ev);
   const aiWait = (scr, ms) => new Promise(res => { S.aiRes = res; clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (S.scr === scr && S.aiRes) { const r = S.aiRes; S.aiRes = null; r(null); } }, ms); });

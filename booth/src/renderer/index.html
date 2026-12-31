@@ -38,6 +38,14 @@
     <button type="button" class="xbtn" data-act="back" title="Vissza (ESC)" aria-label="Vissza">✕</button>
   </section>
 
+  <div class="gbt" data-gbtune hidden><div class="gbt-in">
+    <b>Greenbox beállítása</b>
+    <label>Érzékenység <input type="range" min="1" max="100" data-gbtol><output data-gbtolv></output></label>
+    <small>Ha zöld szegély marad a vendég körül, húzd jobbra; ha a ruhából vagy a hajból is „lyukat” vág, húzd balra.</small>
+    <div class="gbt-bgs" data-gbtbgs></div>
+    <div class="gbt-b"><button type="button" class="big ghost sm" data-act="gbtcancel">Mégse</button><button type="button" class="big sm" data-act="gbtdone">Kész – mentés</button></div>
+  </div></div>
+
   <section class="scr" data-s="bgs">
     <h2 class="md-h">Melyik hátteret kéritek?</h2>
     <div class="md tps" data-bgs></div>
@@ -276,7 +284,7 @@
               <p class="st-up"><b>Greenbox</b> (zöld vászon kell): a vendég hátteret választ, a gép az élőképen és a fotón kicseréli a zöldet – AI nélkül, ingyen. <b>AI háttér</b>: bármilyen háttér előtt működik, az AI cseréli a hátteret (kb. 22 Ft / kép). A módokat fent, a „Választható módok” között kapcsold be.</p>
               <div class="st-b"><label class="big ghost sm st-imp">Greenbox-háttérképek hozzáadása<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-gbfile hidden></label></div>
               <div class="gb-list" data-gblist></div><p class="st-up" data-gbmsg aria-live="polite"></p>
-              <div class="st-row"><label>Zöld kulcsolás érzékenysége (1–100; ha zöld szegély marad, növeld; ha a ruhából is „lyukat” vág, csökkentsd) <input id="u-gbTol" type="range" min="1" max="100"></label></div>
+              <div class="st-b"><button type="button" class="big ghost sm" data-act="gbtune">Greenbox beállítása élőképpel</button><input id="u-gbTol" type="hidden"></div>
               <label>AI hátterek – soronként „Név | leírás” (angolul a legpontosabb), pl. „Párizs | the Eiffel Tower at night with city lights” <textarea id="u-aibgList" rows="6" maxlength="4000" placeholder="Párizs | the Eiffel Tower at night with sparkling city lights&#10;Tengerpart | a tropical beach at sunset with palm trees&#10;Hóesés | a snowy Christmas village with warm lights"></textarea></label>
             </section>
             <section class="st-grp">
