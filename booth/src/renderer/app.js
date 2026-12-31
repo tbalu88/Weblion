@@ -385,11 +385,19 @@
     const L = await gbList(); if (!L.length) return null;
     const imgs = await Promise.all(L.map(x => loadImg(x.b).catch(() => null)));
     if (L.length === 1) return imgs[0];
-    const box = $('[data-bgs]');
-    box.innerHTML = L.map((x, i) => '<button type="button" class="mt tp" data-bgn="' + i + '"><img alt="" src="' + x.b + '"><b>' + esc(x.n || ('Háttér ' + (i + 1))) + '</b></button>').join('');
-    box.style.setProperty('--n', Math.min(4, L.length)); show('bgs'); clearTimeout(S.idleT);
-    const i = await new Promise(res => { S.gbRes = res; box.onclick = e => { const b2 = e.target.closest('[data-bgn]'); if (b2) res(Number(b2.dataset.bgn)); }; S.idleT = setTimeout(() => res(-1), 25000); });
-    S.gbRes = null; box.onclick = null; clearTimeout(S.idleT); return i >= 0 ? imgs[i] : null;
+    /* 12-31: lapozható rács – oldalanként 6 (álló kijelzőn 2×3, fekvőn 3×2); a fájlnév eleji dátum nem látszik */
+    const box = $('[data-bgs]'), nav = $('[data-bgnav]'), PG = 6, pages = Math.ceil(L.length / PG); let pg = 0;
+    const lbl = (x, i) => (String(x.n || '').replace(/^[\d\s._-]{6,}/, '').replace(/[_-]+/g, ' ').trim() || ('Háttér ' + (i + 1)));
+    const draw = () => { box.innerHTML = L.slice(pg * PG, pg * PG + PG).map((x, j) => { const i = pg * PG + j; return '<button type="button" data-bgn="' + i + '"><img alt="" src="' + x.b + '"><b>' + esc(lbl(x, i)) + '</b></button>'; }).join('');
+      nav.hidden = pages < 2; $('[data-bgdots]').innerHTML = Array.from({ length: pages }, (_, k) => '<i' + (k === pg ? ' class="on"' : '') + '></i>').join('');
+      nav.querySelector('[data-bgpg="-1"]').disabled = pg === 0; nav.querySelector('[data-bgpg="1"]').disabled = pg >= pages - 1; };
+    draw(); show('bgs'); clearTimeout(S.idleT);
+    const arm = res => { clearTimeout(S.idleT); S.idleT = setTimeout(() => res(-1), 25000); };
+    const i = await new Promise(res => { S.gbRes = res; arm(res);
+      box.onclick = e => { const b2 = e.target.closest('[data-bgn]'); if (b2) res(Number(b2.dataset.bgn)); };
+      nav.onclick = e => { const b2 = e.target.closest('[data-bgpg]'); if (!b2 || b2.disabled) return; pg = Math.max(0, Math.min(pages - 1, pg + Number(b2.dataset.bgpg))); draw(); arm(res); };
+      let x0 = null; box.onpointerdown = e => { x0 = e.clientX; }; box.onpointerup = e => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 60 && pages > 1) { const np = Math.max(0, Math.min(pages - 1, pg + (dx < 0 ? 1 : -1))); if (np !== pg) { pg = np; draw(); arm(res); } } }; });
+    S.gbRes = null; box.onclick = null; nav.onclick = null; box.onpointerdown = box.onpointerup = null; clearTimeout(S.idleT); return i >= 0 ? imgs[i] : null;
   }
   setTimeout(() => gbList().catch(() => {}), 0);
   /* az AI háttér motorja előre betöltődik (és első alkalommal letöltődik), ha a mód be van kapcsolva – így a vendégnek nem kell várnia */
