@@ -368,7 +368,12 @@
   const gbKeyImg = async (img, bg) => { const c = gbKey(img, bg, 3000); return c ? loadImg(c.toDataURL('image/jpeg', 0.93)) : img; };
   function gbLiveOn() {
     const cv = $('[data-lvkey]'); if (!cv || !S.gbBg) return; cv.hidden = false; S.gbOn = true; let last = 0;
-    const tick = t => { if (!S.gbOn) return; if (t - last > 70) { last = t; const v = $('[data-video]'), im = $('[data-lvimg]'), src = WEB() ? v : im;
+    let chkAt = 0, fixing = false;
+    /* 12-31: ha a webkamera-folyam közben leállt és a gép újat nyitott, az élőkép átkapcsol rá (különben fekete maradna) */
+    const keepAlive = async () => { if (fixing || !WEB()) return; const v = $('[data-video]'), live = S.stream && S.stream.getVideoTracks().some(x => x.readyState === 'live');
+      if (live && v.srcObject === S.stream && !v.paused) return; fixing = true;
+      try { const st = live ? S.stream : await webStream(); if (st && v.srcObject !== st) v.srcObject = st; await v.play().catch(() => {}); if (!live) B.log('greenbox-hangolás: a webkamera újranyitva'); } catch (x) { /* */ } finally { fixing = false; } };
+    const tick = t => { if (!S.gbOn) return; if (t - chkAt > 1000) { chkAt = t; keepAlive(); } if (t - last > 70) { last = t; const v = $('[data-video]'), im = $('[data-lvimg]'), src = WEB() ? v : im;
       if (src && (src.naturalWidth || src.videoWidth)) { const c = gbKey(src, S.gbBg, 720); if (c) { if (cv.width !== c.width) { cv.width = c.width; cv.height = c.height; } cv.getContext('2d').drawImage(c, 0, 0); } } }
       requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
