@@ -311,7 +311,7 @@
     aisticker: { name: 'AI matrica', sub: 'saját matricaív rólad', ico: '<rect x="8" y="5" width="32" height="38" rx="4"/><circle cx="18" cy="16" r="5"/><circle cx="31" cy="16" r="5"/><circle cx="18" cy="32" r="5"/><path d="M27 30l8 8M35 30l-8 8"/>' },
     aidraw: { name: 'AI-rajz', sub: 'élőben megrajzolva', ico: '<path d="M8 40c6-2 10-8 14-8s4 6 9 6 8-6 10-10"/><path d="M30 8l10 10-14 14-8 2 2-8z"/>' },
     greenbox: { name: 'Greenbox', sub: 'válassz hátteret', ico: '<rect x="6" y="8" width="36" height="30" rx="4"/><circle cx="24" cy="20" r="5"/><path d="M14 38c1-6 5-9 10-9s9 3 10 9"/><path d="M10 14h4M10 18h2"/>' },
-    aibg: { name: 'AI háttér', sub: 'bárhova varázsolunk', ico: '<rect x="6" y="8" width="36" height="30" rx="4"/><path d="M6 30l10-9 8 7 6-5 12 10"/><path d="M34 12l1.5 3 3 1.5-3 1.5-1.5 3-1.5-3-3-1.5 3-1.5z"/>' },
+    aibg: { name: 'AI háttér', sub: 'válassz hátteret', ico: '<rect x="6" y="8" width="36" height="30" rx="4"/><path d="M6 30l10-9 8 7 6-5 12 10"/><path d="M34 12l1.5 3 3 1.5-3 1.5-1.5 3-1.5-3-3-1.5 3-1.5z"/>' },
     guestbook: { name: 'Videóüzenet', sub: 'jókívánság hanggal', clip: true, ico: '<rect x="18" y="6" width="12" height="22" rx="6"/><path d="M11 22c0 7 6 12 13 12s13-5 13-12M24 34v8M17 42h14"/>' }
   };
   const U = () => (S.cfg && S.cfg.ui) || {};
@@ -365,6 +365,8 @@
     g.putImageData(fg, 0, 0); if (maxDim >= 1000) { let n = 0; for (let i = 1; i < d.length; i += 4 * 16) { const ii = i - 1; if (b[ii] === d[ii] && b[ii + 1] === d[ii + 1] && b[ii + 2] === d[ii + 2]) n++; } B.log('greenbox: a kép ~' + Math.round(n * 1600 / (d.length / 4)) + '%-a lett háttér (érzékenység ' + tol + ')' + (n * 16 < d.length / 4 / 50 ? ' – szinte nincs zöld a képen' : '')); }
     return c;
   }
+  /* 12-31: AI háttér – a gépen futó háttéreltávolító (seg.js), zöld vászon nélkül; ugyanazokkal a háttérképekkel */
+  const segImg = async (img, bg) => { try { const c = BoothSeg.compose(img, bg, 3000); if (c) return loadImg(c.toDataURL('image/jpeg', 0.93)); } catch (e) { B.log('háttércsere hiba: ' + e.message); } return img; };
   const gbKeyImg = async (img, bg) => { const c = gbKey(img, bg, 3000); return c ? loadImg(c.toDataURL('image/jpeg', 0.93)) : img; };
   function gbLiveOn() {
     const cv = $('[data-lvkey]'); if (!cv || !S.gbBg) return; cv.hidden = false; S.gbOn = true; let last = 0;
@@ -374,7 +376,7 @@
       if (live && v.srcObject === S.stream && !v.paused) return; fixing = true;
       try { const st = live ? S.stream : await webStream(); if (st && v.srcObject !== st) v.srcObject = st; await v.play().catch(() => {}); if (!live) B.log('greenbox-hangolás: a webkamera újranyitva'); } catch (x) { /* */ } finally { fixing = false; } };
     const tick = t => { if (!S.gbOn) return; if (t - chkAt > 1000) { chkAt = t; keepAlive(); } if (t - last > 70) { last = t; const v = $('[data-video]'), im = $('[data-lvimg]'), src = WEB() ? v : im;
-      if (src && (src.naturalWidth || src.videoWidth)) { const c = gbKey(src, S.gbBg, 720); if (c) { if (cv.width !== c.width) { cv.width = c.width; cv.height = c.height; } cv.getContext('2d').drawImage(c, 0, 0); } } }
+      if (src && (src.naturalWidth || src.videoWidth)) { let c = null; try { c = S.mode === 'aibg' && !S.gbTune ? BoothSeg.compose(src, S.gbBg, 640) : gbKey(src, S.gbBg, 720); } catch (e) { c = null; } if (c) { if (cv.width !== c.width) { cv.width = c.width; cv.height = c.height; } cv.getContext('2d').drawImage(c, 0, 0); } } }
       requestAnimationFrame(tick); };
     requestAnimationFrame(tick);
   }
@@ -390,6 +392,8 @@
     S.gbRes = null; box.onclick = null; clearTimeout(S.idleT); return i >= 0 ? imgs[i] : null;
   }
   setTimeout(() => gbList().catch(() => {}), 0);
+  /* az AI háttér motorja előre betöltődik (és első alkalommal letöltődik), ha a mód be van kapcsolva – így a vendégnek nem kell várnia */
+  setInterval(() => { if (window.BoothSeg && !BoothSeg.ready() && !S.segLoading && (U().modes || []).includes('aibg') && navigator.onLine !== false) { S.segLoading = true; BoothSeg.load().then(() => B.log('háttércsere: motor betöltve')).catch(e => { if (S.segErr !== e.message) B.log('háttércsere: ' + e.message); S.segErr = e.message; }).finally(() => { S.segLoading = false; }); } }, 20000);
   $('[data-gbtol]').addEventListener('input', e => { const v = Number(e.target.value) || 50; $('[data-gbtolv]').textContent = v; S.cfg.ui = Object.assign({}, U(), { gbTol: v }); });
   $('[data-gbtbgs]').addEventListener('click', e => { const b2 = e.target.closest('[data-gbti]'); if (!b2 || !S.gbTune) return; S.gbBg = S.gbTune.imgs[Number(b2.dataset.gbti)]; S.gbBd = null; document.querySelectorAll('[data-gbti]').forEach(x => x.classList.toggle('on', x === b2)); });
   async function gbSettings() {
@@ -602,19 +606,19 @@
     const img0 = await loadImg(await snap()); if (!WEB()) shotLog(img0); let img = await rotImg(img0); chk();
     img = await expoGuard(img).catch(e => { B.log('expozíció-őr: ' + e.message); return img; });
     B.saveShot(img.src);
-    return mode === 'glam' ? glamify(img) : mode === 'greenbox' && S.gbBg ? gbKeyImg(img, S.gbBg) : img;
+    return mode === 'glam' ? glamify(img) : mode === 'greenbox' && S.gbBg ? gbKeyImg(img, S.gbBg) : mode === 'aibg' && S.gbBg ? segImg(img, S.gbBg) : img;
   }
   async function run(mode) {
     if (S.busy) return; S.busy = true; S.shots = []; S.cancel = false; clearTimeout(S.idleT);
     mode = MODES[mode] ? mode : modeList()[0]; S.mode = mode; B.log('fotózás: ' + mode + ' (választható: ' + modeList().join(', ') + ')');
     if (mode === 'ai' || mode === 'aidraw') { S.busy = false; return runAi(mode === 'aidraw'); }
     if (mode === 'aisticker') { S.busy = false; return runAiSticker(); }
-    if (mode === 'aibg') { S.busy = false; return runAi(false, true); }
-    if (mode === 'greenbox') { const bg = await gbPick(); if (!bg) { S.busy = false; show('start'); return; } S.gbBg = bg; }
+    if (mode === 'greenbox' || mode === 'aibg') { const bg = await gbPick(); if (!bg) { S.busy = false; show('start'); return; } S.gbBg = bg;
+      if (mode === 'aibg' && !BoothSeg.ready()) { busy('Pillanat, indul a háttércsere…'); try { await BoothSeg.load(t => { $('[data-busyt]').textContent = 'Első indítás – ' + t; }); } catch (e) { S.busy = false; show('start'); err('Háttércsere: ' + e.message); return; } } }
     if (MODES[mode].clip) { S.busy = false; return runClip(mode); }
     const n = S.tpl ? S.tpl.shots : (Number(S.cfg.shots) >= 3 ? 3 : 1), take = n === 1 && U().bestOf ? 3 : n;
     try {
-      show('live'); await liveOn(); if (mode === 'greenbox') gbLiveOn();
+      show('live'); await liveOn(); if (mode === 'greenbox' || mode === 'aibg') gbLiveOn();
       const pool = [];
       for (let i = 0; i < take; i++) {
         $('[data-shotno]').textContent = take > 1 ? (i + 1) + ' / ' + take : '';
@@ -639,7 +643,7 @@
   async function retake(i) {
     if (S.busy) return; S.busy = true; S.cancel = false; clearTimeout(S.idleT); clearTimeout(S.saveT);
     try {
-      show('live'); await liveOn(); if (S.mode === 'greenbox') gbLiveOn(); $('[data-shotno]').textContent = (i + 1) + '. kép újra'; pose('Még egyszer!');
+      show('live'); await liveOn(); if (S.mode === 'greenbox' || S.mode === 'aibg') gbLiveOn(); $('[data-shotno]').textContent = (i + 1) + '. kép újra'; pose('Még egyszer!');
       await countdown(Number(S.cfg.countdown) || 3, true); pose('');
       const img = await shoot(S.mode); gbLiveOff(); await liveOff();
       S.pool[i] = img; S.shots[i] = img; S.retakes = (S.retakes || 0) + 1;
@@ -1307,7 +1311,7 @@
     let L = [];
     if (!navigator.onLine) L.push(['Nincs internet – a képek a gépen várnak, a QR később is működik', 'mid']);
     /* 12-31: bekapcsolt, de nem indítható mód (pl. greenbox háttérkép nélkül) – a gép kihagyná, ezért szólunk */
-    { const um = U().modes || []; if (um.includes('greenbox') && !gbReady()) L.push(['A Greenbox be van kapcsolva, de nincs háttérkép – Beállítások → Kezdés → Greenbox és AI háttér', 'mid']); if (um.includes('aibg') && !aiBgReady()) L.push(['Az AI háttér be van kapcsolva, de ' + (aiBgStyles().length ? aiWhy() : 'nincs háttérlista') + ' – Beállítások → Kezdés → Greenbox és AI háttér', 'mid']); }
+    { const um = U().modes || []; if (um.includes('greenbox') && !gbReady()) L.push(['A Greenbox be van kapcsolva, de nincs háttérkép – Beállítások → Kezdés → Greenbox és AI háttér', 'mid']); if (um.includes('aibg') && !aiBgReady()) L.push(['Az AI háttér be van kapcsolva, de nincs háttérkép – Beállítások → Kezdés → Greenbox és AI háttér', 'mid']); if (um.includes('aibg') && window.BoothSeg && BoothSeg.error()) L.push(['A háttércsere nem indult el: ' + BoothSeg.error(), 'mid']); }
     try { const r = await B.cloudStatus(); if (r && r.ok) { const s = r.v; if (s.queued > 0 && (s.err || !navigator.onLine)) L.push(['Feltöltésre vár: ' + s.queued + ' kép' + (s.err ? ' (' + s.err + ')' : ''), 'mid']); if (s.err && /kulcs/.test(s.err)) L.push(['A gépkulcsot a galéria elutasította – F2 → Gépkulcs', '']); } } catch (e) { /* */ }
     /* 12-11: ha a webkamera folyama leállt (pl. Macen alvás / kamera-váltás után), előbb magától újranyitjuk – csak akkor jelez, ha ez sem sikerül */
     if (WEB() && S.stream && !S.stream.getVideoTracks().some(t => t.readyState === 'live')) {
@@ -1460,15 +1464,15 @@
   $('[data-stq]').addEventListener('input', e => search(e.target.value));
 
   /* a felület saját beállításai (cfg.ui) */
-  const UI_NUM = ['gbTol', 'cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto', 'aiStkName'], UI_SEL = ['aiModel', 'aiStkPaper', 'aiStkN', 'camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['aibgList', 'aiStkCustom', 'questions', 'consentText', 'lanSsid'];
+  const UI_NUM = ['gbTol', 'cdNext', 'groupCd', 'videoSec', 'gbSec', 'paperRoll', 'spinSec', 'spinCd', 'drawSec'], UI_CHK = ['ctlTop', 'bestOf', 'retake', 'music', 'getReady', 'frameGuide', 'station', 'shareQr', 'shareEmail', 'airdrop', 'formBefore', 'osk', 'sticker', 'spinVertical', 'pinOff', 'startFull', 'drawVideo', 'dccShow', 'lvShoot', 'expoAuto', 'aiStkName'], UI_SEL = ['aiModel', 'aiStkPaper', 'aiStkN', 'camRot', 'paperSize', 'printFit', 'printLand', 'printMode', 'printWhere', 'askName', 'lanQr', 'stickerGrid', 'stickerPrinter', 'spinCam'], UI_LIM = ['limitPhoto', 'limitEvent', 'stickerBleed'], UI_TXT = ['aiStkCustom', 'questions', 'consentText', 'lanSsid'];
   const UI_PRN = ['printScale', 'printDx', 'printDy'];
   const verGe = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return true; };
   const prOpt = () => { const u = Object.assign({}, UI_DEF, U()); return { paper: u.paperSize, fit: u.printFit, scale: u.printScale, dx: u.printDx, dy: u.printDy, engine: u.printEngine || '', cut2: !!(S.cutOnce || (S.tpl && (S.tpl.strip || dupHalves(S.tpl)))) }; };   /* 12-14: két egyforma csík a lapon = 2×6" csík – a gépen szerkesztett sablonnál is (a 2 inch-es vágás kell) */
-  const UI_DEF = { gbTol: 50, aibgList: 'Párizs | the Eiffel Tower in Paris at night with sparkling city lights\nTengerpart | a tropical beach at sunset with palm trees\nHóesés | a snowy Christmas village street with warm lights and falling snow', aiModel: '', aiStkPaper: '4x7', aiStkN: '9', aiStkTheme: 'emoji', aiStkCustom: '', aiStkName: true, expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
+  const UI_DEF = { gbTol: 50, aiModel: '', aiStkPaper: '4x7', aiStkN: '9', aiStkTheme: 'emoji', aiStkCustom: '', aiStkName: true, expoAuto: true, camRot: '0', drawSec: 20, drawVideo: true, cdNext: 2, groupCd: 6, videoSec: 10, gbSec: 30, paperRoll: 400, bestOf: false, retake: true, music: false, getReady: true, frameGuide: true, station: false, printMode: 'one', printWhere: 'local', limitPhoto: 0, limitEvent: 0, paperSize: '4x6', printLand: '', printFit: 'cover', printScale: 100, printDx: 0, printDy: 0, shareQr: true, shareEmail: false, airdrop: false, formBefore: false, osk: true, askName: 'opt', lanQr: 'off', sticker: false, stickerGrid: '4', stickerPrinter: '', stickerBleed: 1.5, spinSec: 8, spinCd: 5, spinVertical: true, spinCam: '', pinOff: false, startWindowed: false, questions: '', consentText: '', lanSsid: '' };
   const CLR = { b: 'u-cb', c: 'u-cc', s: 'u-cs', w: 'u-cw' };
   const clrLbl = () => Object.keys(CLR).forEach(k => { const v = Number($('#' + CLR[k]).value) || 0; $('[data-cv=' + k + ']').textContent = v > 0 ? '+' + v : String(v); });
   function uiForm() {
-    gbList().then(gbSettings).catch(() => {}); setTimeout(() => { const t = $('#u-aibgList'); if (t && !t.value.trim()) t.value = UI_DEF.aibgList; }, 0);
+    gbList().then(gbSettings).catch(() => {});
     const u = Object.assign({}, UI_DEF, U()), on = modeList();
     UI_NUM.forEach(k => { $('#u-' + k).value = u[k]; });
     UI_CHK.forEach(k => { $('#u-' + k).checked = !!u[k]; });
@@ -1490,7 +1494,7 @@
     $('[data-prcount]').textContent = 'Ezen a gépen ezen a rendezvényen eddig: ' + ((pc && pc.total) || 0) + ' nyomat.';
     const rec = !!(window.MediaRecorder && window.BoothClips);
     stkThemeForm();
-    $('[data-modecheck]').innerHTML = Object.keys(MODES).map(k => { const dis = (MODES[k].clip && !rec) || ((k === 'ai' || k === 'aidraw') && !aiReady()); return '<label class="mchk' + (dis ? ' dis' : '') + '"><input type="checkbox" data-m="' + k + '"' + (on.includes(k) || (['aisticker', 'greenbox', 'aibg'].includes(k) && (U().modes || []).includes(k)) ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + svgIco(MODES[k].ico) + '<b>' + MODES[k].name + '</b><small>' + ((k === 'ai' || k === 'aidraw') && !aiReady() ? aiWhy() : k === 'aisticker' && !stkReady() ? (S.cfg.boothKey ? 'válassz rendezvényt' : 'gépkulcs kell') : k === 'greenbox' && !gbReady() ? '⚠ adj hozzá háttérképet (lent: Greenbox és AI háttér)' : k === 'aibg' && !aiBgReady() ? '⚠ ' + (aiBgStyles().length ? aiWhy() : 'írd be a háttereket (lent: Greenbox és AI háttér)') : MODES[k].sub) + '</small></label>'; }).join('');
+    $('[data-modecheck]').innerHTML = Object.keys(MODES).map(k => { const dis = (MODES[k].clip && !rec) || ((k === 'ai' || k === 'aidraw') && !aiReady()); return '<label class="mchk' + (dis ? ' dis' : '') + '"><input type="checkbox" data-m="' + k + '"' + (on.includes(k) || (['aisticker', 'greenbox', 'aibg'].includes(k) && (U().modes || []).includes(k)) ? ' checked' : '') + (dis ? ' disabled' : '') + '>' + svgIco(MODES[k].ico) + '<b>' + MODES[k].name + '</b><small>' + ((k === 'ai' || k === 'aidraw') && !aiReady() ? aiWhy() : k === 'aisticker' && !stkReady() ? (S.cfg.boothKey ? 'válassz rendezvényt' : 'gépkulcs kell') : k === 'greenbox' && !gbReady() ? '⚠ adj hozzá háttérképet (lent: Greenbox és AI háttér)' : k === 'aibg' && !aiBgReady() ? '⚠ adj hozzá háttérképet (lent: Greenbox és AI háttér)' : MODES[k].sub) + '</small></label>'; }).join('');
   }
   /* AI matrica témaválasztó a Kezelőben: beépített + a panel témái + a gépen mentettek; mentés / törlés helyben */
   function stkThemeForm() {
@@ -2112,10 +2116,7 @@
   const aiStyles = () => { const cu = aiCus(), add = L => cu && cu.on && cu.prompt ? L.concat([{ k: 'egyeni', label: cu.label || 'Egyéni', prompt: cu.prompt }]) : L; return add(aiStyles0()); };
   const aiStyles0 = () => { const sel = aiSelKeys(); if (sel) { const c = aiCat(); return sel.map(k => c.find(x => x.k === k)).filter(Boolean); } const c = aiCat(); const dl = (U().ai && U().ai.styles) || []; if (!dl.length) return aiCat(); /* 2026-11-28: se gépi választás, se deal-beállítás → az összes stílus (nem kell a dealen bekapcsolni) */ return dl.map(x => Object.assign({}, x, (c.find(y => y.k === x.k) || {}).prompt ? { prompt: c.find(y => y.k === x.k).prompt } : {})); }; /* a dealen mentett stílus is a friss (felirat nélküli) promptot kapja */
   const aiReady = () => !!(B.ai && S.cfg && S.cfg.boothKey && aiStyles().length && S.cfg.event && S.cfg.event.ev);
-  /* 12-31: AI háttércsere – a háttérlista a gépen („Név | leírás”, soronként); az AI csak a hátteret cseréli, az emberek fotószerűen változatlanok */
-  const aiBgStyles = () => String(U().aibgList || UI_DEF.aibgList).split(/\r?\n/).map(l => l.trim()).filter(Boolean).slice(0, 12).map((l, i) => { const p = l.split('|'); const label = p[0].trim().slice(0, 30), desc = (p[1] || p[0]).trim().slice(0, 600);
-    return { k: 'bg' + i, label, prompt: 'Replace ONLY the background of this photo with: ' + desc + '. Keep every person exactly as they are in the photo: same faces, expressions, poses, hair, clothes, bodies and number of people; do not add, remove or redraw anyone. Photorealistic result like a real photograph taken at that place, with lighting and colors on the people adjusted naturally to the new background, clean natural edges around hair and clothes.' }; });
-  const aiBgReady = () => !!(B.ai && S.cfg && S.cfg.boothKey && aiBgStyles().length && S.cfg.event && S.cfg.event.ev);
+  const aiBgReady = () => gbReady() && !!window.BoothSeg;
   const aiWait = (scr, ms) => new Promise(res => { S.aiRes = res; clearTimeout(S.idleT); S.idleT = setTimeout(() => { if (S.scr === scr && S.aiRes) { const r = S.aiRes; S.aiRes = null; r(null); } }, ms); });
   const aiDone = v => { clearTimeout(S.idleT); const r = S.aiRes; S.aiRes = null; if (r) r(v); };
   function fillPrompt(p) {
@@ -2132,7 +2133,7 @@
     portre: ['<circle cx="12" cy="8" r="3.5"/><path d="M5 21c.8-4 3.6-6 7-6s6.2 2 7 6"/><path d="M11.2 15.2 12 17l.8-1.8M12 17l-.9 3.6M12 17l.9 3.6"/>', 'profi stúdiófotó'],
     x: ['<path d="M5 19l3-9 9-6 3 3-6 9z"/><path d="M14 6l4 4"/><path d="M5 19l4-1"/>', '']
   };
-  async function runAi(draw, bgMode) {
+  async function runAi(draw) {
     if (S.busy || S.scr === 'aiok') return;
     /* 2026-11-27: a hozzájárulási képernyő a felhasználó kérésére kikerült – azonnal indul a fotó */
     if (S.busy) return;
@@ -2142,10 +2143,10 @@
       show('live'); await liveOn();
       pose('Mosolyt! Ebből rajzolunk.'); await countdown(cdSec('ai')); pose('');
       img = await shoot('photo'); await liveOff();
-      const L = bgMode ? aiBgStyles() : aiStyles(); let st = L[0];
+      const L = aiStyles(); let st = L[0];
       if (L.length > 1) {
         $('[data-aistyles]').innerHTML = L.map((x, i) => { const a = AI_ICO[x.k] || AI_ICO.x; return '<button type="button" class="mt" data-ais="' + i + '"><svg viewBox="0 0 24 24" aria-hidden="true">' + a[0] + '</svg><b>' + esc(x.label) + '</b>' + (a[1] ? '<small>' + a[1] + '</small>' : '') + '</button>'; }).join('');
-        $('[data-aistyles]').dataset.n = L.length; $('[data-s="aistyle"] .md-h').textContent = bgMode ? 'Hova varázsoljunk titeket?' : 'Milyen legyen?';
+        $('[data-aistyles]').dataset.n = L.length;
         show('aistyle');
         const i = await aiWait('aistyle', 25000);
         st = L[i == null ? 0 : i];

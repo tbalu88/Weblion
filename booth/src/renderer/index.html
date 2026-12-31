@@ -2,7 +2,7 @@
 <html lang="hu">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob: file: http://127.0.0.1:* http://localhost:*; media-src 'self' blob: mediastream: file:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://eventcrazy.hu">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob: file: http://127.0.0.1:* http://localhost:*; media-src 'self' blob: mediastream: file:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' https://eventcrazy.hu https://cdn.jsdelivr.net https://storage.googleapis.com blob:">
 <title>Crazy Booth</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -281,11 +281,10 @@
             </section>
             <section class="st-grp">
               <h3 class="st-h"><svg><use href="#i-pen"/></svg>Greenbox és AI háttér</h3>
-              <p class="st-up"><b>Greenbox</b> (zöld vászon kell): a vendég hátteret választ, a gép az élőképen és a fotón kicseréli a zöldet – AI nélkül, ingyen. <b>AI háttér</b>: bármilyen háttér előtt működik, az AI cseréli a hátteret (kb. 22 Ft / kép). A módokat fent, a „Választható módok” között kapcsold be.</p>
-              <div class="st-b"><label class="big ghost sm st-imp">Greenbox-háttérképek hozzáadása<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-gbfile hidden></label></div>
+              <p class="st-up"><b>Greenbox</b> (zöld vászon kell): a vendég hátteret választ, a gép az élőképen és a fotón kicseréli a zöldet – AI nélkül, ingyen. <b>AI háttér</b>: zöld vászon nélkül, bármilyen háttér előtt – a gép felismeri az embereket, és a hátteret ugyanezekre a képekre cseréli (ingyenes, a gépen fut; az első indításkor kb. 30 MB-ot tölt le, utána internet nélkül is megy). A módokat fent, a „Választható módok” között kapcsold be.</p>
+              <div class="st-b"><label class="big ghost sm st-imp">Háttérképek hozzáadása<input type="file" accept="image/jpeg,image/png,image/webp" multiple data-gbfile hidden></label></div>
               <div class="gb-list" data-gblist></div><p class="st-up" data-gbmsg aria-live="polite"></p>
               <div class="st-b"><button type="button" class="big ghost sm" data-act="gbtune">Greenbox beállítása élőképpel</button><input id="u-gbTol" type="hidden"></div>
-              <label>AI hátterek – soronként „Név | leírás” (angolul a legpontosabb), pl. „Párizs | the Eiffel Tower at night with city lights” <textarea id="u-aibgList" rows="6" maxlength="4000" placeholder="Párizs | the Eiffel Tower at night with sparkling city lights&#10;Tengerpart | a tropical beach at sunset with palm trees&#10;Hóesés | a snowy Christmas village with warm lights"></textarea></label>
             </section>
             <section class="st-grp">
               <h3 class="st-h"><svg><use href="#i-sticker"/></svg>AI matrica</h3>
@@ -505,6 +504,7 @@
 <script src="tpled.js"></script>
 <script src="clips.js"></script>
 <script src="stktrace.js"></script>
+<script src="seg.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
