@@ -107,6 +107,7 @@
     im.classList.add('lv-wait');   /* 2026-11-30: a Canon az indulás után 1–2 mp-ig sötét képkockákat ad – addig rejtve */
     lvAttach(im, () => S.scr === 'live');
     await lvReady(); im.classList.remove('lv-wait'); lvUnfreeze();
+    { const fg = !(MODES[S.mode] && MODES[S.mode].clip) || S.mode === 'spin'; requestAnimationFrame(() => frameGuide(fg)); }
     lvDiag();
   }
   /* 2026-11-28: élőkép-napló – a gép naplójába írja az élőkép mért fényességét és a kamera beállításait (a panelből kiolvasható).
@@ -1885,9 +1886,10 @@
     return Number(S.cfg.shots) >= 3 ? 3 / 2 : 1720 / 950;
   }
   function frameGuide(on) {
-    const f = $('[data-lvframe]'), v = $('[data-video]');
-    if (!on || U().frameGuide === false || !v.videoWidth) { f.hidden = true; return; }
-    const box = v.getBoundingClientRect(), va = v.videoWidth / v.videoHeight;
+    /* 12-31: a DSLR-élőképpel (digiCamControl, img) is – eddig csak a webkamerával (video) működött; elforgatott kameránál a képarány megfordul */
+    const f = $('[data-lvframe]'), src = WEB() ? $('[data-video]') : $('[data-lvimg]'), nw = src.videoWidth || src.naturalWidth, nh = src.videoHeight || src.naturalHeight;
+    if (!on || U().frameGuide === false || !nw || !nh) { f.hidden = true; return; }
+    const rot = Number(document.querySelector('.lv').dataset.rot) || 0, box = src.getBoundingClientRect(), va = rot === 90 || rot === 270 ? nh / nw : nw / nh;
     let w = box.width, h = box.height; if (w / h > va) w = h * va; else h = w / va;   /* a videó látható része (contain) */
     const a = shotAspect(); let fw = w, fh = h; if (w / h > a) fw = h * a; else fh = w / a;
     Object.assign(f.style, { width: fw + 'px', height: fh + 'px', left: (box.left + (box.width - fw) / 2) + 'px', top: (box.top + (box.height - fh) / 2) + 'px' });
