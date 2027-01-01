@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Crazy – alap védelem
  * Description: A WordPress-felhasználók listája nem nyilvános (a belépési nevek ne legyenek kitalálhatók), és alap biztonsági fejlécek (HSTS, keretezés, hivatkozó).
- * Version: 1.0
+ * Version: 1.1
  */
 if (!defined('ABSPATH')) { exit; }
 
@@ -24,3 +24,6 @@ add_action('send_headers', function () {
 	header('Referrer-Policy: strict-origin-when-cross-origin');
 	header('X-Content-Type-Options: nosniff');
 });
+/* 1.1 (2027-01-01): az XML-RPC kikapcsolva (jelszópróbálgatásra használják, nálunk semmi nem használja) */
+add_filter('xmlrpc_enabled', '__return_false');
+add_filter('xmlrpc_methods', function () { return array(); });

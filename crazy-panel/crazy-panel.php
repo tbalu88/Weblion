@@ -10,7 +10,7 @@
 
 if (!defined('ABSPATH')) { exit; }
 
-define('CP_PANEL_VER', '2.9.552');
+define('CP_PANEL_VER', '2.9.553');
 define('CP_PANEL_TRACK', 'cp_pt_');
 define('CP_PANEL_OPT', 'cp_panel_settings');
 define('CP_PANEL_SUBS', 'cp_panel_subs');
@@ -2977,8 +2977,11 @@ function cp_el_store_upload($id, $key) {
 		$sz = $ed->get_size();
 		if ($sz['width'] > 1800 || $sz['height'] > 1800) { $ed->resize(1800, 1800, false); }
 		$ed->set_quality(82);
-		$sv = $ed->save($dir . '/' . $base . '.jpg', 'image/jpeg');
-		if (!is_wp_error($sv) && !empty($sv['path']) && is_file($sv['path']) && basename($sv['path']) === $base . '.jpg') { return $base . '.jpg'; }
+		/* 2027-01-01: az Imagick a fájlnévben lévő „:”-ot formátumjelnek veszi (az adatlap-azonosító „deal:dátum”) és a munkakönyvtárba írt – ezért ideiglenes néven ment, majd átnevez */
+		$tmp = $dir . '/tmp-' . md5($base) . '.jpg';
+		$sv = $ed->save($tmp, 'image/jpeg');
+		if (!is_wp_error($sv) && is_file($tmp) && @rename($tmp, $dir . '/' . $base . '.jpg')) { return $base . '.jpg'; }
+		@unlink($tmp);
 	}
 	$ext = $info[2] === IMAGETYPE_PNG ? 'png' : ($info[2] === IMAGETYPE_JPEG ? 'jpg' : 'webp');
 	if (!@copy($f['tmp_name'], $dir . '/' . $base . '.' . $ext)) { return new WP_Error('mv', 'A fájlt nem sikerült elmenteni.'); }
