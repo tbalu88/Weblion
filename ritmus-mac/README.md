@@ -18,7 +18,7 @@ naptáraidat (iCloud, Google-fiókok a Beállításokban hozzáadva, stb.) mutat
 
 ## Futtatás Macen
 
-Követelmény: macOS 13+, Xcode 15+ (Swift 5.9).
+Követelmény: macOS 14+, Xcode 15+ (Swift 5.9).
 
 ```bash
 cd ritmus-mac
