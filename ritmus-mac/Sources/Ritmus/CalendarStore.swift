@@ -54,6 +54,23 @@ final class CalendarStore: ObservableObject {
         }
     }
 
+    /// Creates a one-hour event at 09:00 on the selected day in the first writable calendar.
+    /// Free-text time parsing ("12:30") is not in this version.
+    @discardableResult
+    func quickAdd(_ raw: String) -> Bool {
+        let title = raw.trimmingCharacters(in: .whitespaces)
+        guard !title.isEmpty,
+              let calendar = calendars.first(where: { $0.allowsContentModifications }),
+              let start = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: selectedDay)
+        else { return false }
+        do {
+            try createEvent(title: title, start: start, minutes: 60, calendar: calendar)
+            return true
+        } catch {
+            return false
+        }
+    }
+
     func createEvent(title: String, start: Date, minutes: Int, calendar: EKCalendar) throws {
         let event = EKEvent(eventStore: eventStore)
         event.title = title

@@ -18,5 +18,12 @@ struct RitmusApp: App {
                     .keyboardShortcut("t", modifiers: .command)
             }
         }
+
+        Window("Ritmus mini", id: "mini") {
+            MiniView()
+                .environmentObject(store)
+        }
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
     }
 }

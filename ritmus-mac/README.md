@@ -9,6 +9,7 @@ naptáraidat (iCloud, Google-fiókok a Beállításokban hozzáadva, stb.) mutat
 - Napi nézet: a kiválasztott nap eseményei, időpontokkal, naptárszínnel.
 - Nap léptetése (‹ ›), „Ma” gomb, ⌘T billentyű.
 - Gyors új esemény: szöveg beírása, Enter – 09:00-tól egy órás esemény az első írható naptárba.
+- **Mini ablak:** kis, 300×400-as ablak a mai nap eseményeivel és gyors felvevővel. A főablak jobb felső sarkában a gombbal nyitható.
 
 ## Még nincs benne (szándékosan)
 

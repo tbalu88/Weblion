@@ -3,6 +3,7 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject var store: CalendarStore
+    @Environment(\.openWindow) private var openWindow
     @State private var newTitle = ""
 
     var body: some View {
@@ -53,6 +54,8 @@ struct ContentView: View {
             Text(store.selectedDay.formatted(date: .complete, time: .omitted))
                 .font(.title2.weight(.semibold))
             Spacer()
+            Button { openWindow(id: "mini") } label: { Image(systemName: "rectangle.compress.vertical") }
+                .help("Mini ablak")
         }
         .buttonStyle(.borderless)
     }
@@ -93,18 +96,10 @@ struct ContentView: View {
         }
     }
 
-    /// Creates a one-hour event at 09:00 on the selected day in the first writable calendar.
-    /// Parsing of free text ("12:30") is deliberately left out of this first version.
     private func addEvent() {
-        let title = newTitle.trimmingCharacters(in: .whitespaces)
-        guard !title.isEmpty,
-              let calendar = store.calendars.first(where: { $0.allowsContentModifications }),
-              let start = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: store.selectedDay)
-        else { return }
-        do {
-            try store.createEvent(title: title, start: start, minutes: 60, calendar: calendar)
+        if store.quickAdd(newTitle) {
             newTitle = ""
-        } catch {
+        } else {
             NSSound.beep()
         }
     }
